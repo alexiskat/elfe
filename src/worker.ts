@@ -1,7 +1,9 @@
-import { buildDay, buildVenue, type Deps } from './data';
-import { londonDate } from './time';
+import { buildDay, buildVenue, getWindowDays, type Deps } from './data';
+import { isChip } from './filter';
+import { notFoundPage, windowPage } from './render/pages';
+import { londonDate, windowDates } from './time';
 import { venues, venueById } from './venues';
-import type { Env } from './types';
+import type { Chip, Env, WindowName } from './types';
 
 export const makeDeps = (): Deps => ({
   fetch: (i, init) => fetch(i, init),
@@ -11,7 +13,18 @@ export const makeDeps = (): Deps => ({
 });
 
 const html = (body: string, status = 200) =>
-  new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': status === 200 ? 'public, max-age=60' : 'no-store' } });
+
+const isWindow = (s: string): s is WindowName => s === 'today' || s === 'tomorrow' || s === 'weekend';
+
+/** "/" → today; "/tomorrow", "/weekend"; "/{window}/{chip}". "/today" alone is handled as a redirect. */
+function parseView(pathname: string): { window: WindowName; chip?: Chip } | null {
+  const parts = pathname.split('/').filter(Boolean);
+  if (parts.length === 0) return { window: 'today' };
+  if (parts.length === 1 && isWindow(parts[0]) && parts[0] !== 'today') return { window: parts[0] };
+  if (parts.length === 2 && isWindow(parts[0]) && isChip(parts[1])) return { window: parts[0], chip: parts[1] };
+  return null;
+}
 const data = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
 
@@ -34,6 +47,13 @@ export default {
     m = pathname.match(/^\/_data\/venue\/(\d+)$/);
     if (m) return venueById(+m[1]) ? data(await buildVenue(+m[1], deps)) : data({ error: 'not found' }, 404);
 
-    return html('<!doctype html><h1>elfe</h1>');
+    if (pathname === '/today') return Response.redirect('https://elfe.cc/', 301);
+    const view = parseView(pathname);
+    if (view) {
+      const now = deps.now();
+      const days = await getWindowDays(windowDates(view.window, now), deps);
+      return html(windowPage({ ...view, days, now }));
+    }
+    return html(notFoundPage(), 404);
   },
 };

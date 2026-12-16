@@ -46,3 +46,28 @@ it('GET /_data/venue/{postId} for a known venue only', async () => {
   expect((await get('/_data/venue/3272')).status).toBe(200);
   expect((await get('/_data/venue/1')).status).toBe(404);
 });
+
+it('GET /today/swim renders the swim page', async () => {
+  const res = await get('/today/swim');
+  expect(res.status).toBe(200);
+  expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+  expect(await res.text()).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
+});
+
+it('GET /weekend and /tomorrow/fitness render', async () => {
+  expect(await (await get('/weekend')).text()).toContain('this weekend</h1>');
+  expect(await (await get('/tomorrow/fitness')).text()).toContain('Fitness classes tomorrow</h1>');
+});
+
+it('unknown chip or path is a 404 page', async () => {
+  const res = await get('/today/golf');
+  expect(res.status).toBe(404);
+  expect(await res.text()).toContain('Not found');
+  expect((await get('/nope')).status).toBe(404);
+});
+
+it('/today redirects to /', async () => {
+  const res = await get('/today');
+  expect(res.status).toBe(301);
+  expect(res.headers.get('location')).toBe('https://elfe.cc/');
+});
