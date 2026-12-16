@@ -1,5 +1,7 @@
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
+import { londonDate } from '../time';
+import { isChristmas, XMAS_BAUBLE, XMAS_CSS, XMAS_HEADER, XMAS_SNOW, XMAS_SNOWMAN } from './xmas';
 
 export const SITE = 'https://elfe.cc';
 
@@ -11,6 +13,8 @@ const ldScript = (o: object) => raw(`<script type="application/ld+json">${JSON.s
 const THEME_BOOT = raw(`<script>try{if(localStorage.getItem('elfe.theme')==='light'){document.documentElement.dataset.theme='light';document.querySelector('meta[name=theme-color]').content='#F0F9FF'}}catch(e){}</script>`);
 
 export function layout(p: LayoutProps): string {
+  const xmas = isChristmas(londonDate(new Date()));
+  const x = (r: Raw) => (xmas ? r : '');
   return '<!doctype html>' + html`<html lang="en-GB" data-theme="dark">
 <head>
 <meta charset="utf-8">
@@ -35,15 +39,18 @@ ${THEME_BOOT}
 <link rel="preload" href="/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
+${x(XMAS_CSS)}
 ${p.jsonLd.map(ldScript)}
 </head>
 <body>
+${x(XMAS_SNOW)}
 <div class="wrap">
 <header class="site-header">
-  <a class="brand" href="/">elfe</a>
+  <a class="brand" href="/">elfe${x(XMAS_BAUBLE)}</a>
   ${p.status ? html`<p class="status" data-status>${p.status}</p>` : ''}
   <button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>${raw(icons.sun)}${raw(icons.moon)}</button>
   <p class="tagline">Edinburgh Leisure's timetable, minus the suffering.</p>
+  ${x(XMAS_HEADER)}
 </header>
 <main id="main">
 ${p.body}
@@ -51,6 +58,7 @@ ${p.body}
 <footer class="site-footer">
   <p>Unofficial. Not affiliated with Edinburgh Leisure.</p>
   <p>Times and spaces come from Edinburgh Leisure's public timetable. Book on their site. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
+  ${x(XMAS_SNOWMAN)}
 </footer>
 </div>
 <script type="module" src="/app.js"></script>
