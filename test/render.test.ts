@@ -1,5 +1,6 @@
 import { it, expect, describe } from 'vitest';
-import { homePage } from '../src/render/pages';
+import { aboutPage, homePage, venuesIndexPage } from '../src/render/pages';
+import { venueBySlug, venues } from '../src/venues';
 import { parseView } from '../src/view';
 import { html, raw } from '../src/html';
 import { normaliseSlot } from '../src/normalise';
@@ -25,7 +26,8 @@ describe('html helper', () => {
 
 // Render a page the way the worker does: path + query → view → page.
 const page = (path = '/', query = '', days: DayData[] = [day(all)], at = now) =>
-  homePage({ view: parseView(path, new URLSearchParams(query), at)!, days, now: at, path, noindex: query !== '' });
+  homePage({ view: parseView(path, new URLSearchParams(query), at)!, days, now: at, path, noindex: query !== '', venue: venueBySlug(path.split('/')[2] ?? '') });
+const jsonLd = (p: string) => [...p.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
 
 describe('cards', () => {
   const swimToday = page();
@@ -187,5 +189,64 @@ describe('page shell', () => {
   it('search box with an icon, and the disclaimer', () => {
     expect(page()).toMatch(/<div class="quickfilter" hidden>[\s\S]*<svg[\s\S]*<input id="qf" type="search"/);
     expect(page()).toContain('Unofficial. Not affiliated with Edinburgh Leisure.');
+  });
+});
+
+describe('venue page', () => {
+  const rcp = page('/venues/royal-commonwealth-pool');
+  it('is the filter page preset to that venue for the week', () => {
+    expect(rcp).toMatch(/<h1[^>]*>What&#39;s on this week at Royal Commonwealth Pool<\/h1>/);
+    expect(rcp).toContain('<title>What&#39;s on this week at Royal Commonwealth Pool: swims, classes and gym | elfe</title>');
+    expect(rcp).toContain('<link rel="canonical" href="https://elfe.cc/venues/royal-commonwealth-pool">');
+    expect(rcp).toMatch(/<input type="checkbox" name="venue" value="royal-commonwealth-pool" data-lat="[-\d.]+" data-lng="[-\d.]+" checked>/);
+    expect(count(rcp, 'type="checkbox" name="days"')).toBe(7);
+    expect(rcp).not.toContain('noindex');
+  });
+  it('a chip narrows it', () => {
+    expect(page('/venues/royal-commonwealth-pool/swim')).toMatch(/<h1[^>]*>Swimming this week at Royal Commonwealth Pool<\/h1>/);
+    expect(page('/venues/royal-commonwealth-pool/swim')).toContain('<link rel="canonical" href="https://elfe.cc/venues/royal-commonwealth-pool/swim">');
+  });
+  it('shows the address, a map link and the official page, no embedded map', () => {
+    expect(rcp).toContain('Dalkeith Road, EH16 5BB');
+    expect(rcp).toMatch(/<a class="chip" href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=55\.939\d*,-3\.173\d*" target="_blank" rel="noopener">/);
+    expect(rcp).toContain('href="https://www.edinburghleisure.co.uk/venues/royal-commonwealth-pool/" target="_blank" rel="noopener"');
+    expect(rcp).toContain('href="/venues"');
+    expect(rcp).not.toContain('<iframe');
+  });
+  it('has the venue as structured data', () => {
+    const [ld] = jsonLd(rcp);
+    expect(ld).toMatchObject({
+      '@context': 'https://schema.org', '@type': 'SportsActivityLocation', name: 'Royal Commonwealth Pool',
+      url: 'https://elfe.cc/venues/royal-commonwealth-pool', sameAs: 'https://www.edinburghleisure.co.uk/venues/royal-commonwealth-pool/',
+      address: { '@type': 'PostalAddress', streetAddress: 'Dalkeith Road', postalCode: 'EH16 5BB', addressCountry: 'GB' },
+      geo: { '@type': 'GeoCoordinates' },
+    });
+    expect(jsonLd(page('/venues/braid-hills-golf-course'))[0]['@type']).toBe('GolfCourse');
+    expect(jsonLd(page('/'))).toEqual([]);
+  });
+});
+
+describe('venues index', () => {
+  const p = venuesIndexPage();
+  it('links every venue, leisure and golf in their own groups, with address and postcode', () => {
+    expect(count(p, 'href="/venues/')).toBe(venues.length);
+    expect(venues.length).toBe(23);
+    expect(p).toMatch(/<h1[^>]*>Venues<\/h1>/);
+    expect(p).toMatch(/<h2[^>]*>[^<]*<\/h2>[\s\S]*Royal Commonwealth Pool[\s\S]*<h2[^>]*>Golf courses<\/h2>[\s\S]*Braid Hills Golf Course/);
+    expect(p).toContain('Dalkeith Road, EH16 5BB');
+    expect(p).toContain('<link rel="canonical" href="https://elfe.cc/venues">');
+  });
+});
+
+describe('about', () => {
+  const p = aboutPage();
+  it('says what it is, where the data comes from, how fresh, and that it is unofficial', () => {
+    expect(p).toMatch(/<h1[^>]*>About elfe<\/h1>/);
+    expect(p).toContain('Unofficial. Not affiliated with Edinburgh Leisure.');
+    expect(p).toContain("Edinburgh Leisure's public timetable");
+    expect(p).toContain('about 10 minutes');
+    expect(p).toMatch(/no cookies/i);
+    expect(p).toContain('Cloudflare Web Analytics');
+    expect(p).toContain('<link rel="canonical" href="https://elfe.cc/about">');
   });
 });

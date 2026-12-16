@@ -22,22 +22,31 @@ const hour = (v: string | null) => (v !== null && /^\d{1,2}$/.test(v) && +v <= 2
 
 export const defaultView = (now: Date): View => ({ days: [weekDays(now)[0].date], what: ['swim'], kids: false, from: null, to: null, venues: [] });
 
-/** null when the path is not a timetable page. */
+/** null when the path is not a timetable page (a window, a venue, or either with a chip). */
 export function parseView(pathname: string, q: URLSearchParams, now: Date): View | null {
   const parts = pathname.split('/').filter(Boolean);
   const v = defaultView(now);
-  if (parts.length > 2) return null;
-  if (parts.length) {
-    if (!isWindow(parts[0])) return null;
+  const week = weekDays(now);
+  let chip: string | undefined;
+  if (parts[0] === 'venues') {
+    // /venues/{slug}[/{chip}]: that venue, the whole week (golf courses only have tee times)
+    const venue = venueBySlug(parts[1] ?? '');
+    if (!venue || parts.length > 3) return null;
+    v.days = week.map((d) => d.date);
+    v.what = venue.golf ? ['golf'] : [];
+    v.venues = [venue];
+    chip = parts[2];
+  } else if (parts.length) {
+    if (parts.length > 2 || !isWindow(parts[0])) return null;
     v.days = windowDates(parts[0], now);
     v.what = [];
-    if (parts[1] !== undefined) {
-      if (!isChip(parts[1])) return null;
-      if (parts[1] === 'kids') v.kids = true;
-      else v.what = [parts[1]];
-    }
+    chip = parts[1];
   }
-  const week = weekDays(now);
+  if (chip !== undefined) {
+    if (!isChip(chip)) return null;
+    if (chip === 'kids') v.kids = true;
+    else v.what = [chip];
+  }
   if (q.has('days')) {
     const keys = list(q, 'days');
     const dates = week.filter((d) => keys.includes(d.key)).map((d) => d.date);

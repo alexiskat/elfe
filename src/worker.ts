@@ -3,9 +3,9 @@ import { selectSlots } from './filter';
 import { parseHit, recordHit } from './hits';
 import { googleUrl, ics, outlookUrl } from './ics';
 import { daySection } from './render/list';
-import { homePage, notFoundPage, resultsArea } from './render/pages';
+import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from './render/pages';
 import { londonDate } from './time';
-import { venueById } from './venues';
+import { venueById, venueBySlug } from './venues';
 import { fetchPlan, MAIN_VENUES, matchSlot, parseView, serverDayCount, type View } from './view';
 import type { Env } from './types';
 
@@ -123,7 +123,10 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
 
     if (pathname === '/find') return Response.redirect('https://elfe.cc/' + url.search, 301);
     if (pathname === '/today/swim') return Response.redirect('https://elfe.cc/' + url.search, 301);
+    if (pathname === '/venues') return html(venuesIndexPage());
+    if (pathname === '/about') return html(aboutPage());
     const view = parseView(pathname, searchParams, now);
-    if (view) return html(homePage({ view, days: await serverDays(view, deps), now, path: pathname, noindex: url.search !== '' }));
+    const venue = pathname.startsWith('/venues/') ? venueBySlug(pathname.split('/')[2]) : undefined; // the page's own venue, even if ?venue= overrides the filter
+    if (view) return html(homePage({ view, days: await serverDays(view, deps), now, path: pathname, noindex: url.search !== '', venue }));
     return html(notFoundPage(), 404);
 }

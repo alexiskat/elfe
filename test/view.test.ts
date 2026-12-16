@@ -23,6 +23,17 @@ describe('parseView', () => {
     expect(parseView('/today/tennis', q(''), wed)).toBeNull();
     expect(parseView('/today/swim/x', q(''), wed)).toBeNull();
   });
+  it('a venue path is that venue, the whole week, everything (golf courses: golf)', () => {
+    const week = ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22'];
+    expect(view('/venues/royal-commonwealth-pool')).toEqual({ days: week, what: [], kids: false, from: null, to: null, venues: [rcp] });
+    expect(view('/venues/royal-commonwealth-pool/swim')).toMatchObject({ what: ['swim'], venues: [rcp] });
+    expect(view('/venues/royal-commonwealth-pool/kids')).toMatchObject({ what: [], kids: true });
+    expect(view('/venues/braid-hills-golf-course')).toMatchObject({ what: ['golf'], venues: [venueBySlug('braid-hills-golf-course')] });
+    expect(parseView('/venues', q(''), wed)).toBeNull();
+    expect(parseView('/venues/atlantis', q(''), wed)).toBeNull();
+    expect(parseView('/venues/royal-commonwealth-pool/tennis', q(''), wed)).toBeNull();
+    expect(parseView('/venues/royal-commonwealth-pool/swim/x', q(''), wed)).toBeNull();
+  });
   it('reads your example: Mon, Wed, Fri kids swimming after 12:00', () => {
     expect(view('/', 'days=mon,wed,fri&what=swim&who=kids&from=12')).toEqual({
       days: ['2026-12-16', '2026-12-18', '2026-12-21'], what: ['swim'], kids: true, from: 12, to: null, venues: [],
@@ -108,5 +119,6 @@ describe('free-plan budget (50 upstream calls per request)', () => {
     expect(serverDayCount(view('/'))).toBe(2);                                  // 17 calls a day
     expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(2);                // 23 calls a day
     expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(48); // 1 call a day
+    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 7 calls
   });
 });

@@ -153,3 +153,29 @@ it('www.elfe.cc redirects to elfe.cc, keeping path and query', async () => {
   expect(res.status).toBe(301);
   expect(res.headers.get('location')).toBe('https://elfe.cc/weekend?what=gym');
 });
+
+it('GET /venues/{slug} renders that venue for the week, one call a day, within the budget', async () => {
+  const f = vi.mocked(fetch);
+  f.mockClear();
+  const res = await get('/venues/royal-commonwealth-pool');
+  expect(res.status).toBe(200);
+  expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+  expect(await res.text()).toMatch(/<h1[^>]*>What&#39;s on this week at Royal Commonwealth Pool<\/h1>/);
+  expect(f.mock.calls.length).toBe(7);
+  expect(f.mock.calls.every((c) => String(c[0]).includes('post_id=3272'))).toBe(true);
+  expect((await get('/venues/royal-commonwealth-pool/swim')).status).toBe(200);
+});
+
+it('unknown venue or chip is a 404 page', async () => {
+  expect((await get('/venues/nope')).status).toBe(404);
+  expect((await get('/venues/royal-commonwealth-pool/tennis')).status).toBe(404);
+});
+
+it('GET /venues and /about render', async () => {
+  const venues = await get('/venues');
+  expect(venues.status).toBe(200);
+  expect(await venues.text()).toMatch(/<h1[^>]*>Venues<\/h1>/);
+  const about = await get('/about');
+  expect(about.status).toBe(200);
+  expect(await about.text()).toMatch(/<h1[^>]*>About elfe<\/h1>/);
+});

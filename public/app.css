@@ -238,10 +238,28 @@ a { color: var(--color-primary); }
 /* Footer */
 .site-footer { margin: var(--space-2xl) 0 var(--space-xl); color: var(--color-muted-foreground); font-size: 0.875rem; }
 .site-footer p { margin: 0 0 var(--space-xs); }
-.venue-list { list-style: none; padding: 0; display: grid; gap: var(--space-sm); }
-.venue-list a { display: flex; flex-direction: column; justify-content: center; min-height: var(--tap); padding: var(--space-sm) var(--space-md); background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius); text-decoration: none; color: var(--color-foreground); }
-.venue-list small { color: var(--color-muted-foreground); }
-.prose { max-width: 38rem; }
+
+/* Venue page (where it is), venues index, about */
+.backlink { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--color-muted-foreground); font-size: 0.875rem; font-weight: 700; text-decoration: none; }
+.backlink:hover { color: var(--color-primary); }
+.venue-card {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md);
+  margin: 0 0 var(--space-md); padding: var(--space-md); background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius);
+}
+.venue-card__name { margin: 0; font-family: var(--font-heading); font-weight: 800; font-size: 1.25rem; line-height: 1.25; }
+.venue-card address { font-style: normal; color: var(--color-muted-foreground); }
+.venue-card__links { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.lede { margin: var(--space-sm) 0 var(--space-md); color: var(--color-muted-foreground); }
+.venue-group > h2, .prose h2 { font-size: 1.125rem; margin: var(--space-lg) 0 var(--space-sm); }
+.venue-group > h2 { color: var(--color-muted-foreground); }
+.venue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.venue-list a { display: flex; flex-direction: column; justify-content: center; height: 100%; min-height: var(--tap); padding: var(--space-sm) var(--space-md); background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius); text-decoration: none; color: var(--color-foreground); }
+.venue-list__name { font-weight: 700; }
+.venue-list small { color: var(--color-muted-foreground); font-size: 0.8125rem; }
+.prose { max-width: 40rem; }
+.prose p, .prose ul { margin: 0 0 var(--space-md); }
+.prose ul { padding-left: 1.25rem; }
+.prose li { margin-bottom: var(--space-xs); }
 
 @media (prefers-reduced-motion: no-preference) {
   .chip, .btn-book, .link-details, .venue-list a, .theme-toggle, #results { transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), transform 120ms var(--ease), opacity 180ms var(--ease); }

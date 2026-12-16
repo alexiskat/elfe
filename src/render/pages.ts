@@ -4,8 +4,8 @@ import { icons } from '../icons';
 import { formatDay, weekDays, windowDates } from '../time';
 import { venues } from '../venues';
 import { matchSlot, viewQuery, WHATS, type View, type What } from '../view';
-import type { DayData } from '../types';
-import { layout } from './layout';
+import type { DayData, Venue } from '../types';
+import { layout, SITE } from './layout';
 import { CHIP_ICON, CHIP_LABEL, daySection, freshness, quickFilter, staleBanner } from './list';
 
 const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions', golf: 'Golf tee times' };
@@ -19,6 +19,7 @@ function when(v: View, now: Date): string {
   if (same(v.days, [week[0].date])) return 'today';
   if (same(v.days, [week[1].date])) return 'tomorrow';
   if (same(v.days, windowDates('weekend', now))) return 'this weekend';
+  if (same(v.days, week.map((d) => d.date))) return 'this week';
   return v.days.length === 1 ? `on ${formatDay(v.days[0])}` : `on ${v.days.length} days`;
 }
 
@@ -129,19 +130,90 @@ ${!total && !pending.length ? emptyState(v, now) : ''}
 </div>`;
 }
 
-export function homePage(p: { view: View; days: DayData[]; now: Date; path: string; noindex: boolean }): string {
+/** schema.org place for a venue page: golf courses as GolfCourse, the rest as SportsActivityLocation. */
+export const venueJsonLd = (x: Venue): object => ({
+  '@context': 'https://schema.org',
+  '@type': x.golf ? 'GolfCourse' : 'SportsActivityLocation',
+  name: x.name,
+  url: `${SITE}/venues/${x.slug}`,
+  sameAs: x.url,
+  // Some venues (Ratho, Kirkliston, Queensferry, Currie) aren't in Edinburgh's postal town, so give the council area, not a locality.
+  address: { '@type': 'PostalAddress', streetAddress: x.address, postalCode: x.postcode, addressRegion: 'City of Edinburgh', addressCountry: 'GB' },
+  geo: { '@type': 'GeoCoordinates', latitude: x.lat, longitude: x.lng },
+});
+
+const mapUrl = (x: Venue) => `https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}`;
+
+/** Where the venue is and its official page. Sits above the filters; the results below are swapped by app.js. */
+const venueCard = (x: Venue): Raw => html`<a class="backlink" href="/venues">← All venues</a>
+<section class="venue-card" aria-label="About this venue">
+  <div><p class="venue-card__name">${x.name}</p><address>${x.address}, ${x.postcode}</address></div>
+  <div class="venue-card__links">
+    <a class="chip" href="${mapUrl(x)}" target="_blank" rel="noopener">${raw(icons.pin)}Map</a>
+    <a class="chip" href="${x.url}" target="_blank" rel="noopener">Official page${raw(icons.external)}</a>
+  </div>
+</section>`;
+
+/** The one filter page. `venue` (from /venues/{slug}) adds where it is and its structured data. */
+export function homePage(p: { view: View; days: DayData[]; now: Date; path: string; noindex: boolean; venue?: Venue }): string {
   const h = heading(p.view, p.now);
   const all = !p.view.what.length && !p.view.kids;
   return layout({
     title: `${h}${p.view.venues.length ? '' : ' in Edinburgh'}: ${all ? 'swims, classes and gym' : 'times and spaces'} | elfe`,
-    description: `${h}: Edinburgh Leisure sessions with live spaces and a link to book. Unofficial and fast.`,
+    description: `${h}${p.venue ? ` (${p.venue.address}, ${p.venue.postcode})` : ''}: Edinburgh Leisure sessions with live spaces and a link to book. Unofficial and fast.`,
     path: p.path,
-    jsonLd: [],
+    jsonLd: p.venue ? [venueJsonLd(p.venue)] : [],
     noindex: p.noindex,
     status: freshness(p.days, p.now),
-    body: html`${filters(p.view, p.now)}
+    body: html`${p.venue ? venueCard(p.venue) : ''}
+${filters(p.view, p.now)}
 ${quickFilter()}
 ${resultsArea(p)}`,
+  });
+}
+
+const venueGroup = (title: string, list: Venue[]): Raw => html`<section class="venue-group">
+<h2>${title}</h2>
+<ul class="venue-list">${list.map((x) => html`<li><a href="/venues/${x.slug}"><span class="venue-list__name">${x.name}</span><small>${x.address}, ${x.postcode}</small></a></li>`)}</ul>
+</section>`;
+
+export function venuesIndexPage(): string {
+  return layout({
+    title: 'Edinburgh Leisure venues: pools, gyms, sports centres and golf courses | elfe',
+    description: `All ${venues.length} Edinburgh Leisure venues with addresses, and what's on at each this week. Unofficial and fast.`,
+    path: '/venues',
+    jsonLd: [],
+    body: html`<h1 class="page-title">Venues</h1>
+<p class="lede">${venues.length} places to get wet, sweaty or lost in a bunker. Pick one to see its week.</p>
+${venueGroup('Pools, gyms and sports centres', venues.filter((x) => !x.golf))}
+${venueGroup('Golf courses', venues.filter((x) => x.golf))}`,
+  });
+}
+
+export function aboutPage(): string {
+  return layout({
+    title: 'About elfe: an unofficial Edinburgh Leisure timetable | elfe',
+    description: "What elfe is, where its data comes from, how fresh it is, and what it doesn't do. Unofficial. Not affiliated with Edinburgh Leisure.",
+    path: '/about',
+    jsonLd: [],
+    body: html`<article class="prose">
+<h1 class="page-title">About elfe</h1>
+<p class="lede">Edinburgh Leisure's timetable, minus the suffering. One job: what's on today, tomorrow or at the weekend, fast, on a phone. Then off you go to book.</p>
+<h2>Unofficial</h2>
+<p><strong>Unofficial. Not affiliated with Edinburgh Leisure.</strong> No logo, no partnership, no inside line. Just someone who likes their pools and wanted the times quicker.</p>
+<h2>Where the times come from</h2>
+<p>Every session comes from Edinburgh Leisure's public timetable, the same one their own website shows. elfe only asks when someone's looking, and keeps each answer for about 10 minutes, so what you see is at most about 10 minutes old. Spaces go fast at 6pm; their booking site has the final word.</p>
+<h2>Booking</h2>
+<p>You can't book here. <em>Book</em> takes you to Edinburgh Leisure's own booking page, where your account lives. elfe never sees your login, your card or your name.</p>
+<h2>Privacy</h2>
+<ul>
+<li>No cookies and no accounts. Your light or dark choice is remembered on your device only.</li>
+<li><em>Near me</em> works out distances on your phone. Your location never leaves it.</li>
+<li>Anonymous click counts: a daily total per button (say, how many people tapped Book on Aqua Fit). Nothing about who tapped it.</li>
+<li>Page views come from Cloudflare Web Analytics, which uses no cookies and doesn't track individuals.</li>
+</ul>
+<p><a class="chip" href="/">See what's on today →</a></p>
+</article>`,
   });
 }
 
