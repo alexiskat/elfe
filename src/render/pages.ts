@@ -169,6 +169,7 @@ export function homePage(p: { view: View; days: DayData[]; now: Date; path: stri
     body: html`${p.venue ? venueCard(p.venue) : ''}
 ${filters(p.view, p.now)}
 ${quickFilter()}
+<p class="visually-hidden" aria-live="polite" data-announce></p>
 ${resultsArea(p)}`,
   });
 }

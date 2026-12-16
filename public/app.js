@@ -44,17 +44,16 @@ document.addEventListener('click', (e) => {
   ];
   const menu = document.createElement('div');
   menu.className = 'cal-menu';
-  menu.setAttribute('role', 'menu');
+  menu.id = 'cal-menu';
   menu.hidden = true;
   for (const [kind, label, external] of ITEMS) {
     const a = document.createElement('a');
-    a.setAttribute('role', 'menuitem');
     a.dataset.kind = kind;
     a.textContent = label;
     if (external) { a.target = '_blank'; a.rel = 'noopener'; }
     menu.append(a);
   }
-  document.body.append(menu);
+  // Added to the page on first open: until then its links have no href, which crawlers flag.
 
   let opener = null;
   const close = (focus) => {
@@ -70,7 +69,9 @@ document.addEventListener('click', (e) => {
       if (opener === btn) return close();
       close();
       opener = btn;
+      if (!menu.isConnected) document.body.append(menu);
       btn.setAttribute('aria-expanded', 'true');
+      btn.setAttribute('aria-controls', 'cal-menu');
       const base = btn.getAttribute('href').replace(/\.ics$/, '');
       for (const a of menu.children) a.href = a.dataset.kind === 'ics' ? `${base}.ics` : `${base}/${a.dataset.kind}`;
       menu.hidden = false;
@@ -87,6 +88,7 @@ document.addEventListener('click', (e) => {
     else if (!menu.contains(e.target)) close();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) close(true); });
+  menu.addEventListener('focusout', (e) => { if (!menu.contains(e.relatedTarget) && e.relatedTarget !== opener) close(); });
 })();
 
 /* Sorting (column headings) and the text filter. Rows are filtered on the server; these only reorder and narrow. */
@@ -222,6 +224,9 @@ if (form) {
     writeUrl();
     upgradeHeads();
     apply();
+    const said = $('[data-announce]'); // outside #results-area, so screen readers hear each filter change
+    const n = $('#results-area [data-count]')?.textContent;
+    if (said) said.textContent = `${$('#results-area h1').textContent}. ${n && n !== '…' ? `${n} sessions.` : 'Loading.'}`;
     fillPending(t);
   }
 

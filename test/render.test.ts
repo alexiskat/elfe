@@ -256,3 +256,15 @@ it('marks golf courses in the venue picker (Near me skips them unless Golf is on
   expect(h).toMatch(/value="braid-hills-golf-course"[^>]*data-golf/);
   expect(h).not.toMatch(/value="royal-commonwealth-pool"[^>]*data-golf/);
 });
+
+it('a single-day page still has a day h2 (hidden) so headings go h1 → h2 → h3', () => {
+  expect(page('/')).toMatch(/<h2 class="visually-hidden">[^<]+<\/h2>/);
+});
+
+it('has a live region outside the swapped results, for announcing filter changes', () => {
+  const h = page('/');
+  const live = h.indexOf('data-announce');
+  expect(live).toBeGreaterThan(-1);
+  expect(h.slice(live - 200, live)).toMatch(/aria-live="polite"/);
+  expect(live < h.indexOf('id="results-area"') || live > h.lastIndexOf('</div>', h.indexOf('<footer'))).toBe(true);
+});

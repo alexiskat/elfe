@@ -42,7 +42,7 @@ const TABLE_HEAD = raw('<li class="cards__head"><span data-sort="time">Time</spa
 
 /** One day's rows. Also served alone at /_frag/day/{date}, for days the browser loads itself. */
 export const daySection = (date: string, slots: Slot[], heading: boolean): Raw => html`<section class="day" data-date="${date}">
-${heading ? html`<h2>${formatDay(date)}</h2>` : ''}
+${heading ? html`<h2>${formatDay(date)}</h2>` : html`<h2 class="visually-hidden">${formatDay(date)}</h2>`}
 <ul class="cards">${TABLE_HEAD}${slots.map(card)}</ul>
 </section>`;
 
