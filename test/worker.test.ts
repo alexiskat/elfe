@@ -47,8 +47,8 @@ it('GET /_data/venue/{postId} for a known venue only', async () => {
   expect((await get('/_data/venue/1')).status).toBe(404);
 });
 
-it('GET /today/swim renders the swim page', async () => {
-  const res = await get('/today/swim');
+it('GET / renders the swim page', async () => {
+  const res = await get('/');
   expect(res.status).toBe(200);
   expect(res.headers.get('cache-control')).toBe('public, max-age=60');
   expect(await res.text()).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
@@ -66,8 +66,26 @@ it('unknown chip or path is a 404 page', async () => {
   expect((await get('/nope')).status).toBe(404);
 });
 
-it('/today redirects to /', async () => {
-  const res = await get('/today');
+it('/ is today + swimming; /today is everything today', async () => {
+  expect(await (await get('/')).text()).toMatch(/<h1[^>]*>Swimming today/);
+  expect(await (await get('/today')).text()).toMatch(/<h1[^>]*>What&#39;s on today/);
+});
+
+it('/today/swim redirects to / and keeps the venue', async () => {
+  const res = await get('/today/swim?venue=royal-commonwealth-pool');
   expect(res.status).toBe(301);
-  expect(res.headers.get('location')).toBe('https://elfe.cc/');
+  expect(res.headers.get('location')).toBe('https://elfe.cc/?venue=royal-commonwealth-pool');
+});
+
+it('a venue page fetches only that venue', async () => {
+  const f = vi.mocked(fetch);
+  f.mockClear();
+  const res = await get('/tomorrow?venue=royal-commonwealth-pool');
+  expect(res.status).toBe(200);
+  expect(f.mock.calls.length).toBe(1);
+  expect(String(f.mock.calls[0][0])).toContain('post_id=3272');
+});
+
+it('an unknown venue is ignored', async () => {
+  expect(await (await get('/tomorrow?venue=atlantis')).text()).toMatch(/<h1[^>]*>What&#39;s on tomorrow<\/h1>/);
 });

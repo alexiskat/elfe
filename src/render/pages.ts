@@ -3,7 +3,7 @@ import { html, raw } from '../html';
 import { icons } from '../icons';
 import { weekDays, windowDates } from '../time';
 import { venues } from '../venues';
-import type { Chip, DayData, WindowName } from '../types';
+import type { Chip, DayData, Venue, WindowName } from '../types';
 import { layout } from './layout';
 import { CHIP_LABEL, chips, dayGroups, empty, freshness, quickFilter, staleBanner, viewPath } from './list';
 
@@ -11,31 +11,33 @@ const WHAT: Record<Chip, string> = { swim: 'Swimming', fitness: 'Fitness classes
 const WHEN: Record<WindowName, string> = { today: 'today', tomorrow: 'tomorrow', weekend: 'this weekend' };
 
 /** /find link that starts from the same days and activity as the current view. */
-function moreHref(w: WindowName, chip: Chip | undefined, now: Date): string {
+function moreHref(w: WindowName, chip: Chip | undefined, now: Date, venue?: Venue): string {
   const dates = new Set(windowDates(w, now));
   const days = weekDays(now).filter((d) => dates.has(d.date)).map((d) => d.key);
   const q = new URLSearchParams({ days: days.join(',') });
   if (chip === 'kids') q.set('who', 'kids');
   else if (chip) q.set('what', chip);
+  if (venue) q.set('v', String(venue.postId));
   return `/find?${q}`.replace(/%2C/g, ',');
 }
 
-export function windowPage(p: { window: WindowName; chip?: Chip; days: DayData[]; now: Date }): string {
+export function windowPage(p: { window: WindowName; chip?: Chip; venue?: Venue; days: DayData[]; now: Date }): string {
   const days = p.days.map((d) => ({ date: d.date, slots: selectSlots(d.slots, { chip: p.chip, now: p.now }) }));
   const total = days.reduce((n, d) => n + d.slots.length, 0);
-  const heading = p.chip ? `${WHAT[p.chip]} ${WHEN[p.window]}` : `What's on ${WHEN[p.window]}`;
+  const at = p.venue ? ` at ${p.venue.name}` : '';
+  const heading = (p.chip ? `${WHAT[p.chip]} ${WHEN[p.window]}` : `What's on ${WHEN[p.window]}`) + at;
   const title = p.chip
-    ? `${heading} in Edinburgh: times and spaces | elfe`
-    : `${heading} in Edinburgh: swims, classes and gym | elfe`;
+    ? `${heading}${at ? '' : ' in Edinburgh'}: times and spaces | elfe`
+    : `${heading}${at ? '' : ' in Edinburgh'}: swims, classes and gym | elfe`;
   const description = `${total} upcoming Edinburgh Leisure sessions ${WHEN[p.window]}${p.chip ? ` (${WHAT[p.chip].toLowerCase()})` : ''}, with live spaces and a link to book. Unofficial and fast.`;
 
-  const body = html`${chips(p.window, p.chip, moreHref(p.window, p.chip, p.now))}
+  const body = html`${chips(p.window, p.chip, moreHref(p.window, p.chip, p.now, p.venue), p.venue)}
 <h1 class="page-title">${heading}</h1>
 ${freshness(p.days, p.now)}
 ${staleBanner(p.days)}
-${total ? html`${quickFilter()}${dayGroups(days, p.window === 'weekend')}` : empty(p.window, p.chip)}`;
+${total ? html`${quickFilter()}${dayGroups(days, p.window === 'weekend')}` : empty(p.window, p.chip, p.venue)}`;
 
-  return layout({ title, description, path: viewPath(p.window, p.chip), jsonLd: [], body });
+  return layout({ title, description, path: viewPath(p.window, p.chip, p.venue), jsonLd: [], body });
 }
 
 const list = (q: URLSearchParams, name: string) => q.getAll(name).flatMap((v) => v.split(',')).filter(Boolean);
@@ -49,6 +51,7 @@ export function findPage(p: { now: Date; query: URLSearchParams }): string {
   const pickedDays = new Set(list(q, 'days'));
   if (![...pickedDays].some((k) => week.some((d) => d.key === k))) pickedDays.add(week[0].key);
   const what = new Set(list(q, 'what'));
+  if (![...q.keys()].length) what.add('swim'); // a bare /find starts on today + swimming, like the home page
   const who = q.get('who') === 'kids' ? 'kids' : 'everyone';
   const v = new Set(list(q, 'v'));
   const from = q.get('from') ?? '';

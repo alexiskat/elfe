@@ -1,3 +1,4 @@
+import { venueBySlug } from '../src/venues';
 import { it, expect, describe } from 'vitest';
 import { windowPage } from '../src/render/pages';
 import { html, raw } from '../src/html';
@@ -28,7 +29,7 @@ describe('windowPage', () => {
   it('has the heading, title, canonical and language', () => {
     expect(swimToday).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
     expect(swimToday).toContain('<title>Swimming today in Edinburgh: times and spaces | elfe</title>');
-    expect(swimToday).toContain('<link rel="canonical" href="https://elfe.cc/today/swim">');
+    expect(swimToday).toContain('<link rel="canonical" href="https://elfe.cc/">');
     expect(swimToday).toContain('<html lang="en-GB" data-theme="dark">');
   });
 
@@ -58,7 +59,7 @@ describe('windowPage', () => {
     const p = windowPage({ window: 'today', days: [day([mk({ id: 'u', venueId: 99999, venueName: 'Somewhere New' })])], now });
     expect(p).toContain('Somewhere New');
     expect(p).toContain('data-venue="99999"');
-    expect(p).not.toContain('data-lat');
+    expect(p).toMatch(/<li class="card" data-venue="99999" data-start/); // no data-lat/lng on the card
   });
 
   it('labels spaces', () => {
@@ -79,18 +80,47 @@ describe('windowPage', () => {
   });
 
   it('day chips keep the category; category chips keep the day', () => {
-    expect(swimToday).toContain('href="/today/swim" aria-current="page"');
+    expect(swimToday).toContain('href="/" aria-current="page"'); // today + swim is the home page
     expect(swimToday).toContain('href="/tomorrow/swim"');
     expect(swimToday).toContain('href="/weekend/swim"');
     expect(swimToday).toContain('href="/today/fitness"');
-    expect(swimToday).toContain('href="/">All<');
+    expect(swimToday).toContain('href="/today">All<');
   });
 
-  it('home page: today, all categories', () => {
-    const home = windowPage({ window: 'today', days: [day(all)], now });
-    expect(home).toMatch(/<h1[^>]*>What&#39;s on today<\/h1>/);
+  it('today, all categories lives at /today', () => {
+    const p = windowPage({ window: 'today', days: [day(all)], now });
+    expect(p).toMatch(/<h1[^>]*>What&#39;s on today<\/h1>/);
+    expect(p).toContain('<link rel="canonical" href="https://elfe.cc/today">');
+    expect(p).toContain('href="/today" aria-current="page">All<');
+  });
+
+  it('home page is today + swimming', () => {
+    const home = windowPage({ window: 'today', chip: 'swim', days: [day(all)], now });
     expect(home).toContain('<link rel="canonical" href="https://elfe.cc/">');
-    expect(home).toContain('href="/" aria-current="page"');
+  });
+
+  describe('venue filter', () => {
+    const rcp = venueBySlug('royal-commonwealth-pool')!;
+    const p = windowPage({ window: 'tomorrow', chip: 'swim', venue: rcp, days: [day(all)], now });
+    it('has a venue picker that works without JS', () => {
+      expect(p).toContain('<form class="venue-pick" action="/tomorrow/swim" method="get">');
+      expect(p).toMatch(/<option value="royal-commonwealth-pool" data-lat="[-\d.]+" data-lng="[-\d.]+" selected>Royal Commonwealth Pool<\/option>/);
+      expect(p).toContain('<option value="">All venues</option>');
+      expect(p).toContain('<noscript><button class="chip" type="submit">Go</button></noscript>');
+      expect(p).toContain('data-near-me hidden');
+    });
+    it('chips keep the venue', () => {
+      expect(p).toContain('href="/tomorrow/fitness?venue=royal-commonwealth-pool"');
+      expect(p).toContain('href="/tomorrow?venue=royal-commonwealth-pool">All<');
+      expect(p).toContain('href="/?venue=royal-commonwealth-pool"');
+    });
+    it('names the venue in the heading and title', () => {
+      expect(p).toMatch(/<h1[^>]*>Swimming tomorrow at Royal Commonwealth Pool<\/h1>/);
+      expect(p).toContain('<title>Swimming tomorrow at Royal Commonwealth Pool');
+    });
+    it('More filters carries the venue', () => {
+      expect(p).toContain('href="/find?days=thu&amp;what=swim&amp;v=3272"');
+    });
   });
 
   it('empty today points to tomorrow', () => {

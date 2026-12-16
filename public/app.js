@@ -24,6 +24,39 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   });
 })();
 
+/* Venue picker: go as soon as a venue is picked; Near me orders venues by distance and picks the closest. */
+(() => {
+  const form = $('form.venue-pick');
+  if (!form) return;
+  const select = form.elements.venue;
+  select.addEventListener('change', () => form.submit());
+  const near = $('[data-near-me]', form);
+  if (!near || !navigator.geolocation) return;
+  near.hidden = false;
+  const km = (a, b) => {
+    const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r;
+    return Math.hypot(x, y) * 6371;
+  };
+  near.addEventListener('click', () => {
+    near.setAttribute('aria-busy', 'true');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const me = { lat: coords.latitude, lng: coords.longitude };
+        const opts = [...select.options].filter((o) => o.value);
+        for (const o of opts) {
+          o.dataset.km = km(me, { lat: +o.dataset.lat, lng: +o.dataset.lng }).toFixed(1);
+          o.textContent = `${o.textContent.replace(/ · [\d.]+ km$/, '')} · ${o.dataset.km} km`;
+        }
+        opts.sort((a, b) => a.dataset.km - b.dataset.km).forEach((o) => select.append(o));
+        select.value = opts[0].value;
+        form.submit();
+      },
+      () => { near.removeAttribute('aria-busy'); near.textContent = 'Location blocked'; },
+      { timeout: 8000, maximumAge: 600000 },
+    );
+  });
+})();
+
 /* Results: sort by header, quick text filter, and (on /find) the More filters panel. */
 const form = $('[data-find-form]');
 const results = $('#results');

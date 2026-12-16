@@ -1,17 +1,17 @@
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { formatDay, formatTime, londonMinutes } from '../time';
-import { venueById } from '../venues';
-import type { Chip, DayData, Slot, WindowName } from '../types';
+import { venueById, venues } from '../venues';
+import type { Chip, DayData, Slot, Venue, WindowName } from '../types';
 
 export const CHIP_LABEL: Record<Chip, string> = { swim: 'Swim', fitness: 'Fitness', gym: 'Gym', kids: 'Kids' };
 const CHIP_ICON: Record<Chip, Raw> = { swim: raw(icons.waves), fitness: raw(icons.activity), gym: raw(icons.dumbbell), kids: raw(icons.baby) };
 const WINDOW_LABEL: Record<WindowName, string> = { today: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend' };
 
-/** URL for a window × chip view. */
-export function viewPath(w: WindowName, chip?: Chip): string {
-  if (!chip) return w === 'today' ? '/' : `/${w}`;
-  return `/${w}/${chip}`;
+/** URL for a window × chip (× venue) view. Today + swimming is the home page. */
+export function viewPath(w: WindowName, chip?: Chip, venue?: Venue): string {
+  const path = w === 'today' && chip === 'swim' ? '/' : chip ? `/${w}/${chip}` : `/${w}`;
+  return venue ? `${path}?venue=${venue.slug}` : path;
 }
 
 export function spacesLabel(s: Slot): Raw {
@@ -53,13 +53,27 @@ export function dayGroups(days: { date: string; slots: Slot[] }[], headings: boo
   return html`${days.filter((d) => d.slots.length).map((d) => daySection(d.date, d.slots, headings))}`;
 }
 
-export function chips(w: WindowName | null, chip: Chip | undefined, moreHref: string): Raw {
+/** Venue dropdown. A plain GET form, so it works without JS; app.js submits on change and adds Near me. */
+function venuePicker(w: WindowName, chip: Chip | undefined, venue: Venue | undefined): Raw {
+  const sel = (v: Venue) => (v.postId === venue?.postId ? raw(' selected') : '');
+  return html`<form class="venue-pick" action="${viewPath(w, chip)}" method="get">
+<label class="visually-hidden" for="venue">Venue</label>
+<select id="venue" name="venue" class="chip">
+<option value="">All venues</option>${venues.map((v) => html`<option value="${v.slug}" data-lat="${v.lat}" data-lng="${v.lng}"${sel(v)}>${v.name}</option>`)}
+</select>
+<button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
+<noscript><button class="chip" type="submit">Go</button></noscript>
+</form>`;
+}
+
+export function chips(w: WindowName | null, chip: Chip | undefined, moreHref: string, venue?: Venue): Raw {
   const cur = (on: boolean) => (on ? raw(' aria-current="page"') : '');
   return html`<nav class="toolbar" aria-label="Filters">
 <ul class="chips" aria-label="When">${(['today', 'tomorrow', 'weekend'] as WindowName[]).map(
-    (x) => html`<li><a class="chip" href="${viewPath(x, chip)}"${cur(x === w)}>${WINDOW_LABEL[x]}</a></li>`)}</ul>
+    (x) => html`<li><a class="chip" href="${viewPath(x, chip, venue)}"${cur(x === w)}>${WINDOW_LABEL[x]}</a></li>`)}</ul>
 <ul class="chips" aria-label="What">${(Object.keys(CHIP_LABEL) as Chip[]).map(
-    (c) => html`<li><a class="chip" href="${viewPath(w ?? 'today', c)}"${cur(w !== null && c === chip)}>${CHIP_ICON[c]}${CHIP_LABEL[c]}</a></li>`)}<li><a class="chip" href="${viewPath(w ?? 'today')}"${cur(w !== null && !chip)}>All</a></li></ul>
+    (c) => html`<li><a class="chip" href="${viewPath(w ?? 'today', c, venue)}"${cur(w !== null && c === chip)}>${CHIP_ICON[c]}${CHIP_LABEL[c]}</a></li>`)}<li><a class="chip" href="${viewPath(w ?? 'today', undefined, venue)}"${cur(w !== null && !chip)}>All</a></li></ul>
+${w ? venuePicker(w, chip, venue) : ''}
 <ul class="chips" aria-label="More"><li><a class="chip chip--more" href="${moreHref}"${cur(w === null)}>${raw(icons.sliders)}More filters</a></li></ul>
 </nav>`;
 }
@@ -69,9 +83,9 @@ const EMPTY: Record<WindowName, { text: string; next: WindowName; cta: string }>
   tomorrow: { text: 'Nothing on tomorrow. Suspicious, but there it is.', next: 'weekend', cta: 'See the weekend' },
   weekend: { text: 'Nothing this weekend. Have a lie-in.', next: 'today', cta: 'Back to today' },
 };
-export function empty(w: WindowName, chip?: Chip): Raw {
+export function empty(w: WindowName, chip?: Chip, venue?: Venue): Raw {
   const e = EMPTY[w];
-  return html`<div class="empty"><p>${e.text}</p><a class="chip" href="${viewPath(e.next, chip)}">${e.cta} →</a></div>`;
+  return html`<div class="empty"><p>${e.text}</p><a class="chip" href="${viewPath(e.next, chip, venue)}">${e.cta} →</a></div>`;
 }
 
 export function staleBanner(days: DayData[]): Raw {

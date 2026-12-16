@@ -127,6 +127,26 @@ describe('buildVenue', () => {
   });
 });
 
+describe('buildDay for one venue', () => {
+  it('fetches only that venue on a miss, and caches it separately', async () => {
+    const { deps, stats } = makeDeps(okDay);
+    const day = await buildDay('2026-12-16', deps, 3253);
+    expect(stats().calls).toBe(1);
+    expect(day.slots.every((s) => s.venueId === 3253)).toBe(true);
+    await buildDay('2026-12-16', deps, 3253);
+    expect(stats().calls).toBe(1);
+  });
+  it('reuses the all-venues day when it is cached', async () => {
+    const { deps, stats } = makeDeps(okDay);
+    await buildDay('2026-12-16', deps);
+    const before = stats().calls;
+    const day = await buildDay('2026-12-16', deps, 3254);
+    expect(stats().calls).toBe(before);
+    expect(day.slots.length).toBeGreaterThan(0);
+    expect(day.slots.every((s) => s.venueId === 3254)).toBe(true);
+  });
+});
+
 it('getWindowDays builds each date', async () => {
   const { deps, stats } = makeDeps(okDay);
   const days = await getWindowDays(['2026-12-19', '2026-12-20'], deps);

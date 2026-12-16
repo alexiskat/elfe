@@ -42,6 +42,10 @@ describe('findPage', () => {
   it('lists every venue as an option', () => {
     expect(page).toMatch(/<input type="checkbox" name="v" value="3272">/);
   });
+  it('a bare /find starts on today + swimming', () => {
+    const p = findPage({ now: wed, query: new URLSearchParams('') });
+    expect(p).toMatch(/<input type="checkbox" name="what" value="swim" checked>/);
+  });
   it('defaults to today when no days are given', () => {
     expect(findPage({ now: wed, query: new URLSearchParams('') })).toMatch(/value="wed" data-date="2026-12-16" checked>/);
   });

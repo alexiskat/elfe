@@ -4,7 +4,7 @@ import { findPage, notFoundPage, windowPage } from './render/pages';
 import { daySection } from './render/list';
 import { selectSlots } from './filter';
 import { londonDate, windowDates } from './time';
-import { venues, venueById } from './venues';
+import { venues, venueById, venueBySlug } from './venues';
 import type { Chip, Env, WindowName } from './types';
 
 export const makeDeps = (): Deps => ({
@@ -19,11 +19,11 @@ const html = (body: string, status = 200) =>
 
 const isWindow = (s: string): s is WindowName => s === 'today' || s === 'tomorrow' || s === 'weekend';
 
-/** "/" → today; "/tomorrow", "/weekend"; "/{window}/{chip}". "/today" alone is handled as a redirect. */
+/** "/" → today + swimming; "/today", "/tomorrow", "/weekend"; "/{window}/{chip}". "/today/swim" redirects to "/". */
 function parseView(pathname: string): { window: WindowName; chip?: Chip } | null {
   const parts = pathname.split('/').filter(Boolean);
-  if (parts.length === 0) return { window: 'today' };
-  if (parts.length === 1 && isWindow(parts[0]) && parts[0] !== 'today') return { window: parts[0] };
+  if (parts.length === 0) return { window: 'today', chip: 'swim' };
+  if (parts.length === 1 && isWindow(parts[0])) return { window: parts[0] };
   if (parts.length === 2 && isWindow(parts[0]) && isChip(parts[1])) return { window: parts[0], chip: parts[1] };
   return null;
 }
@@ -41,7 +41,8 @@ function inHorizon(date: string, now: Date): boolean {
 
 export default {
   async fetch(req: Request, _env: Env, _ctx: ExecutionContext): Promise<Response> {
-    const { pathname } = new URL(req.url);
+    const url = new URL(req.url);
+    const { pathname } = url;
     const deps = makeDeps();
 
     let m = pathname.match(/^\/_data\/day\/([^/]+)$/);
@@ -58,12 +59,13 @@ export default {
     m = pathname.match(/^\/_data\/venue\/(\d+)$/);
     if (m) return venueById(+m[1]) ? data(await buildVenue(+m[1], deps)) : data({ error: 'not found' }, 404);
 
-    if (pathname === '/today') return Response.redirect('https://elfe.cc/', 301);
+    if (pathname === '/today/swim') return Response.redirect('https://elfe.cc/' + url.search, 301);
     const view = parseView(pathname);
     if (view) {
       const now = deps.now();
-      const days = await getWindowDays(windowDates(view.window, now), deps);
-      return html(windowPage({ ...view, days, now }));
+      const venue = venueBySlug(url.searchParams.get('venue') ?? ''); // unknown slug → all venues
+      const days = await getWindowDays(windowDates(view.window, now), deps, venue?.postId);
+      return html(windowPage({ ...view, venue, days, now }));
     }
     return html(notFoundPage(), 404);
   },

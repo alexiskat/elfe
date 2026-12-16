@@ -43,9 +43,18 @@ const normaliseAll = (raw: unknown): Slot[] =>
   ((raw as RawSlot[] | undefined) ?? []).map(normaliseSlot).filter((s): s is Slot => s !== null);
 const byStart = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
 
-/** Every venue's sessions for one date. Cached 10 min (1 min if any venue failed). */
-export async function buildDay(date: string, deps: Deps): Promise<DayData> {
-  const key = `${KEY}/day/${date}`;
+/**
+ * Sessions for one date: every venue, or just `venueId` (1 upstream call instead of 17).
+ * Cached 10 min (1 min if any venue failed). A one-venue request reuses the all-venues day when cached.
+ */
+export async function buildDay(date: string, deps: Deps, venueId?: number): Promise<DayData> {
+  if (venueId === undefined) return fetchDay(date, deps, `${KEY}/day/${date}`);
+  const all = await readCache<DayData>(deps.cache, `${KEY}/day/${date}`);
+  if (all) return { ...all, slots: all.slots.filter((s) => s.venueId === venueId), staleVenues: all.staleVenues.filter((v) => v === venueId) };
+  return fetchDay(date, { ...deps, venueIds: [venueId] }, `${KEY}/day/${date}/v/${venueId}`);
+}
+
+async function fetchDay(date: string, deps: Deps, key: string): Promise<DayData> {
   const hit = await readCache<DayData>(deps.cache, key);
   if (hit) return hit;
   const lastGood = await readCache<DayData>(deps.cache, key + '?lastgood');
@@ -93,5 +102,5 @@ export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]>
 }
 
 // shortcut: builds days in-process; fine while venues × days ≤ 50 calls (free plan). Pinned by test/venues.test.ts.
-export const getWindowDays = (dates: string[], deps: Deps): Promise<DayData[]> =>
-  Promise.all(dates.map((d) => buildDay(d, deps)));
+export const getWindowDays = (dates: string[], deps: Deps, venueId?: number): Promise<DayData[]> =>
+  Promise.all(dates.map((d) => buildDay(d, deps, venueId)));
