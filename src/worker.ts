@@ -70,6 +70,7 @@ export default {
 
 async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    if (url.hostname === 'www.elfe.cc') return Response.redirect(`https://elfe.cc${url.pathname}${url.search}`, 301); // one canonical host
     const { pathname, searchParams } = url;
     const deps = makeDeps();
     const now = deps.now();

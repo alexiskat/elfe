@@ -147,3 +147,9 @@ it('/cal 404s for unknown sessions, venues or bad input', async () => {
   expect((await get('/cal/2026-12-30/3272/123.ics')).status).toBe(404);
   expect((await get('/cal/2026-12-16/3272/1%3Cx.ics')).status).toBe(404);
 });
+
+it('www.elfe.cc redirects to elfe.cc, keeping path and query', async () => {
+  const res = await worker.fetch(new Request('https://www.elfe.cc/weekend?what=gym'), {} as Env, {} as ExecutionContext);
+  expect(res.status).toBe(301);
+  expect(res.headers.get('location')).toBe('https://elfe.cc/weekend?what=gym');
+});
