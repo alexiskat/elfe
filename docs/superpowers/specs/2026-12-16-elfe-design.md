@@ -223,7 +223,7 @@ still work.
   | border | #E4ECFC | |
 
   Dark mode values come from `--tokens css`.
-- **Type:** Fredoka for headings and Nunito for body text. They're playful, which suits the tone.
+- **Type:** JetBrains Mono throughout (owner request, 2026-12-16): a timetable that reads like a departure board, with times lining up in columns. Body text 15 px (monospace runs wide), line height 1.55.
   - Self-hosted woff2 subsets, not Google Fonts, to save a round trip and avoid a third-party request.
   - Body text is 16 px with line height 1.5.
 - **Icons:** inline SVG (Lucide). No emoji as icons.

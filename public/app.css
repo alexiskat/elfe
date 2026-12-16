@@ -1,0 +1,125 @@
+/* elfe: design system from design-system/elfe/MASTER.md (Minimalism & Swiss, ui-ux-pro-max).
+   Text greens/reds darkened from the generated palette to meet 4.5:1 on white.
+   Typeface: JetBrains Mono throughout (owner asked for monospace; ui-ux-pro-max typography match). */
+@font-face { font-family: 'JetBrains Mono'; font-weight: 100 800; font-display: swap; src: url(/fonts/jetbrains-mono-latin-wght.woff2) format('woff2'); }
+
+:root {
+  color-scheme: light dark;
+  --color-primary: #2563EB; --color-on-primary: #FFFFFF;
+  --color-ok: #047857; --color-full: #B91C1C;
+  --color-background: #F0F9FF; --color-foreground: #0F172A;
+  --color-card: #FFFFFF; --color-muted: #F1F5FD; --color-muted-foreground: #475569;
+  --color-border: #D5E1F7; --color-ring: #2563EB;
+  --font-heading: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-body: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --space-xs: 4px; --space-sm: 8px; --space-md: 16px; --space-lg: 24px; --space-xl: 32px; --space-2xl: 48px;
+  --radius: 14px; --tap: 44px;
+  --ease: cubic-bezier(.2, .7, .3, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #60A5FA; --color-on-primary: #0B1220;
+    --color-ok: #34D399; --color-full: #F87171;
+    --color-background: #0B1220; --color-foreground: #E2E8F0;
+    --color-card: #111A2E; --color-muted: #16213A; --color-muted-foreground: #94A3B8;
+    --color-border: #243150; --color-ring: #93C5FD;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--color-background); color: var(--color-foreground);
+  font: 400 0.9375rem/1.55 var(--font-body); overscroll-behavior-y: contain;
+}
+h1, h2, h3 { font-family: var(--font-heading); font-weight: 700; line-height: 1.25; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+a { color: var(--color-primary); }
+:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; border-radius: 6px; }
+.icon { width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.15em; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wrap { max-width: 44rem; margin: 0 auto; padding: 0 var(--space-md); }
+
+/* Header */
+.site-header { padding: var(--space-lg) 0 var(--space-sm); }
+.brand { font-family: var(--font-heading); font-weight: 800; font-size: 1.75rem; color: var(--color-foreground); text-decoration: none; letter-spacing: -0.01em; }
+.tagline { margin: var(--space-xs) 0 0; color: var(--color-muted-foreground); }
+.page-title { font-size: 1.375rem; margin: var(--space-md) 0 var(--space-xs); }
+.lede { margin: 0 0 var(--space-sm); color: var(--color-muted-foreground); }
+
+/* Filters: sticky, chips wrap (never clipped) */
+.toolbar {
+  position: sticky; top: 0; z-index: 2; padding: var(--space-sm) 0;
+  background: color-mix(in srgb, var(--color-background) 92%, transparent);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--color-border);
+}
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin: 0 0 var(--space-sm); padding: 0; list-style: none; }
+.chips:last-child { margin-bottom: 0; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--space-md);
+  border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-card);
+  color: var(--color-foreground); font-weight: 700; text-decoration: none; cursor: pointer; font: inherit; font-weight: 700;
+}
+.chip[aria-current="page"], .chip[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+
+/* Banners, empty state */
+.banner { margin: var(--space-md) 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius); background: var(--color-muted); border-left: 4px solid var(--color-full); }
+.empty { margin: var(--space-xl) 0; padding: var(--space-lg); text-align: center; border-radius: var(--radius); background: var(--color-card); border: 1px dashed var(--color-border); }
+.empty p { margin: 0 0 var(--space-md); font-size: 1.125rem; }
+
+/* Day groups and cards */
+.day { margin: var(--space-lg) 0; }
+.day > h2 { font-size: 1.125rem; margin-bottom: var(--space-sm); color: var(--color-muted-foreground); }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); }
+.card {
+  display: grid; grid-template-columns: 4.25rem 1fr; grid-template-areas: "time body" "time actions";
+  gap: var(--space-xs) var(--space-md); padding: var(--space-md); min-height: var(--tap);
+  background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius);
+}
+.card[hidden] { display: none; }
+.card__time { grid-area: time; font-variant-numeric: tabular-nums; }
+.card__time time:first-child { display: block; font-weight: 700; font-size: 1.125rem; }
+.card__time .until { color: var(--color-muted-foreground); font-size: 0.875rem; }
+.card__body { grid-area: body; min-width: 0; }
+.card__title { font-size: 1.0625rem; overflow-wrap: anywhere; }
+.card__meta { margin: 2px 0 0; color: var(--color-muted-foreground); font-size: 0.9375rem; }
+.spaces { margin: var(--space-xs) 0 0; font-weight: 700; font-size: 0.9375rem; }
+.spaces--ok { color: var(--color-ok); }
+.spaces--full { color: var(--color-full); }
+.spaces--drop { color: var(--color-muted-foreground); }
+.near-badge { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: var(--color-muted); color: var(--color-ok); font-size: 0.8125rem; font-weight: 700; }
+.card__actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); }
+.btn-book {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--space-md);
+  border-radius: 999px; background: var(--color-primary); color: var(--color-on-primary); font-weight: 700; text-decoration: none;
+}
+.link-details { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
+
+@media (min-width: 768px) {
+  .card { grid-template-columns: 5rem 1fr auto; grid-template-areas: "time body actions"; align-items: center; }
+  .card__actions { flex-direction: column; align-items: flex-end; gap: 0; }
+}
+
+/* Venue picker sheet */
+.sheet { width: min(32rem, 100vw - 2 * var(--space-md)); max-height: 80vh; padding: var(--space-lg); border: 0; border-radius: var(--radius); background: var(--color-card); color: var(--color-foreground); }
+.sheet::backdrop { background: rgb(0 0 0 / .45); }
+.sheet label { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--tap); }
+.sheet input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--color-primary); }
+.sheet__actions { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: var(--space-md); }
+
+/* Footer */
+.site-footer { margin: var(--space-2xl) 0 var(--space-xl); color: var(--color-muted-foreground); font-size: 0.875rem; }
+.site-footer p { margin: 0 0 var(--space-xs); }
+.venue-list { list-style: none; padding: 0; display: grid; gap: var(--space-sm); }
+.venue-list a { display: flex; flex-direction: column; justify-content: center; min-height: var(--tap); padding: var(--space-sm) var(--space-md); background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius); text-decoration: none; color: var(--color-foreground); }
+.venue-list small { color: var(--color-muted-foreground); }
+.prose { max-width: 38rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chip, .btn-book, .link-details, .venue-list a { transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), transform 120ms var(--ease); }
+  .chip:active, .btn-book:active { transform: scale(.97); }
+}
+@media (hover: hover) {
+  .chip:hover { border-color: var(--color-primary); }
+  .btn-book:hover { filter: brightness(1.08); }
+  .venue-list a:hover { border-color: var(--color-primary); }
+}
