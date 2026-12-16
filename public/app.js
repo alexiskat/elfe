@@ -27,6 +27,60 @@ const parse = (html) => { const t = document.createElement('template'); t.innerH
   });
 })();
 
+/* Calendar: 📅 opens a menu (Google, Outlook, or the Apple/Windows app). Without JS it links to the .ics file. */
+(() => {
+  const ITEMS = [
+    ['google', 'Google Calendar', true],
+    ['outlook', 'Outlook.com', true],
+    ['office', 'Outlook (work or school)', true],
+    ['ics', 'Apple Calendar / Windows app', false],
+  ];
+  const menu = document.createElement('div');
+  menu.className = 'cal-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  for (const [kind, label, external] of ITEMS) {
+    const a = document.createElement('a');
+    a.setAttribute('role', 'menuitem');
+    a.dataset.kind = kind;
+    a.textContent = label;
+    if (external) { a.target = '_blank'; a.rel = 'noopener'; }
+    menu.append(a);
+  }
+  document.body.append(menu);
+
+  let opener = null;
+  const close = (focus) => {
+    menu.hidden = true;
+    opener?.setAttribute('aria-expanded', 'false');
+    if (focus) opener?.focus();
+    opener = null;
+  };
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-cal');
+    if (btn) {
+      e.preventDefault();
+      if (opener === btn) return close();
+      close();
+      opener = btn;
+      btn.setAttribute('aria-expanded', 'true');
+      const base = btn.getAttribute('href').replace(/\.ics$/, '');
+      for (const a of menu.children) a.href = a.dataset.kind === 'ics' ? `${base}.ics` : `${base}/${a.dataset.kind}`;
+      menu.hidden = false;
+      const r = btn.getBoundingClientRect();
+      const w = menu.offsetWidth;
+      menu.style.top = `${r.bottom + scrollY + 6}px`;
+      menu.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + scrollX}px`;
+      menu.firstElementChild.focus();
+      return;
+    }
+    if (menu.hidden) return;
+    if (e.target.closest('.cal-menu a')) setTimeout(close); // let the link open first
+    else if (!menu.contains(e.target)) close();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) close(true); });
+})();
+
 /* Sorting (column headings) and the text filter. Rows are filtered on the server; these only reorder and narrow. */
 let view = readSort(location.search);
 const SORT_LABEL = { time: 'time', title: 'activity', venue: 'venue', room: 'room', spaces: 'spaces' };

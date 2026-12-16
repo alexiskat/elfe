@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { ics, calPath } from '../src/ics';
+import { ics, calPath, googleUrl, outlookUrl } from '../src/ics';
 import { venueById } from '../src/venues';
 import type { Slot } from '../src/types';
 
@@ -42,6 +42,32 @@ describe('ics', () => {
   });
   it('folds lines longer than 75 octets', () => {
     expect(lines.every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+  });
+});
+
+describe('online calendars', () => {
+  const s = slot();
+  const v = venueById(3272);
+  it('Google Calendar opens a filled-in event', () => {
+    const u = new URL(googleUrl(s, v));
+    expect(u.origin + u.pathname).toBe('https://calendar.google.com/calendar/render');
+    expect(u.searchParams.get('action')).toBe('TEMPLATE');
+    expect(u.searchParams.get('text')).toBe('Aqua Fit, deep; water');
+    expect(u.searchParams.get('dates')).toBe('20261217T100000Z/20261217T104500Z');
+    expect(u.searchParams.get('location')).toBe('Main Pool, Royal Commonwealth Pool, Dalkeith Road, EH16 5BB');
+    expect(u.searchParams.get('details')).toContain('Book or check spaces: https://edinburghleisure.gladstonego.cloud/');
+  });
+  it('Outlook opens a filled-in event, personal or work', () => {
+    for (const [host, url] of [['outlook.live.com', outlookUrl(s, v, 'personal')], ['outlook.office.com', outlookUrl(s, v, 'work')]] as const) {
+      const u = new URL(url);
+      expect(u.host).toBe(host);
+      expect(u.pathname).toBe('/calendar/0/deeplink/compose');
+      expect(u.searchParams.get('rru')).toBe('addevent');
+      expect(u.searchParams.get('subject')).toBe('Aqua Fit, deep; water');
+      expect(u.searchParams.get('startdt')).toBe('2026-12-17T10:00:00Z');
+      expect(u.searchParams.get('enddt')).toBe('2026-12-17T10:45:00Z');
+      expect(u.searchParams.get('location')).toBe('Main Pool, Royal Commonwealth Pool, Dalkeith Road, EH16 5BB');
+    }
   });
 });
 

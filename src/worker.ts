@@ -1,6 +1,6 @@
 import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
-import { ics } from './ics';
+import { googleUrl, ics, outlookUrl } from './ics';
 import { daySection } from './render/list';
 import { homePage, notFoundPage, resultsArea } from './render/pages';
 import { londonDate } from './time';
@@ -62,15 +62,19 @@ export default {
       return frag(String(resultsArea({ view: v, days: await serverDays(v, deps), now })));
     }
 
-    m = pathname.match(/^\/cal\/([^/]+)\/(\d+)\/([\w-]+)\.ics$/);
+    // One session for a calendar: .ics file (Apple, Windows apps), or a redirect to Google / Outlook's add-event page.
+    m = pathname.match(/^\/cal\/([^/]+)\/(\d+)\/([\w-]+)(\.ics|\/google|\/outlook|\/office)$/);
     if (m) {
       const venue = venueById(+m[2]);
       if (!venue || !inHorizon(m[1], now)) return html(notFoundPage(), 404);
       const slot = (await buildDay(m[1], deps, venue.postId)).slots.find((s) => s.id === m![3] && s.venueId === venue.postId);
       if (!slot) return html(notFoundPage(), 404);
+      if (m[4] === '/google') return Response.redirect(googleUrl(slot, venue), 302);
+      if (m[4] === '/outlook') return Response.redirect(outlookUrl(slot, venue, 'personal'), 302);
+      if (m[4] === '/office') return Response.redirect(outlookUrl(slot, venue, 'work'), 302);
       return new Response(ics(slot, venue, now), { headers: {
         'content-type': 'text/calendar; charset=utf-8',
-        'content-disposition': `attachment; filename="elfe-${m[3]}.ics"`,
+        'content-disposition': `inline; filename="elfe-${m[3]}.ics"`,
         'cache-control': 'public, max-age=300',
         'x-robots-tag': 'noindex',
       } });

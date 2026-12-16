@@ -122,8 +122,23 @@ it('GET /cal/{date}/{venue}/{id}.ics returns that session as a calendar file', a
   const res = await get(`/cal/2026-12-16/3272/${id}.ics`);
   expect(res.status).toBe(200);
   expect(res.headers.get('content-type')).toBe('text/calendar; charset=utf-8');
-  expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="elfe-[\w-]+\.ics"$/);
   expect(await res.text()).toContain('BEGIN:VEVENT');
+});
+
+it('/cal/.../google, /outlook and /office redirect to that calendar with the event filled in', async () => {
+  const id = String(dateFixture.slots.find((s: any) => s.category?.some((c: any) => c.slug === 'pool'))!.id);
+  const expected = { google: 'https://calendar.google.com/calendar/render?', outlook: 'https://outlook.live.com/calendar/0/deeplink/compose?', office: 'https://outlook.office.com/calendar/0/deeplink/compose?' };
+  for (const [kind, prefix] of Object.entries(expected)) {
+    const res = await get(`/cal/2026-12-16/3272/${id}/${kind}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')!.startsWith(prefix)).toBe(true);
+  }
+  expect((await get(`/cal/2026-12-16/3272/${id}/yahoo`)).status).toBe(404);
+});
+
+it('the .ics opens in place (Safari and iPhone go straight to Calendar)', async () => {
+  const id = String(dateFixture.slots.find((s: any) => s.category?.some((c: any) => c.slug === 'pool'))!.id);
+  expect((await get(`/cal/2026-12-16/3272/${id}.ics`)).headers.get('content-disposition')).toMatch(/^inline; filename="elfe-[\w-]+\.ics"$/);
 });
 
 it('/cal 404s for unknown sessions, venues or bad input', async () => {

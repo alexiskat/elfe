@@ -23,9 +23,25 @@ function fold(line: string): string {
   return out.join('\r\n ');
 }
 
+const place = (s: Slot, venue?: Venue) => [s.room, venue?.name ?? s.venueName, venue?.address, venue?.postcode].filter(Boolean).join(', ');
+const endOf = (s: Slot) => (s.end && s.end > s.start ? s.end : s.start);
+const about = (s: Slot) => `Book or check spaces: ${s.book ?? s.details}\nAdded from elfe.cc (unofficial).`;
+
+/** Google Calendar's "add event" page, filled in. */
+export function googleUrl(s: Slot, venue?: Venue): string {
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: s.title, dates: `${stamp(s.start)}/${stamp(endOf(s))}`, details: about(s), location: place(s, venue) });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+
+/** Outlook on the web's "new event" page: outlook.live.com for personal accounts, outlook.office.com for work or school. */
+export function outlookUrl(s: Slot, venue: Venue | undefined, account: 'personal' | 'work'): string {
+  const iso = (t: string) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const q = new URLSearchParams({ path: '/calendar/action/compose', rru: 'addevent', subject: s.title, startdt: iso(s.start), enddt: iso(endOf(s)), body: about(s), location: place(s, venue) });
+  return `https://${account === 'work' ? 'outlook.office.com' : 'outlook.live.com'}/calendar/0/deeplink/compose?${q}`;
+}
+
 export function ics(s: Slot, venue: Venue | undefined, now: Date): string {
-  const place = [s.room, venue?.name ?? s.venueName, venue?.address, venue?.postcode].filter(Boolean).join(', ');
-  const end = s.end && s.end > s.start ? s.end : s.start;
+  const end = endOf(s);
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -38,8 +54,8 @@ export function ics(s: Slot, venue: Venue | undefined, now: Date): string {
     `DTSTART:${stamp(s.start)}`,
     `DTEND:${stamp(end)}`,
     `SUMMARY:${text(s.title)}`,
-    `LOCATION:${text(place)}`,
-    `DESCRIPTION:${text(`Book or check spaces: ${s.book ?? s.details}\nAdded from elfe.cc (unofficial).`)}`,
+    `LOCATION:${text(place(s, venue))}`,
+    `DESCRIPTION:${text(about(s))}`,
     `URL:${s.details}`,
     'END:VEVENT',
     'END:VCALENDAR',
