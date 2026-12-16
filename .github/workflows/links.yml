@@ -39,7 +39,7 @@ jobs:
         run: |
           gh label create links --color D93F0B --description "Weekly Details link check" 2>/dev/null || true
           # Output indented as a code block: no fence for upstream text to break out of.
-          body="$(printf 'Last failed %s: %s\n\n%s\n\nCloses itself on the next green run. Fix: route that kind of session to a page that exists (see details in src/normalise.ts).' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$RUN_URL" "$(sed 's/^/    /' out.txt)")"
+          body="$(printf 'Last failed %s: %s\n\n%s\n\nCloses itself on the next green run. Fix: add the post id to DEAD_POSTS in src/normalise.ts, so it links to the venue page.' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$RUN_URL" "$(sed 's/^/    /' out.txt)")"
           n="$(gh issue list --label links --state open --json number --jq '.[0].number')"
           if [ -n "$n" ]; then gh issue edit "$n" --body "$body"; else gh issue create --title "$TITLE" --label links --body "$body"; fi
       - name: Close the issue once green

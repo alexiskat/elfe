@@ -3,6 +3,9 @@ import { venueById } from './venues';
 
 const BOOK = 'https://edinburghleisure.gladstonego.cloud/book/calendar/';
 const DETAILS = 'https://www.edinburghleisure.co.uk/?p=';
+// Class post ids whose page 404s upstream; these link to the venue page instead.
+// The weekly link check (scripts/links.ts) opens a "links" issue when a new one needs adding.
+const DEAD_POSTS = new Set(['23441', '13994']); // Flexibility, 9yrs to 15yrs Swim (Dec 2026)
 
 const londonParts = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London', hourCycle: 'h23',
@@ -62,7 +65,8 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
 
   const post = /^\d+$/.test(String(raw.post_id)) ? DETAILS + raw.post_id : 'https://www.edinburghleisure.co.uk/'; // numeric only: it ends up in hrefs and .ics files
   // Drop-in (active_in_time) post ids mostly 404 upstream (e.g. ?p=6376), so those link to the venue's page.
-  const details = (source === 'active_in_time' && venueById(Number(raw.venuePostId))?.url) || post;
+  const toVenue = source === 'active_in_time' || DEAD_POSTS.has(String(raw.post_id));
+  const details = (toVenue && venueById(Number(raw.venuePostId))?.url) || post;
   const instructor = typeof raw.activity_instructor === 'string' ? decode(raw.activity_instructor) : '';
   return {
     id: String(raw.id),
