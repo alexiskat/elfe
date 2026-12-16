@@ -173,9 +173,15 @@ const venueCard = (x: Venue): Raw => html`<a class="backlink" href="/venues">←
 export function homePage(p: { view: View; days: DayData[]; now: Date; path: string; noindex: boolean; venue?: Venue }): string {
   const h = heading(p.view, p.now);
   const all = !p.view.what.length && !p.view.kids;
+  // The bare front page is what people share: describe the whole site, not its default Swim filter.
+  const front = p.path === '/' && !p.venue && !viewQuery(p.view, p.now);
   return layout({
-    title: `${h}${p.view.venues.length ? '' : ' in Edinburgh'}: ${all ? 'swims, classes and gym' : 'times and spaces'} | elfe`,
-    description: `${h}${p.venue ? ` (${p.venue.address}, ${p.venue.postcode})` : ''}: Edinburgh Leisure sessions with live spaces and a link to book. Unofficial and fast.`,
+    title: front
+      ? "What's on at Edinburgh Leisure today: swimming, classes, gym and golf | elfe"
+      : `${h}${p.view.venues.length ? '' : ' in Edinburgh'}: ${all ? 'swims, classes and gym' : 'times and spaces'} | elfe`,
+    description: front
+      ? "Today's swims, fitness classes, gym sessions and golf at Edinburgh Leisure's venues, with live spaces and a link to book."
+      : `${h}${p.venue ? ` (${p.venue.address}, ${p.venue.postcode})` : ''}: Edinburgh Leisure sessions with live spaces and a link to book.`,
     path: p.path,
     jsonLd: p.venue ? [venueJsonLd(p.venue)] : p.path === '/' ? [websiteJsonLd()] : [],
     noindex: p.noindex,
@@ -196,7 +202,7 @@ const venueGroup = (title: string, list: Venue[]): Raw => html`<section class="v
 export function venuesIndexPage(): string {
   return layout({
     title: 'Edinburgh Leisure venues: pools, gyms, sports centres and golf courses | elfe',
-    description: `All ${venues.length} Edinburgh Leisure venues with addresses, and what's on at each this week. Unofficial and fast.`,
+    description: `All ${venues.length} Edinburgh Leisure venues with addresses, and what's on at each this week.`,
     path: '/venues',
     jsonLd: [],
     body: html`<h1 class="page-title">Venues</h1>
@@ -208,15 +214,13 @@ ${venueGroup('Golf courses', venues.filter((x) => x.golf))}`,
 
 export function aboutPage(): string {
   return layout({
-    title: 'About elfe: an unofficial Edinburgh Leisure timetable | elfe',
-    description: "What elfe is, where its data comes from, how fresh it is, and what it doesn't do. Unofficial. Not affiliated with Edinburgh Leisure.",
+    title: 'About elfe: where the times come from | elfe',
+    description: "What elfe is, where its times come from, how fresh they are, and what it doesn't do.",
     path: '/about',
     jsonLd: [],
     body: html`<article class="prose">
 <h1 class="page-title">About elfe</h1>
 <p class="lede">Edinburgh Leisure's timetable, minus the suffering. One job: what's on today, tomorrow or at the weekend, fast, on a phone. Then off you go to book.</p>
-<h2>Unofficial</h2>
-<p><strong>Unofficial. Not affiliated with Edinburgh Leisure.</strong> No logo, no partnership, no inside line. Just someone who likes their pools and wanted the times quicker.</p>
 <h2>Where the times come from</h2>
 <p>Every session comes from Edinburgh Leisure's public timetable, the same one their own website shows. elfe only asks when someone's looking, and keeps each answer for about 10 minutes, so what you see is at most about 10 minutes old. Spaces go fast at 6pm; their booking site has the final word.</p>
 <h2>Booking</h2>
@@ -228,6 +232,8 @@ export function aboutPage(): string {
 <li>Anonymous click counts: a daily total per button (say, how many people tapped Book on Aqua Fit). Nothing about who tapped it.</li>
 <li>Page views come from Cloudflare Web Analytics, which uses no cookies and doesn't track individuals.</li>
 </ul>
+<h2>Who runs it</h2>
+<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure.</p>
 <p><a class="chip" href="/">See what's on today →</a></p>
 </article>`,
   });

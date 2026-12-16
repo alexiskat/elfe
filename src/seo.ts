@@ -51,7 +51,7 @@ export const websiteJsonLd = () => ({
   '@type': 'WebSite',
   name: 'elfe',
   url: `${SITE}/`,
-  description: "Unofficial, faster view of Edinburgh Leisure's public timetable: swimming, fitness classes, gym, golf and kids' sessions in Edinburgh, with live spaces and links to book.",
+  description: "A faster view of Edinburgh Leisure's public timetable: swimming, fitness classes, gym, golf and kids' sessions in Edinburgh, with live spaces and links to book.",
   inLanguage: 'en-GB',
 });
 

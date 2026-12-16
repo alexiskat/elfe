@@ -12,10 +12,10 @@ h1 { font-size: 120px; font-weight: 700; margin: 0; letter-spacing: -2px; line-h
 p { font-size: 40px; line-height: 1.35; margin: 48px 0 0; max-width: 1000px; }
 .board { margin-top: auto; display: flex; gap: 20px; font-size: 30px; font-weight: 600; }
 .board span { border: 2px solid #243150; background: #111A2E; border-radius: 14px; padding: 10px 22px; }
-.board .on { background: #60A5FA; border-color: #60A5FA; color: #0B1220; }
+.board span[style] { color: var(--k); border-color: color-mix(in srgb, var(--k) 50%, transparent); background: color-mix(in srgb, var(--k) 12%, #111A2E); }
 .foot { margin-top: 28px; font-size: 26px; color: #94A3B8; }
 </style>
-<div class="brand"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2563EB"/><path d="M6 13q2.5 2 5 0t5 0 5 0 5 0M6 20q2.5 2 5 0t5 0 5 0 5 0" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg><h1>elfe</h1></div>
-<p>What's on at Edinburgh Leisure today: swims, classes and gym, with live spaces.</p>
-<div class="board"><span class="on">Swim</span><span>Fitness</span><span>Gym</span><span>Kids</span><span>Weekend</span></div>
-<div class="foot">elfe.cc · Unofficial. Not affiliated with Edinburgh Leisure.</div>
+<div class="brand"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2563EB"/><path d="M8.6 15.4H21.4A6.4 6.4 0 1 0 19.6 20.4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="21.6" r="2.2" fill="#93C5FD"/></svg><h1>elfe</h1></div>
+<p>What's on at Edinburgh Leisure today, with live spaces and a link to book.</p>
+<div class="board"><span style="--k:#22D3EE">Swim</span><span style="--k:#F472B6">Fitness</span><span style="--k:#A78BFA">Gym</span><span style="--k:#A3E635">Golf</span><span>Kids</span></div>
+<div class="foot">elfe.cc</div>
