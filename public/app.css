@@ -77,7 +77,7 @@ a { color: var(--color-primary); }
 }
 .card[hidden] { display: none; }
 .card__time { grid-area: time; font-variant-numeric: tabular-nums; }
-.card__time time:first-child { display: block; font-weight: 700; font-size: 1.125rem; }
+.card__time > time { display: block; font-weight: 700; font-size: 1.125rem; }
 .card__time .until { display: block; white-space: nowrap; color: var(--color-muted-foreground); font-size: 0.8125rem; }
 .card__body { grid-area: body; min-width: 0; }
 .card__title { font-size: 1.0625rem; overflow-wrap: anywhere; }
