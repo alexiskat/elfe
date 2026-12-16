@@ -1,0 +1,67 @@
+import type { RawSlot, Slot } from './types';
+
+const BOOK = 'https://edinburghleisure.gladstonego.cloud/book/calendar/';
+const DETAILS = 'https://www.edinburghleisure.co.uk/?p=';
+
+const londonParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London', hourCycle: 'h23',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+/** "YYYY-MM-DD HH:MM:SS" in Europe/London → ISO UTC. */
+export function londonLocalToUtcIso(local: string): string {
+  const asUtc = Date.parse(local.replace(' ', 'T') + 'Z');
+  const p = Object.fromEntries(londonParts.formatToParts(asUtc).map((x) => [x.type, x.value]));
+  const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return new Date(asUtc - (shown - asUtc)).toISOString();
+}
+
+const utcIso = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toISOString();
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+function decode(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m)
+    .trim();
+}
+
+/** WordPress slot → Slot, or null when it should not be shown. */
+export function normaliseSlot(raw: RawSlot): Slot | null {
+  const group = decode(raw.activityGroupName);
+  if (group.startsWith('Pool Closed')) return null;
+  const cats = ((raw.category as { slug: string }[] | undefined) ?? []).map((c) => c.slug);
+  if (cats.length > 0 && cats.every((c) => c === 'golf')) return null;
+
+  const source = String(raw.data_source);
+  const toIso = source === 'gladstone' ? utcIso : londonLocalToUtcIso;
+  const dropIn = String(raw.capacity) === '-1';
+  const spaces = dropIn ? null : Math.max(0, Number(raw.availability) || 0);
+
+  let book: string | undefined;
+  if (spaces !== 0 && source === 'gladstone') {
+    const ref = raw.slot_reference as { StartDateTime?: string } | undefined;
+    book = `${BOOK}${raw.activity_id}?activityDate=${ref?.StartDateTime ?? ''}`;
+  } else if (spaces !== 0 && source === 'roller') {
+    book = (raw.roller_checkout as { checkout_link?: string } | undefined)?.checkout_link || undefined;
+  }
+
+  const instructor = typeof raw.activity_instructor === 'string' ? decode(raw.activity_instructor) : '';
+  return {
+    id: String(raw.id),
+    title: decode(raw.title),
+    group,
+    venueId: Number(raw.venuePostId),
+    venueName: decode(raw.venue_name),
+    room: decode(raw.location_name),
+    start: toIso(String(raw.start_time)),
+    end: toIso(String(raw.end_time)),
+    spaces,
+    capacity: dropIn ? null : Number(raw.capacity) || null,
+    cats,
+    book,
+    details: DETAILS + raw.post_id,
+    instructor: instructor || undefined,
+  };
+}

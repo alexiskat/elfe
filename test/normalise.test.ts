@@ -1,0 +1,77 @@
+import { it, expect, describe } from 'vitest';
+import { normaliseSlot, londonLocalToUtcIso } from '../src/normalise';
+import fixture from './fixtures/date-rcp.json';
+import type { RawSlot } from '../src/types';
+
+const base = fixture.slots.find((s: any) => s.data_source === 'gladstone') as RawSlot;
+const raw = (o: Record<string, unknown>): RawSlot => ({ ...base, ...o });
+const SR = (iso: string) => ({ ...(base.slot_reference as object), StartDateTime: iso });
+
+describe('times', () => {
+  it('gladstone times are UTC (BST date shows +1 in London, stored as given)', () => {
+    expect(normaliseSlot(raw({ data_source: 'gladstone', start_time: '2027-07-01 13:00:00' }))!.start).toBe('2027-07-01T13:00:00.000Z');
+  });
+  it('active_in_time times are London local: BST', () => {
+    expect(normaliseSlot(raw({ data_source: 'active_in_time', start_time: '2027-07-01 13:00:00' }))!.start).toBe('2027-07-01T12:00:00.000Z');
+  });
+  it('active_in_time times are London local: GMT', () => {
+    expect(normaliseSlot(raw({ data_source: 'active_in_time', start_time: '2027-01-10 13:00:00' }))!.start).toBe('2027-01-10T13:00:00.000Z');
+  });
+  it('londonLocalToUtcIso handles the BST changeover day', () => {
+    expect(londonLocalToUtcIso('2027-03-28 12:00:00')).toBe('2027-03-28T11:00:00.000Z');
+  });
+});
+
+describe('exclusions', () => {
+  it('drops Pool Closed', () => {
+    expect(normaliseSlot(raw({ activityGroupName: 'Pool Closed' }))).toBeNull();
+  });
+  it('drops golf-only', () => {
+    expect(normaliseSlot(raw({ category: [{ slug: 'golf' }] }))).toBeNull();
+  });
+  it('keeps golf plus another category', () => {
+    expect(normaliseSlot(raw({ category: [{ slug: 'golf' }, { slug: 'pool' }] }))!.cats).toEqual(['golf', 'pool']);
+  });
+});
+
+describe('spaces and links', () => {
+  it('capacity -1 is drop in', () => {
+    const s = normaliseSlot(raw({ capacity: '-1', availability: '0' }))!;
+    expect(s.spaces).toBeNull();
+    expect(s.capacity).toBeNull();
+  });
+  it('availability 0 is full with no book link', () => {
+    const s = normaliseSlot(raw({ capacity: '18', availability: '0' }))!;
+    expect(s.spaces).toBe(0);
+    expect(s.book).toBeUndefined();
+  });
+  it('gladstone with spaces links to the booking calendar', () => {
+    const s = normaliseSlot(raw({ availability: '5', activity_id: 'RCFIT0000001821', slot_reference: SR('2026-12-16T13:00:00Z') }))!;
+    expect(s.spaces).toBe(5);
+    expect(s.book).toBe('https://edinburghleisure.gladstonego.cloud/book/calendar/RCFIT0000001821?activityDate=2026-12-16T13:00:00Z');
+  });
+  it('active_in_time has no book link', () => {
+    expect(normaliseSlot(raw({ data_source: 'active_in_time', availability: '5' }))!.book).toBeUndefined();
+  });
+  it('roller uses its checkout link', () => {
+    expect(normaliseSlot(raw({ data_source: 'roller', availability: '5', roller_checkout: { checkout_link: 'https://roller.example/x' } }))!.book).toBe('https://roller.example/x');
+  });
+  it('details always links to the official activity page', () => {
+    expect(normaliseSlot(raw({ post_id: '6236' }))!.details).toBe('https://www.edinburghleisure.co.uk/?p=6236');
+  });
+});
+
+describe('fields', () => {
+  it('keeps an unknown venue using venue_name', () => {
+    const s = normaliseSlot(raw({ venuePostId: '99999', venue_name: 'New Place' }))!;
+    expect(s.venueId).toBe(99999);
+    expect(s.venueName).toBe('New Place');
+  });
+  it('decodes HTML entities in text', () => {
+    expect(normaliseSlot(raw({ title: 'Mums &amp; Tots &#8211; Pool' }))!.title).toBe('Mums & Tots – Pool');
+  });
+  it('maps the fixture slot', () => {
+    const s = normaliseSlot(base)!;
+    expect(s).toMatchObject({ id: '6833283', title: 'Tai chi', group: 'Tai Chi', venueId: 3272, room: 'Wellness Studio', cats: ['fitness-classes'], instructor: 'James C' });
+  });
+});
