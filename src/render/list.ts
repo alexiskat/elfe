@@ -28,7 +28,7 @@ export function card(s: Slot): Raw {
   <div class="card__time"><time datetime="${s.start}">${formatTime(s.start)}</time><span class="until">–<time datetime="${s.end}">${formatTime(s.end)}</time></span></div>
   <div class="card__body">
     <h3 class="card__title">${s.title}</h3>
-    <p class="card__meta">${venue}${s.room ? html` · ${s.room}` : ''}<span class="dist"></span></p>
+    <p class="card__meta"><span class="card__venue">${venue}<span class="dist"></span></span>${s.room ? html`<span class="sep"> · </span>` : ''}<span class="card__room">${s.room}</span></p>
     ${spacesLabel(s)}
   </div>
   <div class="card__actions">
@@ -38,10 +38,13 @@ export function card(s: Slot): Raw {
 </li>`;
 }
 
+// Column headings for the computer (departure-board) view; hidden on phones. Visual only: each card reads fine on its own.
+const TABLE_HEAD = raw('<li class="cards__head" aria-hidden="true"><span>Time</span><span>Activity</span><span>Venue</span><span>Room</span><span>Spaces</span><span></span></li>');
+
 export function dayGroups(days: { date: string; slots: Slot[] }[], headings: boolean): Raw {
   return html`${days.filter((d) => d.slots.length).map((d) => html`<section class="day">
 ${headings ? html`<h2>${formatDay(d.date)}</h2>` : ''}
-<ul class="cards">${d.slots.map(card)}</ul>
+<ul class="cards">${TABLE_HEAD}${d.slots.map(card)}</ul>
 </section>`)}`;
 }
 

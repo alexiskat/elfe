@@ -100,6 +100,40 @@ a { color: var(--color-primary); }
   .card__actions { flex-direction: column; align-items: flex-end; gap: 0; }
 }
 
+/* Computer view: a departure board. Same markup as the phone cards; each card becomes a row
+   on a shared column grid (subgrid), and the wrappers dissolve with display: contents. */
+.cards__head { display: none; }
+@media (min-width: 1024px) {
+  .wrap { max-width: 76rem; }
+  .cards {
+    grid-template-columns: 12.5ch minmax(14rem, 2fr) minmax(12rem, 1.5fr) minmax(8rem, 1fr) 15ch max-content;
+    gap: 0; background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius); overflow: hidden;
+  }
+  .card, .cards__head {
+    grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-areas: none;
+    align-items: center; column-gap: var(--space-md); min-height: 0;
+    padding: 6px var(--space-md); border: 0; border-top: 1px solid var(--color-border); border-radius: 0;
+  }
+  .cards__head {
+    border-top: 0; padding-block: 10px; background: var(--color-muted);
+    color: var(--color-muted-foreground); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .card:nth-child(odd) { background: color-mix(in srgb, var(--color-muted) 55%, var(--color-card)); }
+  .card__time, .card__actions { grid-area: auto; } /* drop the phone layout's named areas */
+  .card__body, .card__meta { display: contents; }
+  .sep { display: none; }
+  .card__time { display: flex; align-items: baseline; gap: 2px; }
+  .card__time > time { display: inline; font-size: 1rem; }
+  .card__time .until { display: inline; }
+  .card__title { font-size: 0.9375rem; }
+  .card__venue, .card__room { color: var(--color-muted-foreground); font-size: 0.875rem; }
+  .spaces { margin: 0; font-size: 0.875rem; }
+  .card__actions { flex-direction: row; justify-content: flex-end; align-items: center; gap: var(--space-md); }
+  .btn-book { min-height: 34px; padding: 0 14px; font-size: 0.875rem; }
+  .link-details { min-height: 34px; font-size: 0.875rem; }
+  .day > h2 { margin-top: var(--space-lg); }
+}
+
 /* Venue picker sheet */
 .sheet { width: min(32rem, 100vw - 2 * var(--space-md)); max-height: 80vh; padding: var(--space-lg); border: 0; border-radius: var(--radius); background: var(--color-card); color: var(--color-foreground); }
 .sheet::backdrop { background: rgb(0 0 0 / .45); }

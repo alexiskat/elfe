@@ -44,6 +44,16 @@ describe('windowPage', () => {
     expect(swimToday).toMatch(/data-lat="55\.939\d*" data-lng="-3\.173\d*"/);
   });
 
+  it('each card exposes the table columns for the computer view', () => {
+    const p = windowPage({ window: 'today', days: [day([mk({ id: '1', room: 'Main Pool' })])], now });
+    expect(p).toContain('<li class="cards__head" aria-hidden="true"><span>Time</span><span>Activity</span><span>Venue</span><span>Room</span><span>Spaces</span><span></span></li>');
+    expect(p).toMatch(/<span class="card__venue"><a href="\/venues\/royal-commonwealth-pool">Royal Commonwealth Pool<\/a><span class="dist"><\/span><\/span><span class="sep"> · <\/span><span class="card__room">Main Pool<\/span>/);
+  });
+  it('a card without a room keeps an empty room column and no separator', () => {
+    const p = windowPage({ window: 'today', days: [day([mk({ id: '1', room: '' })])], now });
+    expect(p).toContain('<span class="card__room"></span>');
+    expect(p).not.toContain('class="sep"');
+  });
   it('an unknown venue shows its name and no coordinates', () => {
     const p = windowPage({ window: 'today', days: [day([mk({ id: 'u', venueId: 99999, venueName: 'Somewhere New' })])], now });
     expect(p).toContain('Somewhere New');
