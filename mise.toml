@@ -11,5 +11,5 @@ description = "First run: dependencies, local database and git hooks"
 run = ["npm ci", "npm run db:local", "pre-commit install"]
 
 [tasks.check]
-description = "Every pre-commit hook on all files (CI runs only typecheck and tests)"
+description = "Every pre-commit hook on all files (CI runs them too, in ci.yml)"
 run = "pre-commit run --all-files"
