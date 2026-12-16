@@ -61,6 +61,13 @@ describe('worker', () => {
     expect((await post('e=book&l=' + 'x'.repeat(2000), {})).status).toBe(400);
     expect((await worker.fetch(new Request('https://elfe.cc/_hit'), {} as Env, ctx())).status).toBe(405);
   });
+  it('POST /_hit stops reading a streamed body (no content-length) after 1000 bytes', async () => {
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({ pull(c) { pulls++; c.enqueue(new TextEncoder().encode('e=book&l=' + 'x'.repeat(500))); } }); // endless
+    const req = new Request('https://elfe.cc/_hit', { method: 'POST', body, headers: { origin: 'https://elfe.cc' }, duplex: 'half' } as RequestInit);
+    expect((await worker.fetch(req, {} as Env, ctx())).status).toBe(400);
+    expect(pulls).toBeLessThan(10);
+  });
   it('without a database, clicks are accepted and dropped (local dev, tests)', async () => {
     expect((await post('e=cal&l=google', {})).status).toBe(204);
   });

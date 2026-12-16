@@ -38,6 +38,23 @@ function inHorizon(date: string, now: Date): boolean {
 /** The days the server renders itself (the rest are fetched by the browser, one request per day). */
 const serverDays = (v: View, deps: Deps) => buildDays(v.days.slice(0, serverDayCount(v)), deps, fetchPlan(v));
 
+// The body as text, or null past `max` bytes. Reads in chunks and stops, so a huge or endless stream costs nothing.
+async function readCapped(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get('content-length') ?? 0) > max) return null;
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const dec = new TextDecoder();
+  let out = '';
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return out + dec.decode();
+    size += value.byteLength;
+    if (size > max) { await reader.cancel(); return null; }
+    out += dec.decode(value, { stream: true });
+  }
+}
+
 // Cloudflare Web Analytics (cookie-free). Only on full pages, and only with a well-formed token.
 async function withBeacon(res: Response, token: string | undefined, pathname: string): Promise<Response> {
   if (!token || !/^[a-f0-9]{32}$/i.test(token) || pathname.startsWith('/_') || !res.headers.get('content-type')?.startsWith('text/html')) return res;
@@ -60,8 +77,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (pathname === '/_hit') {
       if (req.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
       if (req.headers.get('origin') !== url.origin) return new Response(null, { status: 403 });
-      if (Number(req.headers.get('content-length') ?? 0) > 1000) return new Response(null, { status: 400 });
-      const hit = parseHit((await req.text()).slice(0, 1000));
+      const body = await readCapped(req, 1000);
+      const hit = body === null ? null : parseHit(body);
       if (!hit) return new Response(null, { status: 400 });
       if (env.DB) ctx.waitUntil(recordHit(env.DB, hit, londonDate(now)).catch(() => {})); // a lost count never breaks a click
       return new Response(null, { status: 204 });
