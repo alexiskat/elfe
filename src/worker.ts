@@ -1,5 +1,6 @@
 import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
+import { parseHit, recordHit } from './hits';
 import { googleUrl, ics, outlookUrl } from './ics';
 import { daySection } from './render/list';
 import { homePage, notFoundPage, resultsArea } from './render/pages';
@@ -37,12 +38,34 @@ function inHorizon(date: string, now: Date): boolean {
 /** The days the server renders itself (the rest are fetched by the browser, one request per day). */
 const serverDays = (v: View, deps: Deps) => buildDays(v.days.slice(0, serverDayCount(v)), deps, fetchPlan(v));
 
+// Cloudflare Web Analytics (cookie-free). Only on full pages, and only with a well-formed token.
+async function withBeacon(res: Response, token: string | undefined, pathname: string): Promise<Response> {
+  if (!token || !/^[a-f0-9]{32}$/i.test(token) || pathname.startsWith('/_') || !res.headers.get('content-type')?.startsWith('text/html')) return res;
+  const script = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>`;
+  return new Response((await res.text()).replace('</body>', `${script}</body>`), res);
+}
+
 export default {
-  async fetch(req: Request, _env: Env, _ctx: ExecutionContext): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    return withBeacon(await route(req, env, ctx), env.CF_BEACON_TOKEN, new URL(req.url).pathname);
+  },
+};
+
+async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const { pathname, searchParams } = url;
     const deps = makeDeps();
     const now = deps.now();
+
+    if (pathname === '/_hit') {
+      if (req.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
+      if (req.headers.get('origin') !== url.origin) return new Response(null, { status: 403 });
+      if (Number(req.headers.get('content-length') ?? 0) > 1000) return new Response(null, { status: 400 });
+      const hit = parseHit((await req.text()).slice(0, 1000));
+      if (!hit) return new Response(null, { status: 400 });
+      if (env.DB) ctx.waitUntil(recordHit(env.DB, hit, londonDate(now)).catch(() => {})); // a lost count never breaks a click
+      return new Response(null, { status: 204 });
+    }
 
     let m = pathname.match(/^\/_data\/day\/([^/]+)$/);
     if (m) return inHorizon(m[1], now) ? data(await buildDay(m[1], deps)) : data({ error: 'not found' }, 404);
@@ -85,5 +108,4 @@ export default {
     const view = parseView(pathname, searchParams, now);
     if (view) return html(homePage({ view, days: await serverDays(view, deps), now, path: pathname, noindex: url.search !== '' }));
     return html(notFoundPage(), 404);
-  },
-};
+}

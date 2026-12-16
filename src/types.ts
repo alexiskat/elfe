@@ -11,4 +11,8 @@ export interface Slot {
 }
 export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[] }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received
-export interface Env { ASSETS: Fetcher; SELF?: Fetcher }
+export interface Env {
+  ASSETS: Fetcher;
+  DB?: D1Database;          // click counts (migrations/); absent in tests
+  CF_BEACON_TOKEN?: string; // Cloudflare Web Analytics site token, set at deploy
+}

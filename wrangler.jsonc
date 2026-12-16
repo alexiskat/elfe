@@ -4,5 +4,11 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "public", "binding": "ASSETS" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Click counts. database_id is filled in at deploy (`wrangler d1 create elfe`); local dev uses a local copy.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "elfe", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  // Cloudflare Web Analytics site token, set at deploy. Empty = no analytics script (local dev).
+  "vars": { "CF_BEACON_TOKEN": "" }
 }

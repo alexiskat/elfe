@@ -8,7 +8,10 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dev": "wrangler dev"
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply elfe --local",
+    "stats": "wrangler d1 execute elfe --remote --command \"SELECT event, label, SUM(n) AS clicks FROM clicks WHERE day >= date('now', '-7 days') GROUP BY event, label ORDER BY event, clicks DESC\"",
+    "stats:local": "wrangler d1 execute elfe --local --command \"SELECT event, label, SUM(n) AS clicks FROM clicks GROUP BY event, label ORDER BY event, clicks DESC\""
   },
   "repository": {
     "type": "git",

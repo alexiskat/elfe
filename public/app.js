@@ -7,6 +7,13 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 // Fragments come from our own server, which escapes every value it interpolates.
 const parse = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
+/* Anonymous click counts (Book, calendar, filter pills): a daily total per label, nothing about the visitor. */
+const hit = (e, l) => { try { navigator.sendBeacon('/_hit', new URLSearchParams({ e, l })); } catch {} };
+document.addEventListener('click', (e) => {
+  const book = e.target.closest('.btn-book[href]');
+  if (book) hit('book', book.closest('li.card')?.dataset.title ?? '');
+});
+
 /* Theme: dark by default; the choice is remembered. */
 (() => {
   const root = document.documentElement;
@@ -75,7 +82,8 @@ const parse = (html) => { const t = document.createElement('template'); t.innerH
       return;
     }
     if (menu.hidden) return;
-    if (e.target.closest('.cal-menu a')) setTimeout(close); // let the link open first
+    const item = e.target.closest('.cal-menu a');
+    if (item) { hit('cal', item.dataset.kind); setTimeout(close); } // let the link open first
     else if (!menu.contains(e.target)) close();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) close(true); });
@@ -220,20 +228,28 @@ if (form) {
   let timer;
   const schedule = () => { syncPills(); clearTimeout(timer); timer = setTimeout(refresh, 150); };
 
-  form.addEventListener('change', schedule);
+  form.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.type === 'checkbox' && t.checked && ['days', 'what', 'who'].includes(t.name)) hit('filter', `${t.name}:${t.value}`);
+    schedule();
+  });
   form.addEventListener('submit', (e) => { e.preventDefault(); refresh(); });
   form.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-weekend-link]')) {
       e.preventDefault();
+      hit('filter', 'weekend');
       for (const i of boxes('days')) if (i.type === 'checkbox') i.checked = i.hasAttribute('data-weekend');
       schedule();
     } else if (t.closest('[data-all]')) {
       e.preventDefault();
+      hit('filter', 'all');
       for (const i of [...boxes('what'), ...boxes('who')]) i.checked = false;
       schedule();
     } else if (t.closest('[data-preset]')) {
-      const [from, to] = { morning: ['', '12'], afternoon: ['12', '17'], evening: ['17', ''] }[t.closest('[data-preset]').dataset.preset];
+      const preset = t.closest('[data-preset]').dataset.preset;
+      hit('filter', `time:${preset}`);
+      const [from, to] = { morning: ['', '12'], afternoon: ['12', '17'], evening: ['17', ''] }[preset];
       form.elements.from.value = from;
       form.elements.to.value = to;
       schedule();
@@ -260,6 +276,7 @@ if (form) {
       return Math.hypot(x, y) * 6371;
     };
     near.addEventListener('click', () => {
+      hit('filter', 'near-me');
       near.setAttribute('aria-busy', 'true');
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
