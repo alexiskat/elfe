@@ -85,6 +85,12 @@ describe('matchSlot', () => {
 });
 
 describe('free-plan budget (50 upstream calls per request)', () => {
+  it('repeated venues count once, so a crafted URL cannot multiply upstream calls', () => {
+    const v = view('/', 'what=golf&venue=' + Array(100).fill('braid-hills-golf-course').join(','));
+    expect(v.venues.map((x) => x.slug)).toEqual(['braid-hills-golf-course']);
+    expect(fetchPlan(v).ids).toHaveLength(1);
+  });
+
   const golfIds = [3255, 3256, 3258, 3268, 3269, 3273];
   it('the 17 timetable venues as one cached day; golf courses only when golf is picked', () => {
     expect(fetchPlan(view('/'))).toEqual({ main: true, ids: [] });

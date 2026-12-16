@@ -48,7 +48,7 @@ export function parseView(pathname: string, q: URLSearchParams, now: Date): View
   if (q.has('who')) v.kids = q.get('who') === 'kids';
   if (q.has('from')) v.from = hour(q.get('from'));
   if (q.has('to')) v.to = hour(q.get('to'));
-  if (q.has('venue')) v.venues = list(q, 'venue').map(venueBySlug).filter((x): x is Venue => !!x);
+  if (q.has('venue')) v.venues = [...new Set(list(q, 'venue').map(venueBySlug).filter((x): x is Venue => !!x))]; // once each: at most 23 venues, so the upstream call budget holds
   return v;
 }
 
