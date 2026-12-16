@@ -144,6 +144,11 @@ a { color: var(--color-primary); }
   border-radius: 999px; background: var(--color-primary); color: var(--color-on-primary); font-weight: 700; text-decoration: none;
 }
 .link-details { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
+.btn-cal {
+  display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); border: 1px solid var(--color-border);
+  border-radius: 999px; color: var(--color-foreground); background: var(--color-card);
+}
+.btn-cal .icon { width: 18px; height: 18px; }
 
 @media (min-width: 768px) {
   .card { grid-template-columns: 5rem 1fr auto; grid-template-areas: "time body actions"; align-items: center; }
@@ -218,6 +223,7 @@ a { color: var(--color-primary); }
   .card__actions { flex-direction: row; justify-content: flex-end; align-items: center; gap: var(--space-md); }
   .btn-book { min-height: 34px; padding: 0 14px; font-size: 0.875rem; }
   .link-details { min-height: 34px; font-size: 0.875rem; }
+  .btn-cal { width: 34px; height: 34px; }
   .day > h2 { margin-top: var(--space-lg); }
 }
 
@@ -234,7 +240,7 @@ a { color: var(--color-primary); }
   .chip:active, .btn-book:active { transform: scale(.97); }
 }
 @media (hover: hover) {
-  .chip:hover, .theme-toggle:hover { border-color: var(--color-primary); }
+  .chip:hover, .theme-toggle:hover, .btn-cal:hover { border-color: var(--color-primary); }
   .venue-options label:hover { color: var(--color-primary); }
   .btn-book:hover { filter: brightness(1.08); }
   .venue-list a:hover { border-color: var(--color-primary); }

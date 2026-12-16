@@ -25,7 +25,7 @@ it('sorts by start then title', () => {
   expect(out.map((s) => s.id)).toEqual(['a', 'b', 'c']);
 });
 it('knows the chips', () => {
-  expect(CHIP_CATS).toEqual({ swim: 'pool', fitness: 'fitness-classes', gym: 'gym-cardio', kids: 'kids-family' });
-  expect(isChip('swim')).toBe(true);
-  expect(isChip('golf')).toBe(false);
+  expect(CHIP_CATS).toEqual({ swim: 'pool', fitness: 'fitness-classes', gym: 'gym-cardio', golf: 'golf', kids: 'kids-family' });
+  expect(isChip('golf')).toBe(true);
+  expect(isChip('tennis')).toBe(false);
 });

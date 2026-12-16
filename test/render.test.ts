@@ -63,6 +63,10 @@ describe('cards', () => {
     expect(p).toContain('<p class="spaces spaces--full">Full</p>');
     expect(p).toContain('<p class="spaces spaces--drop">Drop in</p>');
   });
+  it('every card can be added to a calendar', () => {
+    const p = page('/today', '', [day([mk({ id: '77', title: 'Aqua Fit' })])]);
+    expect(p).toMatch(/<a class="btn-cal" href="\/cal\/2026-12-16\/3272\/77\.ics" aria-label="Add Aqua Fit at \d\d:\d\d to your calendar" title="Add to calendar"><svg/);
+  });
   it('book button only when there is a booking link; details always', () => {
     const p = page('/today', '', [day([mk({ id: '1', book: 'https://book.example/x' }), mk({ id: '2', book: undefined })])]).split('id="results"')[1];
     expect(count(p, 'class="btn-book" href="https://book.example/x" target="_blank" rel="noopener"')).toBe(1);

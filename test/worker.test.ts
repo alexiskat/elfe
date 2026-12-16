@@ -60,7 +60,7 @@ it('GET /weekend and /tomorrow/fitness render', async () => {
 });
 
 it('unknown chip or path is a 404 page', async () => {
-  const res = await get('/today/golf');
+  const res = await get('/today/tennis');
   expect(res.status).toBe(404);
   expect(await res.text()).toContain('Not found');
   expect((await get('/nope')).status).toBe(404);
@@ -115,4 +115,20 @@ it('GET /_frag/day/{date} is filtered on the server', async () => {
   expect(swim).toMatch(/^<section class="day" data-date="2026-12-16">/);
   expect(await (await get('/_frag/day/2026-12-16?from=23&to=23')).text()).toBe('');
   expect((await get('/_frag/day/2026-12-30')).status).toBe(404);
+});
+
+it('GET /cal/{date}/{venue}/{id}.ics returns that session as a calendar file', async () => {
+  const id = String(dateFixture.slots.find((s: any) => s.category?.some((c: any) => c.slug === 'pool'))!.id);
+  const res = await get(`/cal/2026-12-16/3272/${id}.ics`);
+  expect(res.status).toBe(200);
+  expect(res.headers.get('content-type')).toBe('text/calendar; charset=utf-8');
+  expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="elfe-[\w-]+\.ics"$/);
+  expect(await res.text()).toContain('BEGIN:VEVENT');
+});
+
+it('/cal 404s for unknown sessions, venues or bad input', async () => {
+  expect((await get('/cal/2026-12-16/3272/nope.ics')).status).toBe(404);
+  expect((await get('/cal/2026-12-16/1/123.ics')).status).toBe(404);
+  expect((await get('/cal/2026-12-30/3272/123.ics')).status).toBe(404);
+  expect((await get('/cal/2026-12-16/3272/1%3Cx.ics')).status).toBe(404);
 });

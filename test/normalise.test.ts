@@ -26,8 +26,12 @@ describe('exclusions', () => {
   it('drops Pool Closed', () => {
     expect(normaliseSlot(raw({ activityGroupName: 'Pool Closed' }))).toBeNull();
   });
-  it('drops golf-only', () => {
-    expect(normaliseSlot(raw({ category: [{ slug: 'golf' }] }))).toBeNull();
+  it('keeps golf tee times, named by their holes', () => {
+    const s = normaliseSlot(raw({ title: 'Golf', activity_name: '18 Hole Thu 08:50', category: [{ slug: 'golf' }] }))!;
+    expect(s.cats).toEqual(['golf']);
+    expect(s.title).toBe('18-hole tee time');
+    expect(normaliseSlot(raw({ location_name: 'Braid Hills - Golf Course', category: [{ slug: 'golf' }] }))!.room).toBe(''); // just repeats the course
+    expect(normaliseSlot(raw({ title: 'Golf', activity_name: 'Something else', category: [{ slug: 'golf' }] }))!.title).toBe('Golf');
   });
   it('keeps golf plus another category', () => {
     expect(normaliseSlot(raw({ category: [{ slug: 'golf' }, { slug: 'pool' }] }))!.cats).toEqual(['golf', 'pool']);

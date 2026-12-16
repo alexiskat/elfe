@@ -147,9 +147,25 @@ describe('buildDay for one venue', () => {
   });
 });
 
+it('a venue outside the cached all-venues day is fetched, not filtered to nothing', async () => {
+  const { deps, stats } = makeDeps(okDay); // all-venues day = 3272, 3253, 3254
+  await buildDay('2026-12-16', deps);
+  const before = stats().calls;
+  const golf = await buildDay('2026-12-16', deps, 3255);
+  expect(stats().calls).toBe(before + 1);
+  expect(golf.slots.length).toBeGreaterThan(0);
+});
+
+it('buildDays merges the all-venues day with extra venues', async () => {
+  const { deps, stats } = makeDeps(okDay);
+  const [d] = await buildDays(['2026-12-16'], deps, { main: true, ids: [3255] });
+  expect(stats().calls).toBe(4);
+  expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set([3272, 3253, 3254, 3255]));
+});
+
 it('buildDays with a few venues fetches just those and merges them by time', async () => {
   const { deps, stats } = makeDeps(okDay);
-  const [d] = await buildDays(['2026-12-16'], deps, [3253, 3254]);
+  const [d] = await buildDays(['2026-12-16'], deps, { main: false, ids: [3253, 3254] });
   expect(stats().calls).toBe(2);
   expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set([3253, 3254]));
   expect(d.slots.map((s) => s.start)).toEqual([...d.slots.map((s) => s.start)].sort());

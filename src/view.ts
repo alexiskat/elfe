@@ -5,11 +5,11 @@ import { londonMinutes, weekDays, windowDates } from './time';
 import { venueBySlug, venues } from './venues';
 import type { Slot, Venue, WindowName } from './types';
 
-export const WHATS = ['swim', 'fitness', 'gym'] as const;
+export const WHATS = ['swim', 'fitness', 'gym', 'golf'] as const;
 export type What = (typeof WHATS)[number];
 export interface View {
   days: string[];      // YYYY-MM-DD, in date order, within the next 7 days
-  what: What[];        // empty = every activity
+  what: What[];        // empty = every activity except golf (ticked on its own)
   kids: boolean;       // only sessions for kids (AND with what)
   from: number | null; // hour, inclusive
   to: number | null;   // hour, exclusive
@@ -65,8 +65,10 @@ export function viewQuery(v: View, now: Date): string {
   return out.join('&');
 }
 
+const golfOnly = (s: Slot) => s.cats.length > 0 && s.cats.every((c) => c === CHIP_CATS.golf);
+
 export function matchSlot(s: Slot, v: View): boolean {
-  if (v.what.length && !v.what.some((w) => s.cats.includes(CHIP_CATS[w]))) return false;
+  if (v.what.length ? !v.what.some((w) => s.cats.includes(CHIP_CATS[w])) : golfOnly(s)) return false;
   if (v.kids && !s.cats.includes(CHIP_CATS.kids)) return false;
   const mins = londonMinutes(s.start);
   if (v.from !== null && mins < v.from * 60) return false;
@@ -75,14 +77,26 @@ export function matchSlot(s: Slot, v: View): boolean {
   return true;
 }
 
-// Free plan: 50 upstream calls per request. A few picked venues are fetched one by one;
-// more than that costs the same as fetching every venue, so fetch all and filter.
+// Free plan: 50 upstream calls per request.
+// main = the 17 leisure venues, cached together as one day. Golf courses are only fetched when golf is picked.
+// A few picked venues are fetched one by one; more than that costs the same as `main`.
 const FEW = 5;
 const CALL_BUDGET = 48;
+export const MAIN_VENUES = venues.filter((x) => !x.golf);
+export interface FetchPlan { main: boolean; ids: number[] }
 
-/** Venue ids to fetch, or undefined for all venues. */
-export const venueScope = (v: View): number[] | undefined =>
-  v.venues.length && v.venues.length <= FEW ? v.venues.map((x) => x.postId) : undefined;
+export function fetchPlan(v: View): FetchPlan {
+  const golf = v.what.includes('golf');
+  const other = !v.what.length || v.what.some((w) => w !== 'golf');
+  const wanted = (x: Venue) => (x.golf ? golf : other);
+  if (v.venues.length && v.venues.length <= FEW) return { main: false, ids: v.venues.filter(wanted).map((x) => x.postId) };
+  const picked = v.venues.length ? v.venues : venues;
+  return { main: other && picked.some((x) => !x.golf), ids: golf ? picked.filter((x) => x.golf).map((x) => x.postId) : [] };
+}
 
 /** How many of the picked days the server renders itself; the browser fetches the rest one request per day. */
-export const serverDayCount = (v: View): number => Math.max(1, Math.floor(CALL_BUDGET / (venueScope(v)?.length ?? venues.length)));
+export function serverDayCount(v: View): number {
+  const p = fetchPlan(v);
+  const perDay = (p.main ? MAIN_VENUES.length : 0) + p.ids.length;
+  return perDay ? Math.max(1, Math.floor(CALL_BUDGET / perDay)) : v.days.length;
+}

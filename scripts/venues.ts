@@ -9,19 +9,23 @@ function unescapeHtml(s: string): string {
   return s.replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
-async function blockData(url: string): Promise<Record<string, any> | null> {
+// Leisure venues carry <timetable-block>; golf courses carry <timetable-block-activity> with the same fields.
+async function blockData(url: string): Promise<{ data: Record<string, any>; golf: boolean } | null> {
   const res = await fetch(url, { headers: UA });
   if (!res.ok) throw new Error(`${url} → ${res.status}`);
-  const m = (await res.text()).match(/<timetable-block :data="([^"]*)"/);
-  if (!m) return null; // golf courses have no timetable block; golf is excluded anyway
-  return JSON.parse(unescapeHtml(m[1]));
+  const html = await res.text();
+  const m = html.match(/<timetable-block :data="([^"]*)"/) ?? html.match(/<timetable-block-activity :data="([^"]*)"/);
+  if (!m) return null;
+  return { data: JSON.parse(unescapeHtml(m[1])), golf: !html.includes('<timetable-block :data=') };
 }
 
-const list: { id: number; title: string; url: string }[] = (await blockData(BASE))!.venues;
+const list: { id: number; title: string; url: string }[] = (await blockData(BASE))!.data.venues;
 const out = [];
 for (const v of list) {
-  const d = await blockData(v.url);
-  if (!d) { console.log(`skip (no timetable): ${v.title}`); continue; }
+  const b = await blockData(v.url);
+  // Only golf courses among the activity-block venues have sessions (checked 2026-12-16); the rest are empty.
+  if (!b || (b.golf && !/golf course/i.test(v.title))) { console.log(`skip (no timetable): ${v.title}`); continue; }
+  const d = b.data;
   out.push({
     postId: v.id,
     code: d.venue_id,
@@ -32,6 +36,7 @@ for (const v of list) {
     lat: Number(d.latitude),
     lng: Number(d.longitude),
     url: v.url,
+    ...(b.golf ? { golf: true } : {}),
   });
   await new Promise((r) => setTimeout(r, 500));
 }

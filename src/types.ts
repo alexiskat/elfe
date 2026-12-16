@@ -1,6 +1,6 @@
-export type Chip = 'swim' | 'fitness' | 'gym' | 'kids';
+export type Chip = 'swim' | 'fitness' | 'gym' | 'golf' | 'kids';
 export type WindowName = 'today' | 'tomorrow' | 'weekend';
-export interface Venue { postId: number; code: string; name: string; slug: string; address: string; postcode: string; lat: number; lng: number; url: string }
+export interface Venue { postId: number; code: string; name: string; slug: string; address: string; postcode: string; lat: number; lng: number; url: string; golf?: true }
 export interface Slot {
   id: string; title: string; group: string; venueId: number; venueName: string; room: string;
   start: string; end: string;          // ISO UTC, e.g. "2027-07-01T13:00:00.000Z"

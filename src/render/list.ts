@@ -1,11 +1,12 @@
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
+import { calPath } from '../ics';
 import { formatDay, formatTime } from '../time';
 import { venueById } from '../venues';
 import type { Chip, DayData, Slot } from '../types';
 
-export const CHIP_LABEL: Record<Chip, string> = { swim: 'Swim', fitness: 'Fitness', gym: 'Gym', kids: 'Kids' };
-export const CHIP_ICON: Record<Chip, Raw> = { swim: raw(icons.waves), fitness: raw(icons.activity), gym: raw(icons.dumbbell), kids: raw(icons.baby) };
+export const CHIP_LABEL: Record<Chip, string> = { swim: 'Swim', fitness: 'Fitness', gym: 'Gym', golf: 'Golf', kids: 'Kids' };
+export const CHIP_ICON: Record<Chip, Raw> = { swim: raw(icons.waves), fitness: raw(icons.activity), gym: raw(icons.dumbbell), golf: raw(icons.flag), kids: raw(icons.baby) };
 
 const LOW = 3; // "3 spaces left" or fewer shows as a warning badge
 
@@ -30,6 +31,7 @@ export function card(s: Slot): Raw {
   <div class="card__actions">
     ${s.book ? html`<a class="btn-book" href="${s.book}" target="_blank" rel="noopener">Book ${raw(icons.external)}</a>` : ''}
     <a class="link-details" href="${s.details}" target="_blank" rel="noopener">Details</a>
+    <a class="btn-cal" href="${calPath(s)}" aria-label="Add ${s.title} at ${formatTime(s.start)} to your calendar" title="Add to calendar">${raw(icons.calendar)}</a>
   </div>
 </li>`;
 }

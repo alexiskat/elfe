@@ -1,17 +1,18 @@
 import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
+import { ics } from './ics';
 import { daySection } from './render/list';
 import { homePage, notFoundPage, resultsArea } from './render/pages';
 import { londonDate } from './time';
-import { venues, venueById } from './venues';
-import { matchSlot, parseView, serverDayCount, venueScope, type View } from './view';
+import { venueById } from './venues';
+import { fetchPlan, MAIN_VENUES, matchSlot, parseView, serverDayCount, type View } from './view';
 import type { Env } from './types';
 
 export const makeDeps = (): Deps => ({
   fetch: (i, init) => fetch(i, init),
   cache: caches.default,
   now: () => new Date(),
-  venueIds: venues.map((v) => v.postId),
+  venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched one by one, only when golf is picked
 });
 
 const html = (body: string, status = 200) =>
@@ -34,7 +35,7 @@ function inHorizon(date: string, now: Date): boolean {
 }
 
 /** The days the server renders itself (the rest are fetched by the browser, one request per day). */
-const serverDays = (v: View, deps: Deps) => buildDays(v.days.slice(0, serverDayCount(v)), deps, venueScope(v));
+const serverDays = (v: View, deps: Deps) => buildDays(v.days.slice(0, serverDayCount(v)), deps, fetchPlan(v));
 
 export default {
   async fetch(req: Request, _env: Env, _ctx: ExecutionContext): Promise<Response> {
@@ -52,13 +53,27 @@ export default {
     if (m) {
       if (!inHorizon(m[1], now)) return html(notFoundPage(), 404);
       const v = parseView('/', searchParams, now)!;
-      const [day] = await buildDays([m[1]], deps, venueScope(v));
+      const [day] = await buildDays([m[1]], deps, fetchPlan(v));
       const slots = selectSlots(day.slots, { now }).filter((s) => matchSlot(s, v));
       return frag(slots.length ? String(daySection(day.date, slots, true)) : '');
     }
     if (pathname === '/_frag/results') {
       const v = parseView('/', searchParams, now)!;
       return frag(String(resultsArea({ view: v, days: await serverDays(v, deps), now })));
+    }
+
+    m = pathname.match(/^\/cal\/([^/]+)\/(\d+)\/([\w-]+)\.ics$/);
+    if (m) {
+      const venue = venueById(+m[2]);
+      if (!venue || !inHorizon(m[1], now)) return html(notFoundPage(), 404);
+      const slot = (await buildDay(m[1], deps, venue.postId)).slots.find((s) => s.id === m![3] && s.venueId === venue.postId);
+      if (!slot) return html(notFoundPage(), 404);
+      return new Response(ics(slot, venue, now), { headers: {
+        'content-type': 'text/calendar; charset=utf-8',
+        'content-disposition': `attachment; filename="elfe-${m[3]}.ics"`,
+        'cache-control': 'public, max-age=300',
+        'x-robots-tag': 'noindex',
+      } });
     }
 
     if (pathname === '/find') return Response.redirect('https://elfe.cc/' + url.search, 301);

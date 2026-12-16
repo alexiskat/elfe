@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { parseView, viewQuery, matchSlot, venueScope, serverDayCount } from '../src/view';
+import { parseView, viewQuery, matchSlot, fetchPlan, serverDayCount } from '../src/view';
 import { venueBySlug } from '../src/venues';
 import type { Slot } from '../src/types';
 
@@ -20,7 +20,7 @@ describe('parseView', () => {
   });
   it('rejects anything else', () => {
     expect(parseView('/nope', q(''), wed)).toBeNull();
-    expect(parseView('/today/golf', q(''), wed)).toBeNull();
+    expect(parseView('/today/tennis', q(''), wed)).toBeNull();
     expect(parseView('/today/swim/x', q(''), wed)).toBeNull();
   });
   it('reads your example: Mon, Wed, Fri kids swimming after 12:00', () => {
@@ -67,9 +67,12 @@ describe('matchSlot', () => {
     expect(matchSlot(s({ cats: ['pool'] }), v('who=kids'))).toBe(false);
     expect(matchSlot(s({ cats: ['fitness-classes', 'kids-family'] }), v('who=kids'))).toBe(false);
   });
-  it('what is any-of; all matches everything', () => {
+  it('what is any-of; all matches everything except golf', () => {
     expect(matchSlot(s({ cats: ['gym-cardio'] }), v('what=swim,gym'))).toBe(true);
     expect(matchSlot(s({ cats: ['sports-games'] }), v('what=all'))).toBe(true);
+    expect(matchSlot(s({ cats: ['golf'] }), v('what=all'))).toBe(false); // 210 tee times a day would bury everything
+    expect(matchSlot(s({ cats: ['golf'] }), v('what=golf'))).toBe(true);
+    expect(matchSlot(s({ cats: ['golf'] }), v('what=swim,golf'))).toBe(true);
   });
   it('until is exclusive, in Edinburgh time', () => {
     expect(matchSlot(s({ start: '2026-12-21T17:00:00.000Z' }), v('to=17'))).toBe(false);
@@ -82,12 +85,22 @@ describe('matchSlot', () => {
 });
 
 describe('free-plan budget (50 upstream calls per request)', () => {
-  it('fetches only the picked venues when there are a few', () => {
-    expect(venueScope(view('/', 'venue=royal-commonwealth-pool'))).toEqual([3272]);
-    expect(venueScope(view('/'))).toBeUndefined();
+  const golfIds = [3255, 3256, 3258, 3268, 3269, 3273];
+  it('the 17 timetable venues as one cached day; golf courses only when golf is picked', () => {
+    expect(fetchPlan(view('/'))).toEqual({ main: true, ids: [] });
+    expect(fetchPlan(view('/', 'what=all'))).toEqual({ main: true, ids: [] });
+    expect(fetchPlan(view('/', 'what=golf')).main).toBe(false);
+    expect(fetchPlan(view('/', 'what=golf')).ids.sort()).toEqual(golfIds);
+    expect(fetchPlan(view('/', 'what=swim,golf'))).toMatchObject({ main: true });
+  });
+  it('a few picked venues are fetched one by one, skipping ones that cannot match', () => {
+    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool'))).toEqual({ main: false, ids: [3272] });
+    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3272] });
+    expect(fetchPlan(view('/', 'what=golf&venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3255] });
   });
   it('server-renders as many days as fit; the browser loads the rest', () => {
     expect(serverDayCount(view('/'))).toBe(2);                                  // 17 calls a day
+    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(2);                // 23 calls a day
     expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(48); // 1 call a day
   });
 });

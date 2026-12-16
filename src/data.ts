@@ -49,7 +49,7 @@ const byStart = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.title.
  */
 export async function buildDay(date: string, deps: Deps, venueId?: number): Promise<DayData> {
   if (venueId === undefined) return fetchDay(date, deps, `${KEY}/day/${date}`);
-  const all = await readCache<DayData>(deps.cache, `${KEY}/day/${date}`);
+  const all = deps.venueIds.includes(venueId) ? await readCache<DayData>(deps.cache, `${KEY}/day/${date}`) : null;
   if (all) return { ...all, slots: all.slots.filter((s) => s.venueId === venueId), staleVenues: all.staleVenues.filter((v) => v === venueId) };
   return fetchDay(date, { ...deps, venueIds: [venueId] }, `${KEY}/day/${date}/v/${venueId}`);
 }
@@ -101,11 +101,11 @@ export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]>
   return days;
 }
 
-/** Several dates, for all venues or just `venueIds` (one upstream call per venue per day). */
-export async function buildDays(dates: string[], deps: Deps, venueIds?: number[]): Promise<DayData[]> {
-  if (!venueIds) return Promise.all(dates.map((d) => buildDay(d, deps)));
+/** Several dates: the all-venues day (`main`) plus single venues (`ids`), merged by start time. */
+export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; ids: number[] } = { main: true, ids: [] }): Promise<DayData[]> {
   return Promise.all(dates.map(async (date) => {
-    const parts = await Promise.all(venueIds.map((id) => buildDay(date, deps, id)));
+    const parts = await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
+    if (!parts.length) return { date, fetchedAt: deps.now().toISOString(), slots: [], staleVenues: [] };
     return {
       date,
       fetchedAt: parts.map((p) => p.fetchedAt).sort()[0],

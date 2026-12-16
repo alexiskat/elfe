@@ -8,7 +8,7 @@ import type { DayData } from '../types';
 import { layout } from './layout';
 import { CHIP_ICON, CHIP_LABEL, daySection, freshness, quickFilter, staleBanner } from './list';
 
-const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions' };
+const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions', golf: 'Golf tee times' };
 const PRESETS = { morning: [null, 12], afternoon: [12, 17], evening: [17, null] } as const;
 const pad = (h: number) => String(h).padStart(2, '0') + ':00';
 const href = (v: View, now: Date) => { const q = viewQuery(v, now); return q ? `/?${q}` : '/'; };

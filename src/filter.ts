@@ -1,6 +1,6 @@
 import type { Chip, Slot } from './types';
 
-export const CHIP_CATS: Record<Chip, string> = { swim: 'pool', fitness: 'fitness-classes', gym: 'gym-cardio', kids: 'kids-family' };
+export const CHIP_CATS: Record<Chip, string> = { swim: 'pool', fitness: 'fitness-classes', gym: 'gym-cardio', golf: 'golf', kids: 'kids-family' };
 export const isChip = (s: string): s is Chip => Object.hasOwn(CHIP_CATS, s);
 
 /** Upcoming slots (not yet started), optionally one category, sorted by start then title. */

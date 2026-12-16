@@ -1,8 +1,12 @@
 import { it, expect } from 'vitest';
 import { venues, venueById, venueBySlug } from '../src/venues';
 
-it('has the 17 timetable venues', () => {
-  expect(venues.length).toBe(17);
+it('has the 17 timetable venues and the 6 golf courses', () => {
+  expect(venues.filter((v) => !v.golf).length).toBe(17);
+  expect(venues.filter((v) => v.golf).map((v) => v.slug).sort()).toEqual([
+    'braid-hills-golf-course', 'carrick-knowe-golf-course', 'craigentinny-golf-course',
+    'portobello-golf-course', 'silverknowes-golf-course', 'wee-braids-golf-course',
+  ]);
 });
 
 it('looks up the Royal Commonwealth Pool by slug and id', () => {
@@ -21,6 +25,6 @@ it('every venue has finite coordinates', () => {
   }
 });
 
-it('a two-day window stays within the free plan 50-call limit', () => {
-  expect(venues.length * 2).toBeLessThanOrEqual(50);
+it('two days of every venue, golf included, stays within the free plan 50-call limit', () => {
+  expect(venues.length * 2).toBeLessThanOrEqual(48);
 });

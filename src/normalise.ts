@@ -33,11 +33,16 @@ function decode(s: unknown): string {
 }
 
 /** WordPress slot → Slot, or null when it should not be shown. */
+// Every golf tee time is titled "Golf"; activity_name says "18 Hole Thu 08:50".
+function golfTitle(cats: string[], activity: unknown): string | null {
+  const m = cats.includes('golf') && typeof activity === 'string' ? activity.match(/^(\d+) Hole/i) : null;
+  return m ? `${m[1]}-hole tee time` : null;
+}
+
 export function normaliseSlot(raw: RawSlot): Slot | null {
   const group = decode(raw.activityGroupName);
   if (group.startsWith('Pool Closed')) return null;
   const cats = ((raw.category as { slug: string }[] | undefined) ?? []).map((c) => c.slug);
-  if (cats.length > 0 && cats.every((c) => c === 'golf')) return null;
 
   const source = String(raw.data_source);
   const toIso = source === 'gladstone' ? utcIso : londonLocalToUtcIso;
@@ -55,11 +60,11 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
   const instructor = typeof raw.activity_instructor === 'string' ? decode(raw.activity_instructor) : '';
   return {
     id: String(raw.id),
-    title: decode(raw.title),
+    title: golfTitle(cats, raw.activity_name) ?? decode(raw.title),
     group,
     venueId: Number(raw.venuePostId),
     venueName: decode(raw.venue_name),
-    room: decode(raw.location_name),
+    room: cats.includes('golf') ? '' : decode(raw.location_name), // a golf "room" just repeats the course name
     start: toIso(String(raw.start_time)),
     end: toIso(String(raw.end_time)),
     spaces,

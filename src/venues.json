@@ -11,6 +11,42 @@
   "url": "https://www.edinburghleisure.co.uk/venues/ainslie-park-leisure-centre/"
  },
  {
+  "postId": 3255,
+  "code": "BHGC",
+  "name": "Braid Hills Golf Course",
+  "slug": "braid-hills-golf-course",
+  "address": "27 Braid Hills Approach",
+  "postcode": "EH106JY",
+  "lat": 55.916204306307144,
+  "lng": -3.204668271164409,
+  "url": "https://www.edinburghleisure.co.uk/venues/braid-hills-golf-course/",
+  "golf": true
+ },
+ {
+  "postId": 3256,
+  "code": "CKGC",
+  "name": "Carrick Knowe Golf Course",
+  "slug": "carrick-knowe-golf-course",
+  "address": "27 Glendevon Park",
+  "postcode": "EH12 5UZ",
+  "lat": 55.93838321295124,
+  "lng": -3.256180898150864,
+  "url": "https://www.edinburghleisure.co.uk/venues/carrick-knowe-golf-course/",
+  "golf": true
+ },
+ {
+  "postId": 3258,
+  "code": "CTGC",
+  "name": "Craigentinny Golf Course",
+  "slug": "craigentinny-golf-course",
+  "address": "Fillyside Road",
+  "postcode": "EH7 6RG",
+  "lat": 55.96478214159492,
+  "lng": -3.138095152123774,
+  "url": "https://www.edinburghleisure.co.uk/venues/craigentinny-golf-course/",
+  "golf": true
+ },
+ {
   "postId": 3257,
   "code": "CLTC",
   "name": "Craiglockhart Leisure & Tennis Centre",
@@ -121,6 +157,18 @@
   "url": "https://www.edinburghleisure.co.uk/venues/meadowbank-sports-centre/"
  },
  {
+  "postId": 3268,
+  "code": "PGC",
+  "name": "Portobello Golf Course",
+  "slug": "portobello-golf-course",
+  "address": "Stanley Street",
+  "postcode": "EH15 1JJ",
+  "lat": 55.9481261623107,
+  "lng": -3.1148948134932275,
+  "url": "https://www.edinburghleisure.co.uk/venues/portobello-golf-course/",
+  "golf": true
+ },
+ {
   "postId": 3270,
   "code": "PSC",
   "name": "Portobello Swim Centre",
@@ -154,6 +202,18 @@
   "url": "https://www.edinburghleisure.co.uk/venues/royal-commonwealth-pool/"
  },
  {
+  "postId": 3273,
+  "code": "SKGC",
+  "name": "Silverknowes Golf Course",
+  "slug": "silverknowes-golf-course",
+  "address": "118 Silverknowes Road",
+  "postcode": "EH4 5ET",
+  "lat": 55.97307506064952,
+  "lng": -3.2725195423288183,
+  "url": "https://www.edinburghleisure.co.uk/venues/silverknowes-golf-course/",
+  "golf": true
+ },
+ {
   "postId": 3274,
   "code": "TA",
   "name": "Trinity Academy Sports Campus",
@@ -174,6 +234,18 @@
   "lat": 55.93590553444687,
   "lng": -3.197606730684727,
   "url": "https://www.edinburghleisure.co.uk/venues/warrender-swim-centre/"
+ },
+ {
+  "postId": 3269,
+  "code": "PRGC",
+  "name": "Wee Braids Golf Course",
+  "slug": "wee-braids-golf-course",
+  "address": "Briad Hills Drive",
+  "postcode": "EH10 6GZ",
+  "lat": 55.91356926463698,
+  "lng": -3.180359373013545,
+  "url": "https://www.edinburghleisure.co.uk/venues/wee-braids-golf-course/",
+  "golf": true
  },
  {
   "postId": 3276,
