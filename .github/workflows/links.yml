@@ -1,0 +1,50 @@
+# Weekly: every Details link on elfe.cc this week still opens a page on Edinburgh Leisure's site.
+# A 404 opens (or refreshes) one issue labelled "links"; the next green run closes it. Not "smoke": a dead
+# upstream page is theirs to fix (or ours to route around), not API drift for ai-triage.
+name: links
+on:
+  schedule:
+    - cron: "53 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: { group: links, cancel-in-progress: false }
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "Broken Details links on elfe.cc"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      # The script retries throttled links itself, so no outer retry.
+      - id: check
+        run: node scripts/links.ts > out.txt 2>&1
+      - if: always()
+        run: cat out.txt
+      - name: Open or refresh the issue
+        if: failure() && steps.check.outcome == 'failure'
+        run: |
+          gh label create links --color D93F0B --description "Weekly Details link check" 2>/dev/null || true
+          # Output indented as a code block: no fence for upstream text to break out of.
+          body="$(printf 'Last failed %s: %s\n\n%s\n\nCloses itself on the next green run. Fix: route that kind of session to a page that exists (see details in src/normalise.ts).' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$RUN_URL" "$(sed 's/^/    /' out.txt)")"
+          n="$(gh issue list --label links --state open --json number --jq '.[0].number')"
+          if [ -n "$n" ]; then gh issue edit "$n" --body "$body"; else gh issue create --title "$TITLE" --label links --body "$body"; fi
+      - name: Close the issue once green
+        if: success()
+        run: |
+          for n in $(gh issue list --label links --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Green again: $RUN_URL"
+          done
