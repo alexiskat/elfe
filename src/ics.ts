@@ -6,7 +6,9 @@ import type { Slot, Venue } from './types';
 export const calPath = (s: Slot): string => `/cal/${londonDate(new Date(s.start))}/${s.venueId}/${s.id}.ics`;
 
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); // 20261217T100000Z
-const text = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const text = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
+// Last line of defence: no value may start a new line or carry control characters (property injection).
+const safe = (line: string) => line.replace(/[\x00-\x1f\x7f]/g, '');
 
 // Lines over 75 octets continue on the next line after a space (RFC 5545 §3.1). Never splits a UTF-8 character.
 function fold(line: string): string {
@@ -42,5 +44,5 @@ export function ics(s: Slot, venue: Venue | undefined, now: Date): string {
     'END:VEVENT',
     'END:VCALENDAR',
   ];
-  return lines.map(fold).join('\r\n') + '\r\n';
+  return lines.map((l) => fold(safe(l))).join('\r\n') + '\r\n';
 }

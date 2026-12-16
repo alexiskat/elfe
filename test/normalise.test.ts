@@ -38,6 +38,13 @@ describe('exclusions', () => {
   });
 });
 
+describe('details link', () => {
+  it('only uses a numeric post id', () => {
+    expect(normaliseSlot(raw({ post_id: 123 }))!.details).toBe('https://www.edinburghleisure.co.uk/?p=123');
+    expect(normaliseSlot(raw({ post_id: '1\r\nX' }))!.details).toBe('https://www.edinburghleisure.co.uk/');
+  });
+});
+
 describe('spaces and links', () => {
   it('capacity -1 is drop in', () => {
     const s = normaliseSlot(raw({ capacity: '-1', availability: '0' }))!;

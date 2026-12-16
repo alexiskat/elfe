@@ -71,7 +71,7 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
     capacity: dropIn ? null : Number(raw.capacity) || null,
     cats,
     book,
-    details: DETAILS + raw.post_id,
+    details: /^\d+$/.test(String(raw.post_id)) ? DETAILS + raw.post_id : 'https://www.edinburghleisure.co.uk/', // numeric only: it ends up in hrefs and .ics files
     instructor: instructor || undefined,
   };
 }

@@ -35,6 +35,11 @@ describe('ics', () => {
   it('links to booking and says it is unofficial', () => {
     expect(out.replace(/\r\n /g, '')).toContain('DESCRIPTION:Book or check spaces: https://edinburghleisure.gladstonego.cloud/book/calendar/X?activityDate=2026-12-17T10:00:00Z\\nAdded from elfe.cc (unofficial).');
   });
+  it('cannot be made to add lines: CR/LF in any value is neutralised', () => {
+    const evil = ics(slot({ title: 'a\rATTENDEE:x', details: 'https://x/?p=1\r\nATTENDEE:mailto:x@y', book: undefined }), venueById(3272), now);
+    expect(evil.split('\r\n').filter((l) => l.startsWith('ATTENDEE'))).toEqual([]);
+    expect(evil.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
+  });
   it('folds lines longer than 75 octets', () => {
     expect(lines.every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
   });
