@@ -1,0 +1,189 @@
+[
+ {
+  "postId": 3253,
+  "code": "APLC",
+  "name": "Ainslie Park Leisure Centre",
+  "slug": "ainslie-park-leisure-centre",
+  "address": "92 Pilton Drive",
+  "postcode": "EH5 2HF",
+  "lat": 55.97215018981429,
+  "lng": -3.2301251177407755,
+  "url": "https://www.edinburghleisure.co.uk/venues/ainslie-park-leisure-centre/"
+ },
+ {
+  "postId": 3257,
+  "code": "CLTC",
+  "name": "Craiglockhart Leisure & Tennis Centre",
+  "slug": "craiglockhart-leisure-tennis-centre",
+  "address": "177 Colinton Road",
+  "postcode": "EH14 1BZ",
+  "lat": 55.92237646787762,
+  "lng": -3.2350501693152727,
+  "url": "https://www.edinburghleisure.co.uk/venues/craiglockhart-leisure-tennis-centre/"
+ },
+ {
+  "postId": 10849,
+  "code": "CUCHS",
+  "name": "Currie Community High School",
+  "slug": "currie-community-high-school",
+  "address": "32 Dolphine Avenue",
+  "postcode": "EH14 5RD",
+  "lat": 55.896278542504945,
+  "lng": -3.3208772081107965,
+  "url": "https://www.edinburghleisure.co.uk/venues/currie-community-high-school/"
+ },
+ {
+  "postId": 3260,
+  "code": "DSC",
+  "name": "Dalry Swim Centre",
+  "slug": "dalry-swim-centre",
+  "address": "25-29 Caledonian Crescent",
+  "postcode": "EH11 2AL",
+  "lat": 55.942666239390114,
+  "lng": -3.217752728835591,
+  "url": "https://www.edinburghleisure.co.uk/venues/dalry-swim-centre/"
+ },
+ {
+  "postId": 3259,
+  "code": "DLC",
+  "name": "Drumbrae Leisure Centre",
+  "slug": "drumbrae-leisure-centre",
+  "address": "30 Drumbrae Terrace",
+  "postcode": "EH4 7SF",
+  "lat": 55.95625023611188,
+  "lng": -3.293845152126939,
+  "url": "https://www.edinburghleisure.co.uk/venues/drumbrae-leisure-centre/"
+ },
+ {
+  "postId": 3261,
+  "code": "EICA",
+  "name": "E.I.C.A. Ratho",
+  "slug": "edinburgh-international-climbing-arena",
+  "address": "EICA Ratho, South Platt Hill",
+  "postcode": "EH28 8AA",
+  "lat": 55.92358633511282,
+  "lng": -3.3975987116457578,
+  "url": "https://www.edinburghleisure.co.uk/venues/edinburgh-international-climbing-arena/"
+ },
+ {
+  "postId": 3263,
+  "code": "GSC",
+  "name": "Glenogle Swim Centre",
+  "slug": "glenogle-swim-centre",
+  "address": "Glenogle Road",
+  "postcode": "EH3 5JB",
+  "lat": 55.96123011307171,
+  "lng": -3.2092385423288183,
+  "url": "https://www.edinburghleisure.co.uk/venues/glenogle-swim-centre/"
+ },
+ {
+  "postId": 3262,
+  "code": "GLC",
+  "name": "Gracemount Leisure Centre",
+  "slug": "gracemount-leisure-centre",
+  "address": "22 Gracemount Drive",
+  "postcode": "EH16 6RN",
+  "lat": 55.90316835583515,
+  "lng": -3.154694559520317,
+  "url": "https://www.edinburghleisure.co.uk/venues/gracemount-leisure-centre/"
+ },
+ {
+  "postId": 3265,
+  "code": "KLC",
+  "name": "Kirkliston Leisure Centre",
+  "slug": "kirkliston-leisure-centre",
+  "address": "Kirklison Leisure Centre, Kirklands Park Street",
+  "postcode": "EH29 9EY",
+  "lat": 55.9583781281119,
+  "lng": -3.4147813386305472,
+  "url": "https://www.edinburghleisure.co.uk/venues/kirkliston-leisure-centre/"
+ },
+ {
+  "postId": 3266,
+  "code": "LVSC",
+  "name": "Leith Victoria Swim Centre",
+  "slug": "leith-victoria-swim-centre",
+  "address": "Junction Place",
+  "postcode": "EH6 5JA",
+  "lat": 55.97179070687038,
+  "lng": -3.1761592748504426,
+  "url": "https://www.edinburghleisure.co.uk/venues/leith-victoria-swim-centre/"
+ },
+ {
+  "postId": 3267,
+  "code": "MSC",
+  "name": "Meadowbank Sports Centre",
+  "slug": "meadowbank-sports-centre",
+  "address": "London Road",
+  "postcode": "EH7 6AE",
+  "lat": 55.95636671536732,
+  "lng": -3.156174055573917,
+  "url": "https://www.edinburghleisure.co.uk/venues/meadowbank-sports-centre/"
+ },
+ {
+  "postId": 3270,
+  "code": "PSC",
+  "name": "Portobello Swim Centre",
+  "slug": "portobello-swim-centre",
+  "address": "57 The Promenade",
+  "postcode": "EH15 2BS",
+  "lat": 55.9532751721844,
+  "lng": -3.1071462036982718,
+  "url": "https://www.edinburghleisure.co.uk/venues/portobello-swim-centre/"
+ },
+ {
+  "postId": 3271,
+  "code": "QHRC",
+  "name": "Queensferry High School",
+  "slug": "queensferry-high-school",
+  "address": "80 Station Road",
+  "postcode": "EH30 9JX",
+  "lat": 55.98757958788935,
+  "lng": -3.3857344300206735,
+  "url": "https://www.edinburghleisure.co.uk/venues/queensferry-high-school/"
+ },
+ {
+  "postId": 3272,
+  "code": "RCP",
+  "name": "Royal Commonwealth Pool",
+  "slug": "royal-commonwealth-pool",
+  "address": "Dalkeith Road",
+  "postcode": "EH16 5BB",
+  "lat": 55.939117201317075,
+  "lng": -3.1731687288355905,
+  "url": "https://www.edinburghleisure.co.uk/venues/royal-commonwealth-pool/"
+ },
+ {
+  "postId": 3274,
+  "code": "TA",
+  "name": "Trinity Academy Sports Campus",
+  "slug": "trinity-academy-sports-campus",
+  "address": "23 Craighall Gardens",
+  "postcode": "EH6 4RJ",
+  "lat": 55.976631092332255,
+  "lng": -3.195152186506497,
+  "url": "https://www.edinburghleisure.co.uk/venues/trinity-academy-sports-campus/"
+ },
+ {
+  "postId": 3277,
+  "code": "WSC",
+  "name": "Warrender Swim Centre",
+  "slug": "warrender-swim-centre",
+  "address": "55 Thirelstane Road",
+  "postcode": "EH9 1AP",
+  "lat": 55.93590553444687,
+  "lng": -3.197606730684727,
+  "url": "https://www.edinburghleisure.co.uk/venues/warrender-swim-centre/"
+ },
+ {
+  "postId": 3276,
+  "code": "WHEC",
+  "name": "Wester Hailes High School",
+  "slug": "wester-hailes-high-school",
+  "address": "5 Murrayburn Drive",
+  "postcode": "EH14 2SU",
+  "lat": 55.91817135143064,
+  "lng": -3.2894001,
+  "url": "https://www.edinburghleisure.co.uk/venues/wester-hailes-high-school/"
+ }
+]
