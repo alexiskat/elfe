@@ -49,6 +49,13 @@ describe('details link', () => {
     expect(normaliseSlot(raw({ data_source: 'active_in_time', post_id: '6376', venuePostId: '99999' }))!.details)
       .toBe('https://www.edinburghleisure.co.uk/?p=6376'); // unknown venue: best we have
   });
+  it('classes whose page is gone upstream also link to the venue page (Flexibility, 9yrs to 15yrs Swim)', () => {
+    for (const post_id of ['23441', '13994'])
+      expect(normaliseSlot(raw({ data_source: 'gladstone', post_id, venuePostId: '3272' }))!.details)
+        .toBe('https://www.edinburghleisure.co.uk/venues/royal-commonwealth-pool/');
+    expect(normaliseSlot(raw({ data_source: 'gladstone', post_id: '6236', venuePostId: '3272' }))!.details)
+      .toBe('https://www.edinburghleisure.co.uk/?p=6236');
+  });
 });
 
 describe('spaces and links', () => {
