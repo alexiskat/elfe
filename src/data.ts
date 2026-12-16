@@ -39,8 +39,17 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
   return out;
 }
 
+// Their data is untrusted: one malformed slot is dropped, never allowed to fail the whole day.
+function normaliseOne(raw: unknown): Slot | null {
+  try {
+    const s = normaliseSlot(raw as RawSlot);
+    return s && !Number.isNaN(Date.parse(s.start)) ? s : null;
+  } catch {
+    return null;
+  }
+}
 const normaliseAll = (raw: unknown): Slot[] =>
-  ((raw as RawSlot[] | undefined) ?? []).map(normaliseSlot).filter((s): s is Slot => s !== null);
+  (Array.isArray(raw) ? raw : []).map(normaliseOne).filter((s): s is Slot => s !== null);
 // One cache entry per day, kept a day: fresh for 10 min (1 min if a venue failed), else the fallback for
 // venues that fail next time. One entry = one read + one write, which matters: Cache API calls count
 // towards the free plan's 50-subrequest limit.

@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { readSort, sortQuery, matchesText, compareBy } from '../public/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest } from '../public/core.js';
 
 const card = (o: Record<string, string> = {}) => ({
   start: '2026-12-21T13:00:00.000Z', title: 'Junior swim', venueName: 'Royal Commonwealth Pool', room: 'Teaching Pool', spaces: '4', ...o,
@@ -34,5 +34,16 @@ describe('compareBy', () => {
     expect(order('venue', 'asc')).toEqual(['Alpha', 'Drop', 'Bravo']);
     expect(order('spaces', 'desc')).toEqual(['Drop', 'Alpha', 'Bravo']); // drop in = unlimited
     expect(order('spaces', 'asc')).toEqual(['Bravo', 'Alpha', 'Drop']);
+  });
+});
+
+describe('nearest (Near me)', () => {
+  const rows = [{ d: 0.5, golf: true }, { d: 1.2, golf: false }, { d: 3, golf: false }];
+  it('skips golf courses unless golf is wanted', () => {
+    expect(nearest(rows, false)).toBe(rows[1]);
+    expect(nearest(rows, true)).toBe(rows[0]);
+  });
+  it('falls back to the closest when nothing else fits', () => {
+    expect(nearest([{ d: 2, golf: true }], false)).toEqual({ d: 2, golf: true });
   });
 });

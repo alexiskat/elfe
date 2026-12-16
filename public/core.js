@@ -46,3 +46,8 @@ export function compareBy(key, dir) {
     return primary * sign || (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
   };
 }
+
+/** Near me: the closest row ({ d, golf }), skipping golf courses unless golf is wanted. Rows sorted by d. */
+export function nearest(rows, golf) {
+  return rows.find((r) => golf || !r.golf) ?? rows[0];
+}

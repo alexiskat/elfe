@@ -250,3 +250,9 @@ describe('about', () => {
     expect(p).toContain('<link rel="canonical" href="https://elfe.cc/about">');
   });
 });
+
+it('marks golf courses in the venue picker (Near me skips them unless Golf is on)', () => {
+  const h = page('/');
+  expect(h).toMatch(/value="braid-hills-golf-course"[^>]*data-golf/);
+  expect(h).not.toMatch(/value="royal-commonwealth-pool"[^>]*data-golf/);
+});

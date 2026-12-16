@@ -65,6 +65,16 @@ describe('buildDay', () => {
     expect(second.slots.filter((s) => s.venueId === 3272)).toEqual(first.slots.filter((s) => s.venueId === 3272));
   });
 
+  it('drops malformed slots instead of failing the whole day', async () => {
+    const good = dateFixture.slots.slice(0, 3);
+    const bad = [null, 'x', { ...good[0], start_time: null }, { ...good[0], start_time: '' }, { ...good[0], category: 'pool' }, { ...good[0], id: 'zz' }];
+    const { deps } = makeDeps(async () => json({ date: '2026-12-16', slots: [...bad, ...good] }), [3272]);
+    const day = await buildDay('2026-12-16', deps);
+    expect(day.staleVenues).toEqual([]);
+    expect(day.slots.length).toBeGreaterThanOrEqual(1);
+    expect(day.slots.every((s) => !Number.isNaN(Date.parse(s.start)))).toBe(true);
+  });
+
   it('a 200 with an HTML page counts as a failure', async () => {
     const { deps } = makeDeps(async (u) => (u.includes('post_id=3272') ? new Response('<!doctype html><p>oops') : okDay(u)));
     const day = await buildDay('2026-12-16', deps);

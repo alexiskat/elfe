@@ -32,6 +32,8 @@ const data = (body: unknown, status = 200) =>
 /** Dates we serve: today .. today + 7 (their API's 8-day horizon). */
 function inHorizon(date: string, now: Date): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const real = new Date(date + 'T00:00:00Z');
+  if (Number.isNaN(real.getTime()) || real.toISOString().slice(0, 10) !== date) return false; // e.g. 2026-12-32
   const today = londonDate(now);
   const last = new Date(today + 'T00:00:00Z');
   last.setUTCDate(last.getUTCDate() + 7);

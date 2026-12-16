@@ -85,7 +85,7 @@ ${WHATS.map((w) => html`<label class="chip chip--check"><input type="checkbox" n
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v)}</span>${raw(icons.chevron)}</summary>
   <div class="dropdown__panel">
     <button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
-    <div class="venue-options">${venues.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}</div>
+    <div class="venue-options">${venues.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${x.golf ? ' data-golf' : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}</div>
   </div>
 </details>
 <noscript><button class="btn-book" type="submit">Show sessions</button></noscript>

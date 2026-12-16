@@ -179,3 +179,13 @@ it('GET /venues and /about render', async () => {
   expect(about.status).toBe(200);
   expect(await about.text()).toMatch(/<h1[^>]*>About elfe<\/h1>/);
 });
+
+it('impossible dates are 404s, not upstream calls (late in the month the string range lets them through)', async () => {
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  for (const d of ['2026-12-32', '2026-13-01', '2026-99-99', '2026-12-00']) {
+    expect((await get(`/_data/day/${d}`)).status, d).toBe(404);
+    expect((await get(`/_frag/day/${d}`)).status, d).toBe(404);
+  }
+  expect((await get('/_data/day/2027-01-02')).status).toBe(200);
+  expect(fetch).toHaveBeenCalledTimes(17);
+});

@@ -1,6 +1,6 @@
 // elfe: progressive enhancement only. Every page works without this file
 // (the filters are a plain GET form; days beyond the server's budget have no-JS links).
-import { readSort, sortQuery, matchesText, compareBy } from '/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest } from '/core.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -282,7 +282,7 @@ if (form) {
         ({ coords }) => {
           near.removeAttribute('aria-busy');
           const me = { lat: coords.latitude, lng: coords.longitude };
-          const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), d: km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) }));
+          const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), golf: 'golf' in i.dataset, d: km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) }));
           rows.sort((a, b) => a.d - b.d).forEach(({ i, label, d }) => {
             let tag = $('.km', label);
             if (!tag) { tag = document.createElement('span'); tag.className = 'km'; label.append(tag); }
@@ -290,7 +290,7 @@ if (form) {
             label.parentElement.append(label);
             i.checked = false;
           });
-          rows[0].i.checked = true;
+          nearest(rows, boxes('what').some((b) => b.value === 'golf' && b.checked)).i.checked = true; // golf only if Golf is on
           schedule();
         },
         () => { near.removeAttribute('aria-busy'); near.textContent = 'Location blocked'; },
