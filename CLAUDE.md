@@ -6,6 +6,7 @@ What it does and the file map: README.md. Workflows and secrets: docs/ci.md.
 ## Commands
 
 ```sh
+npm ci && npm run db:local    # first run: deps + local click-count database
 npm test                      # vitest, all of it, ~1s
 npm run typecheck             # tsc --noEmit (covers src/ and test/, and scripts/ the tests import)
 npm run dev -- --port 8799    # wrangler dev; default port is 8787
@@ -25,6 +26,7 @@ node scripts/links.ts         # every Details link this week (~7 min, paced on p
 - **Details links:** `active_in_time` (drop-in) post ids mostly 404 upstream, so `src/normalise.ts` links those, and ids in `DEAD_POSTS`, to the venue page. A `links` issue from the weekly check means: add the id to `DEAD_POSTS`.
 - **Times:** `gladstone` slot times are UTC, `active_in_time` are London local (`normalise.ts`).
 - **Free-plan budget:** ≤50 subrequests (fetch + Cache API) per request; `test/budget.test.ts` enforces it.
+- **Data cache:** day data is cached 10 min (1 min if a venue is stale), `src/data.ts`. A `normalise.ts` change can take that long to show, locally and live.
 - **Escaping:** the `html` tag escapes interpolated values (`'` → `&#39;`) but not literal template text. Tests must match what's actually emitted.
 - **Scripts imported by tests** (e.g. `scripts/links.ts`) guard their run code with `import.meta.main` (Node ≥24.2).
 - **Colours:** type colours (`--color-swim/fitness/gym/golf`) must stay distinct from the spaces badges (`--color-ok/low/full`). Light-theme values need ≥4.5:1 on white.
