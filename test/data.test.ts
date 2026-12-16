@@ -75,6 +75,17 @@ describe('buildDay', () => {
     expect(day.slots.every((s) => !Number.isNaN(Date.parse(s.start)))).toBe(true);
   });
 
+  it('warns (once per venue) about slots for a venue missing from venues.json, and keeps them', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const stray = dateFixture.slots.slice(0, 3).map((x: any) => ({ ...x, venuePostId: 99999, venue_name: 'New Pool' }));
+    const { deps } = makeDeps(async () => json({ date: '2026-12-16', slots: [...stray, ...dateFixture.slots.slice(3, 5)] }), [3272]);
+    const day = await buildDay('2026-12-16', deps);
+    expect(day.slots.filter((s) => s.venueId === 99999)).toHaveLength(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0])).toMatch(/99999.*New Pool/);
+    warn.mockRestore();
+  });
+
   it('a 200 with an HTML page counts as a failure', async () => {
     const { deps } = makeDeps(async (u) => (u.includes('post_id=3272') ? new Response('<!doctype html><p>oops') : okDay(u)));
     const day = await buildDay('2026-12-16', deps);

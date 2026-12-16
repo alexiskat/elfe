@@ -51,8 +51,10 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
 
   let book: string | undefined;
   if (spaces !== 0 && source === 'gladstone') {
-    const ref = raw.slot_reference as { StartDateTime?: string } | undefined;
-    book = `${BOOK}${raw.activity_id}?activityDate=${ref?.StartDateTime ?? ''}`;
+    const id = String(raw.activity_id ?? '');
+    const start = String((raw.slot_reference as { StartDateTime?: string } | undefined)?.StartDateTime ?? '');
+    // Untrusted: only a plain id and an ISO time go into the link; anything else gets no Book button.
+    if (/^[A-Za-z0-9]+$/.test(id) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?$/.test(start)) book = `${BOOK}${id}?activityDate=${start}`;
   } else if (spaces !== 0 && source === 'roller') {
     book = httpsOnly((raw.roller_checkout as { checkout_link?: string } | undefined)?.checkout_link);
   }

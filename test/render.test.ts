@@ -273,3 +273,24 @@ it('results carry the canonical address for the browser to write (venue pages ke
   expect(page('/venues/royal-commonwealth-pool')).toContain('data-path="/venues/royal-commonwealth-pool"');
   expect(page('/', 'days=sat,sun')).toContain('data-path="/?days=sat,sun"');
 });
+
+describe('every venue down and nothing cached', () => {
+  const down = venues.filter((v) => !v.golf).map((v) => v.postId);
+  it('says so with a joke and a link to the official timetable, not a 17-name banner', () => {
+    const h = page('/', '', [day([], { staleVenues: down })]);
+    expect(h).toContain('class="empty empty--down"');
+    expect(h).toContain('href="https://www.edinburghleisure.co.uk/venues/"');
+    expect(h).not.toContain('Couldn\'t reach');
+    expect(h).not.toContain('Nothing left today');
+  });
+  it('a single venue page links to that venue\'s official page', () => {
+    const rcp = venueBySlug('royal-commonwealth-pool')!;
+    const h = page('/venues/royal-commonwealth-pool', '', [day([], { staleVenues: [rcp.postId] })]);
+    const down = h.slice(h.indexOf('empty--down'));
+    expect(h.indexOf('empty--down')).toBeGreaterThan(-1);
+    expect(down.slice(0, down.indexOf('</div>'))).toContain(`href="${rcp.url}"`);
+  });
+  it('some venues down is still the usual banner', () => {
+    expect(page('/', '', [day(all, { staleVenues: down.slice(0, 2) })])).toContain('Couldn\'t reach');
+  });
+});

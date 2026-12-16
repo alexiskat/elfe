@@ -3,7 +3,7 @@ import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { formatDay, weekDays, windowDates } from '../time';
 import { venues } from '../venues';
-import { matchSlot, viewPath, viewQuery, WHATS, type View, type What } from '../view';
+import { fetchPlan, MAIN_VENUES, matchSlot, viewPath, viewQuery, WHATS, type View, type What } from '../view';
 import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
@@ -93,6 +93,18 @@ ${WHATS.map((w) => html`<label class="chip chip--check"><input type="checkbox" n
 </form>`;
 }
 
+// Every venue this view needs failed and nothing was cached: no point listing 17 names.
+function allDown(v: View, days: DayData[]): boolean {
+  const plan = fetchPlan(v);
+  const ids = [...(plan.main ? MAIN_VENUES.map((x) => x.postId) : []), ...plan.ids];
+  return days.length > 0 && ids.length > 0 && days.every((d) => !d.slots.length && ids.every((id) => d.staleVenues.includes(id)));
+}
+
+function downState(v: View): Raw {
+  const official = v.venues.length === 1 ? v.venues[0].url : 'https://www.edinburghleisure.co.uk/venues/';
+  return html`<div class="empty empty--down" role="status"><p>Edinburgh Leisure's timetable isn't answering. Probably in the sauna.</p><p><a class="chip" href="${official}">Try the official timetable →</a> or check back in a minute.</p></div>`;
+}
+
 function emptyState(v: View, now: Date): Raw {
   const week = weekDays(now);
   if (same(v.days, [week[0].date])) {
@@ -112,6 +124,7 @@ export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw 
   const pending = v.days.slice(p.days.length);
   const total = shown.reduce((n, d) => n + d.slots.length, 0);
   const many = v.days.length > 1;
+  const down = allDown(v, p.days);
   const labels = new Map(weekDays(now).map((d) => [d.date, d.label]));
   const dates = v.days.length === 1 ? formatDay(v.days[0]) : v.days.map((d) => labels.get(d)).join(', ');
   return html`<div id="results-area">
@@ -119,14 +132,14 @@ export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw 
   <h1 class="page-title">${heading(v, now)}</h1>
   <div class="summary-row"><p class="summary"><span>${dates}</span> · <span data-count>${pending.length ? '…' : total}</span> ${total === 1 && !pending.length ? 'session' : 'sessions'} · ${tags(v).map((t) => html`<span class="tag">${t}</span>`)}</p>${q ? html`<a class="link-details" href="/" data-clear>Clear filters</a>` : ''}</div>
 </div>
-${staleBanner(p.days)}
+${down ? '' : staleBanner(p.days)}
 <div id="results" data-query="${q}" data-path="${viewPath(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v)}" data-updated="${freshness(p.days, now)}">
 ${shown.filter((d) => d.slots.length).map((d) => daySection(d.date, d.slots, many))}
 ${pending.map((date) => html`<section class="day day--pending" data-date="${date}" data-src="/_frag/day/${date}${q ? `?${q}` : ''}">
 <h2>${formatDay(date)}</h2><div class="skeleton"></div><div class="skeleton"></div>
 <noscript><p><a href="${href({ ...v, days: [date] }, now)}">Show ${formatDay(date)}</a></p></noscript>
 </section>`)}
-${!total && !pending.length ? emptyState(v, now) : ''}
+${down ? downState(v) : !total && !pending.length ? emptyState(v, now) : ''}
 </div>
 </div>`;
 }

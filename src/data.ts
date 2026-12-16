@@ -1,5 +1,6 @@
 import { normaliseSlot } from './normalise';
 import type { DayData, RawSlot, Slot } from './types';
+import { venueById } from './venues';
 
 export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[] };
 
@@ -87,6 +88,9 @@ async function fetchDay(date: string, deps: Deps, key: string): Promise<DayData>
       slots.push(...(lastGood?.slots.filter((s) => s.venueId === r.id) ?? []));
     }
   }
+  // A venue EL added that venues.json doesn't know yet: its slots still show (by name); the logs say to refresh.
+  const unknown = new Map(slots.filter((s) => !venueById(s.venueId)).map((s) => [s.venueId, s.venueName]));
+  for (const [id, name] of unknown) console.warn(`elfe: slots for venue ${id} (${name}) not in venues.json; run node scripts/venues.ts`);
   const day: DayData = { date, fetchedAt: deps.now().toISOString(), slots: slots.sort(byStart), staleVenues };
   await writeCache(deps.cache, key, day, KEEP_S);
   return day;

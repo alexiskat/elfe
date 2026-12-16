@@ -61,6 +61,13 @@ describe('spaces and links', () => {
     expect(s.spaces).toBe(5);
     expect(s.book).toBe('https://edinburghleisure.gladstonego.cloud/book/calendar/RCFIT0000001821?activityDate=2026-12-16T13:00:00Z');
   });
+  it('gladstone with a malformed id or start gets no book link (Details still works)', () => {
+    for (const [activity_id, start] of [['RC/../x', '2026-12-16T13:00:00Z'], ['RCFIT1', '2026-12-16T13:00:00Z&x=1'], ['RCFIT1', ''], ['', '2026-12-16T13:00:00Z']]) {
+      const s = normaliseSlot(raw({ availability: '5', activity_id, slot_reference: SR(start) }))!;
+      expect(s.book, `${activity_id} ${start}`).toBeUndefined();
+      expect(s.details).toMatch(/^https:\/\/www\.edinburghleisure\.co\.uk\//);
+    }
+  });
   it('active_in_time has no book link', () => {
     expect(normaliseSlot(raw({ data_source: 'active_in_time', availability: '5' }))!.book).toBeUndefined();
   });
