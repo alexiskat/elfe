@@ -1,0 +1,14 @@
+# Weekly, one PR per ecosystem for minor/patch; majors arrive separately so they get a real look.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      npm-minor-patch: { update-types: [minor, patch] }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions-minor-patch: { update-types: [minor, patch] }

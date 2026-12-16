@@ -1,0 +1,19 @@
+# CI/CD
+
+All actions are pinned to commit SHAs (Dependabot keeps them current). Jobs run on Node 24.
+
+| Workflow | Trigger | What it does | Secrets |
+| --- | --- | --- | --- |
+| `ci.yml` | every push and PR, manual | `check`: typecheck + tests. `deploy` (main only, after `check`, one at a time, environment `production`): D1 migrations, `wrangler deploy`, then `scripts/smoke.ts` against the live site | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| `smoke.yml` | every 6 h, manual | `node scripts/smoke.ts` (retried once): elfe.cc and `/tomorrow` serve sessions, www → apex 301, the upstream API still has the fields in `scripts/contract.ts`. Failure opens or refreshes one issue labelled `smoke`; the next green run closes it | none |
+| `venues.yml` | Mondays 05:41 UTC, manual | `node scripts/venues.ts`; if `src/venues.json` changed, opens or updates PR `bot/venues-refresh` with the test result in its body | none |
+| `claude-review.yml` | PR opened / updated / ready / reopened | Claude (Sonnet, ≤20 turns) reviews the diff with a repo-specific checklist and comments. Skips drafts, forks and Dependabot | `ANTHROPIC_API_KEY` |
+| `claude.yml` | `@claude` in an issue, PR comment or review | Claude Code answers or makes the change on a branch. Only `OWNER`, `MEMBER` or `COLLABORATOR` can trigger it | `ANTHROPIC_API_KEY` |
+| `ai-triage.yml` | Mondays 07:07 UTC, manual; does nothing unless a `smoke` issue is open | Snapshots the upstream API, then Claude (Sonnet, ≤25 turns, no network or push tools) diagnoses the failure and comments a tested patch on the issue. Reply `@claude open a PR with this fix` to apply it | `ANTHROPIC_API_KEY` |
+| `.github/dependabot.yml` | weekly | npm and GitHub Actions updates, minor + patch grouped into one PR each | none |
+
+## Notes
+
+- PRs opened by `GITHUB_TOKEN` (the venues PR) don't trigger other workflows. Close and reopen the PR to run `ci` and the Claude review on it.
+- The Claude workflows use the job's own `GITHUB_TOKEN`, so comments come from `github-actions[bot]` and no GitHub App is needed. To change the review model, edit `--model` in `claude_args`.
+- Run the live check locally: `node scripts/smoke.ts`.

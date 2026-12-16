@@ -1,0 +1,42 @@
+# Weekly: regenerate src/venues.json from Edinburgh Leisure's venue pages; open a PR when it changed.
+# A PR opened with GITHUB_TOKEN does not trigger other workflows, so ci and claude-review won't run on it by
+# themselves: this job runs the checks and reports them in the PR. To get the normal checks, close and reopen it.
+name: venues
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: node scripts/venues.ts
+      - id: test
+        run: |
+          npm ci
+          if npm run typecheck && npm test; then echo "result=passed" >> "$GITHUB_OUTPUT"; else echo "result=FAILED (see the run log)" >> "$GITHUB_OUTPUT"; fi
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: bot/venues-refresh
+          add-paths: src/venues.json
+          commit-message: "data: refresh venues from edinburghleisure.co.uk"
+          title: "data: refresh venues from edinburghleisure.co.uk"
+          body: |
+            `node scripts/venues.ts` produced a different `src/venues.json`.
+
+            Typecheck and tests on this change: **${{ steps.test.outputs.result }}** ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})).
+            A changed venue count fails `test/venues.test.ts` on purpose: check the diff, then update the test and the
+            50-subrequest budget note if the change is real.
+
+            CI does not run on bot PRs by itself: close and reopen this PR to run it.
