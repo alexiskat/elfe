@@ -174,7 +174,7 @@ async function fillPending(t) {
   const n = $$('#results li.card').length;
   const count = $('[data-count]');
   if (count?.textContent === '…') count.textContent = String(n);
-  if (!n && !$('#results .day')) $('#results').insertAdjacentHTML('beforeend', EMPTY);
+  if (!n && !$('#results .day')) $('#results')?.insertAdjacentHTML('beforeend', EMPTY);
   apply();
 }
 
