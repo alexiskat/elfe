@@ -4,6 +4,7 @@ import { parseHit, recordHit } from './hits';
 import { googleUrl, ics, outlookUrl } from './ics';
 import { daySection } from './render/list';
 import { homePage, notFoundPage, resultsArea } from './render/pages';
+import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { venueById } from './venues';
 import { fetchPlan, MAIN_VENUES, matchSlot, parseView, serverDayCount, type View } from './view';
@@ -23,6 +24,8 @@ const frag = (body: string) => {
   res.headers.set('x-robots-tag', 'noindex');
   return res;
 };
+const text = (body: string, type: string) =>
+  new Response(body, { headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'public, max-age=3600' } });
 const data = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
 
@@ -64,7 +67,12 @@ async function withBeacon(res: Response, token: string | undefined, pathname: st
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return withBeacon(await route(req, env, ctx), env.CF_BEACON_TOKEN, new URL(req.url).pathname);
+    const { pathname } = new URL(req.url);
+    const res = await route(req, env, ctx);
+    if (!/^\/(_|cal\/)/.test(pathname)) return withBeacon(res, env.CF_BEACON_TOKEN, pathname);
+    const out = new Response(res.body, res); // machine endpoints: never in search results, whatever they answer
+    out.headers.set('x-robots-tag', 'noindex');
+    return out;
   },
 };
 
@@ -121,6 +129,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       } });
     }
 
+    if (pathname === '/robots.txt') return text(robotsTxt(), 'text/plain');
+    if (pathname === '/sitemap.xml') return text(sitemapXml(now), 'application/xml');
+    if (pathname === '/llms.txt') return text(llmsTxt(), 'text/plain');
     if (pathname === '/find') return Response.redirect('https://elfe.cc/' + url.search, 301);
     if (pathname === '/today/swim') return Response.redirect('https://elfe.cc/' + url.search, 301);
     const view = parseView(pathname, searchParams, now);
