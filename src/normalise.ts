@@ -1,4 +1,5 @@
 import type { RawSlot, Slot } from './types';
+import { venueById } from './venues';
 
 const BOOK = 'https://edinburghleisure.gladstonego.cloud/book/calendar/';
 const DETAILS = 'https://www.edinburghleisure.co.uk/?p=';
@@ -59,6 +60,9 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
     book = httpsOnly((raw.roller_checkout as { checkout_link?: string } | undefined)?.checkout_link);
   }
 
+  const post = /^\d+$/.test(String(raw.post_id)) ? DETAILS + raw.post_id : 'https://www.edinburghleisure.co.uk/'; // numeric only: it ends up in hrefs and .ics files
+  // Drop-in (active_in_time) post ids mostly 404 upstream (e.g. ?p=6376), so those link to the venue's page.
+  const details = (source === 'active_in_time' && venueById(Number(raw.venuePostId))?.url) || post;
   const instructor = typeof raw.activity_instructor === 'string' ? decode(raw.activity_instructor) : '';
   return {
     id: String(raw.id),
@@ -73,7 +77,7 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
     capacity: dropIn ? null : Number(raw.capacity) || null,
     cats,
     book,
-    details: /^\d+$/.test(String(raw.post_id)) ? DETAILS + raw.post_id : 'https://www.edinburghleisure.co.uk/', // numeric only: it ends up in hrefs and .ics files
+    details,
     instructor: instructor || undefined,
   };
 }

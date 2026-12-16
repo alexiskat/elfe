@@ -43,6 +43,12 @@ describe('details link', () => {
     expect(normaliseSlot(raw({ post_id: 123 }))!.details).toBe('https://www.edinburghleisure.co.uk/?p=123');
     expect(normaliseSlot(raw({ post_id: '1\r\nX' }))!.details).toBe('https://www.edinburghleisure.co.uk/');
   });
+  it('drop-in sessions link to the venue page: their post ids 404 upstream (e.g. ?p=6376, Dec 2026)', () => {
+    expect(normaliseSlot(raw({ data_source: 'active_in_time', post_id: '6376', venuePostId: '3272' }))!.details)
+      .toBe('https://www.edinburghleisure.co.uk/venues/royal-commonwealth-pool/');
+    expect(normaliseSlot(raw({ data_source: 'active_in_time', post_id: '6376', venuePostId: '99999' }))!.details)
+      .toBe('https://www.edinburghleisure.co.uk/?p=6376'); // unknown venue: best we have
+  });
 });
 
 describe('spaces and links', () => {
