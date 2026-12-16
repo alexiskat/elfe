@@ -3,7 +3,7 @@ import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { formatDay, weekDays, windowDates } from '../time';
 import { venues } from '../venues';
-import { matchSlot, viewQuery, WHATS, type View, type What } from '../view';
+import { matchSlot, viewPath, viewQuery, WHATS, type View, type What } from '../view';
 import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
@@ -120,7 +120,7 @@ export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw 
   <div class="summary-row"><p class="summary"><span>${dates}</span> · <span data-count>${pending.length ? '…' : total}</span> ${total === 1 && !pending.length ? 'session' : 'sessions'} · ${tags(v).map((t) => html`<span class="tag">${t}</span>`)}</p>${q ? html`<a class="link-details" href="/" data-clear>Clear filters</a>` : ''}</div>
 </div>
 ${staleBanner(p.days)}
-<div id="results" data-query="${q}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v)}" data-updated="${freshness(p.days, now)}">
+<div id="results" data-query="${q}" data-path="${viewPath(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v)}" data-updated="${freshness(p.days, now)}">
 ${shown.filter((d) => d.slots.length).map((d) => daySection(d.date, d.slots, many))}
 ${pending.map((date) => html`<section class="day day--pending" data-date="${date}" data-src="/_frag/day/${date}${q ? `?${q}` : ''}">
 <h2>${formatDay(date)}</h2><div class="skeleton"></div><div class="skeleton"></div>

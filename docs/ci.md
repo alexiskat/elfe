@@ -5,7 +5,7 @@ All actions are pinned to commit SHAs (Dependabot keeps them current). Jobs run 
 | Workflow | Trigger | What it does | Secrets |
 | --- | --- | --- | --- |
 | `ci.yml` | every push and PR, manual | `check`: typecheck + tests. `deploy` (main only, after `check`, one at a time, environment `production`): D1 migrations, `wrangler deploy`, then `scripts/smoke.ts` against the live site | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
-| `smoke.yml` | every 6 h, manual | `node scripts/smoke.ts` (retried once): elfe.cc and `/tomorrow` serve sessions, www → apex 301, the upstream API still has the fields in `scripts/contract.ts`. Failure opens or refreshes one issue labelled `smoke`; the next green run closes it | none |
+| `smoke.yml` | every 6 h, manual | `node scripts/smoke.ts` (retried once): elfe.cc serves pages and the Royal Commonwealth Pool week has sessions (never empty, even on 24 Dec), www → apex 301, the upstream API still has the fields in `scripts/contract.ts`. Failure opens or refreshes one issue labelled `smoke`; the next green run closes it | none |
 | `venues.yml` | Mondays 05:41 UTC, manual | `node scripts/venues.ts`; if `src/venues.json` changed, opens or updates PR `bot/venues-refresh` with the test result in its body | none |
 | `claude-review.yml` | PR opened / updated / ready / reopened | Claude (Sonnet, ≤20 turns) reviews the diff with a repo-specific checklist and comments. Skips drafts, forks and Dependabot | `CLAUDE_CODE_OAUTH_TOKEN` |
 | `claude.yml` | `@claude` in an issue, PR comment or review | Claude Code answers or makes the change on a branch. Both the commenter and the issue/PR author must be `OWNER`, `MEMBER` or `COLLABORATOR`; no shell tools, so it never runs code it reads | `CLAUDE_CODE_OAUTH_TOKEN` |

@@ -129,9 +129,11 @@ function apply() {
   if (count) count.textContent = view.q ? `${shown} of ${total} shown` : '';
 }
 
+// The server's canonical address for the view (venue pages keep /venues/{slug}), plus sort and text filter.
 function writeUrl() {
-  const q = [$('#results')?.dataset.query, sortQuery(view)].filter(Boolean).join('&');
-  history.replaceState(null, '', q ? `/?${q}` : '/');
+  const path = $('#results')?.dataset.path ?? '/';
+  const s = sortQuery(view);
+  history.replaceState(null, '', s ? `${path}${path.includes('?') ? '&' : '?'}${s}` : path);
 }
 
 const qInput = $('#qf');

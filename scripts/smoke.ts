@@ -20,9 +20,10 @@ const checks: Record<string, () => Promise<string[]>> = {
     const res = await get(`${SITE}/`);
     return res.status === 200 ? [] : [`HTTP ${res.status}`];
   },
-  // "/" is today's swims, which can be empty by late evening; tomorrow's everything never should be.
-  'elfe.cc /tomorrow has sessions': async () => {
-    const res = await get(`${SITE}/tomorrow`);
+  // A whole week at the Royal Commonwealth Pool: never empty, even on 24 Dec when tomorrow is Christmas
+  // (and "/" is today's swims, which can be empty by late evening).
+  'elfe.cc venue week has sessions': async () => {
+    const res = await get(`${SITE}/venues/royal-commonwealth-pool`);
     const cards = (await res.text()).split('<li class="card"').length - 1;
     return res.status !== 200 ? [`HTTP ${res.status}`] : cards ? [] : ['no session cards'];
   },

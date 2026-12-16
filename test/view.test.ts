@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { parseView, viewQuery, matchSlot, fetchPlan, serverDayCount } from '../src/view';
+import { parseView, viewQuery, viewPath, matchSlot, fetchPlan, serverDayCount } from '../src/view';
 import { venueBySlug } from '../src/venues';
 import type { Slot } from '../src/types';
 
@@ -121,5 +121,27 @@ describe('free-plan budget (50 upstream calls per request)', () => {
     expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 19 + 6×4 = 43 a day
     expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(12); // 4 a day
     expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 28 calls
+  });
+});
+
+describe('viewPath (the address bar after a filter change)', () => {
+  const rt = (path: string) => { const u = new URL('https://elfe.cc' + path); return parseView(u.pathname, u.searchParams, NOW); };
+  const NOW = new Date('2026-12-16T12:00:00Z'); // Wednesday
+  it('keeps a venue page on /venues/{slug}, with only what differs from its defaults', () => {
+    expect(viewPath(view('/venues/royal-commonwealth-pool'), NOW)).toBe('/venues/royal-commonwealth-pool');
+    expect(viewPath(view('/venues/royal-commonwealth-pool', 'what=swim'), NOW)).toBe('/venues/royal-commonwealth-pool?what=swim');
+    expect(viewPath(view('/', 'venue=royal-commonwealth-pool'), NOW)).toBe('/venues/royal-commonwealth-pool?days=wed&what=swim');
+    expect(viewPath(view('/venues/braid-hills-golf-course'), NOW)).toBe('/venues/braid-hills-golf-course');
+  });
+  it('parses back to the same view', () => {
+    for (const [p, q] of [['/venues/royal-commonwealth-pool', 'what=swim&who=kids&from=12'], ['/', 'venue=royal-commonwealth-pool'], ['/', 'days=sat,sun&what=gym'], ['/', 'venue=royal-commonwealth-pool,portobello-swim-centre']]) {
+      const v = view(p, q);
+      expect(rt(viewPath(v, NOW)), p + '?' + q).toEqual(v);
+    }
+  });
+  it('anything else stays on /', () => {
+    expect(viewPath(view('/'), NOW)).toBe('/');
+    expect(viewPath(view('/', 'days=sat,sun&what=gym'), NOW)).toBe('/?days=sat,sun&what=gym');
+    expect(viewPath(view('/', 'venue=royal-commonwealth-pool,portobello-swim-centre'), NOW)).toMatch(/^\/\?/);
   });
 });

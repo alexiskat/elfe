@@ -1,6 +1,7 @@
 // One-off: regenerate src/venues.json from the venue pages on www.edinburghleisure.co.uk.
 // Run: node scripts/venues.ts
 import { writeFileSync } from 'node:fs';
+import { fixVenue } from './venue-fixes.ts';
 
 const BASE = 'https://www.edinburghleisure.co.uk/venues/royal-commonwealth-pool/';
 const UA = { 'user-agent': 'elfe venue snapshot (unofficial timetable viewer)' };
@@ -26,7 +27,7 @@ for (const v of list) {
   // Only golf courses among the activity-block venues have sessions (checked 2026-12-16); the rest are empty.
   if (!b || (b.golf && !/golf course/i.test(v.title))) { console.log(`skip (no timetable): ${v.title}`); continue; }
   const d = b.data;
-  out.push({
+  out.push(fixVenue({
     postId: v.id,
     code: d.venue_id,
     name: v.title,
@@ -37,7 +38,7 @@ for (const v of list) {
     lng: Number(d.longitude),
     url: v.url,
     ...(b.golf ? { golf: true } : {}),
-  });
+  }));
   await new Promise((r) => setTimeout(r, 500));
 }
 out.sort((a, b) => a.name.localeCompare(b.name));

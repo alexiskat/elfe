@@ -268,3 +268,8 @@ it('has a live region outside the swapped results, for announcing filter changes
   expect(h.slice(live - 200, live)).toMatch(/aria-live="polite"/);
   expect(live < h.indexOf('id="results-area"') || live > h.lastIndexOf('</div>', h.indexOf('<footer'))).toBe(true);
 });
+
+it('results carry the canonical address for the browser to write (venue pages keep their path)', () => {
+  expect(page('/venues/royal-commonwealth-pool')).toContain('data-path="/venues/royal-commonwealth-pool"');
+  expect(page('/', 'days=sat,sun')).toContain('data-path="/?days=sat,sun"');
+});

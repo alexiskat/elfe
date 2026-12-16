@@ -62,16 +62,28 @@ export function parseView(pathname: string, q: URLSearchParams, now: Date): View
 }
 
 /** The shortest query that parses back to this view from "/"; "" for the default view. */
-export function viewQuery(v: View, now: Date): string {
+export function viewQuery(v: View, now: Date, base: View = defaultView(now)): string {
   const week = weekDays(now);
+  const same = <T>(a: T[], b: T[]) => a.length === b.length && a.every((x) => b.includes(x));
   const out: string[] = [];
-  if (!(v.days.length === 1 && v.days[0] === week[0].date)) out.push('days=' + week.filter((d) => v.days.includes(d.date)).map((d) => d.key).join(','));
-  if (!(v.what.length === 1 && v.what[0] === 'swim')) out.push('what=' + (v.what.length ? WHATS.filter((w) => v.what.includes(w)).join(',') : 'all'));
+  if (!same(v.days, base.days)) out.push('days=' + week.filter((d) => v.days.includes(d.date)).map((d) => d.key).join(','));
+  if (!same(v.what, base.what)) out.push('what=' + (v.what.length ? WHATS.filter((w) => v.what.includes(w)).join(',') : 'all'));
   if (v.kids) out.push('who=kids');
   if (v.from !== null) out.push(`from=${v.from}`);
   if (v.to !== null) out.push(`to=${v.to}`);
-  if (v.venues.length) out.push('venue=' + v.venues.map((x) => x.slug).join(','));
+  if (!same(v.venues, base.venues)) out.push('venue=' + v.venues.map((x) => x.slug).join(','));
   return out.join('&');
+}
+
+/** Where this view lives: one venue → /venues/{slug} plus what differs from that page's defaults; else /?query. */
+export function viewPath(v: View, now: Date): string {
+  if (v.venues.length === 1) {
+    const path = `/venues/${v.venues[0].slug}`;
+    const q = viewQuery(v, now, parseView(path, new URLSearchParams(), now)!);
+    return q ? `${path}?${q}` : path;
+  }
+  const q = viewQuery(v, now);
+  return q ? `/?${q}` : '/';
 }
 
 const golfOnly = (s: Slot) => s.cats.length > 0 && s.cats.every((c) => c === CHIP_CATS.golf);
