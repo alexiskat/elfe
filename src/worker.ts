@@ -1,11 +1,11 @@
-import { buildDay, buildVenue, getWindowDays, type Deps } from './data';
-import { isChip } from './filter';
-import { findPage, notFoundPage, windowPage } from './render/pages';
-import { daySection } from './render/list';
+import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
-import { londonDate, windowDates } from './time';
-import { venues, venueById, venueBySlug } from './venues';
-import type { Chip, Env, WindowName } from './types';
+import { daySection } from './render/list';
+import { homePage, notFoundPage, resultsArea } from './render/pages';
+import { londonDate } from './time';
+import { venues, venueById } from './venues';
+import { matchSlot, parseView, serverDayCount, venueScope, type View } from './view';
+import type { Env } from './types';
 
 export const makeDeps = (): Deps => ({
   fetch: (i, init) => fetch(i, init),
@@ -16,17 +16,11 @@ export const makeDeps = (): Deps => ({
 
 const html = (body: string, status = 200) =>
   new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': status === 200 ? 'public, max-age=60' : 'no-store' } });
-
-const isWindow = (s: string): s is WindowName => s === 'today' || s === 'tomorrow' || s === 'weekend';
-
-/** "/" → today + swimming; "/today", "/tomorrow", "/weekend"; "/{window}/{chip}". "/today/swim" redirects to "/". */
-function parseView(pathname: string): { window: WindowName; chip?: Chip } | null {
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts.length === 0) return { window: 'today', chip: 'swim' };
-  if (parts.length === 1 && isWindow(parts[0])) return { window: parts[0] };
-  if (parts.length === 2 && isWindow(parts[0]) && isChip(parts[1])) return { window: parts[0], chip: parts[1] };
-  return null;
-}
+const frag = (body: string) => {
+  const res = html(body);
+  res.headers.set('x-robots-tag', 'noindex');
+  return res;
+};
 const data = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
 
@@ -39,34 +33,38 @@ function inHorizon(date: string, now: Date): boolean {
   return date >= today && date <= last.toISOString().slice(0, 10);
 }
 
+/** The days the server renders itself (the rest are fetched by the browser, one request per day). */
+const serverDays = (v: View, deps: Deps) => buildDays(v.days.slice(0, serverDayCount(v)), deps, venueScope(v));
+
 export default {
   async fetch(req: Request, _env: Env, _ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
-    const { pathname } = url;
+    const { pathname, searchParams } = url;
     const deps = makeDeps();
+    const now = deps.now();
 
     let m = pathname.match(/^\/_data\/day\/([^/]+)$/);
-    if (m) return inHorizon(m[1], deps.now()) ? data(await buildDay(m[1], deps)) : data({ error: 'not found' }, 404);
-    m = pathname.match(/^\/_frag\/day\/([^/]+)$/);
-    if (m) {
-      if (!inHorizon(m[1], deps.now())) return html(notFoundPage(), 404);
-      const day = await buildDay(m[1], deps);
-      const res = html(String(daySection(day.date, selectSlots(day.slots, { now: deps.now() }), true)));
-      res.headers.set('x-robots-tag', 'noindex');
-      return res;
-    }
-    if (pathname === '/find') return html(findPage({ now: deps.now(), query: new URL(req.url).searchParams }));
+    if (m) return inHorizon(m[1], now) ? data(await buildDay(m[1], deps)) : data({ error: 'not found' }, 404);
     m = pathname.match(/^\/_data\/venue\/(\d+)$/);
     if (m) return venueById(+m[1]) ? data(await buildVenue(+m[1], deps)) : data({ error: 'not found' }, 404);
 
-    if (pathname === '/today/swim') return Response.redirect('https://elfe.cc/' + url.search, 301);
-    const view = parseView(pathname);
-    if (view) {
-      const now = deps.now();
-      const venue = venueBySlug(url.searchParams.get('venue') ?? ''); // unknown slug → all venues
-      const days = await getWindowDays(windowDates(view.window, now), deps, venue?.postId);
-      return html(windowPage({ ...view, venue, days, now }));
+    m = pathname.match(/^\/_frag\/day\/([^/]+)$/);
+    if (m) {
+      if (!inHorizon(m[1], now)) return html(notFoundPage(), 404);
+      const v = parseView('/', searchParams, now)!;
+      const [day] = await buildDays([m[1]], deps, venueScope(v));
+      const slots = selectSlots(day.slots, { now }).filter((s) => matchSlot(s, v));
+      return frag(slots.length ? String(daySection(day.date, slots, true)) : '');
     }
+    if (pathname === '/_frag/results') {
+      const v = parseView('/', searchParams, now)!;
+      return frag(String(resultsArea({ view: v, days: await serverDays(v, deps), now })));
+    }
+
+    if (pathname === '/find') return Response.redirect('https://elfe.cc/' + url.search, 301);
+    if (pathname === '/today/swim') return Response.redirect('https://elfe.cc/' + url.search, 301);
+    const view = parseView(pathname, searchParams, now);
+    if (view) return html(homePage({ view, days: await serverDays(view, deps), now, path: pathname, noindex: url.search !== '' }));
     return html(notFoundPage(), 404);
   },
 };

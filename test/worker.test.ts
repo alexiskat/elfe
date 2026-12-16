@@ -89,3 +89,30 @@ it('a venue page fetches only that venue', async () => {
 it('an unknown venue is ignored', async () => {
   expect(await (await get('/tomorrow?venue=atlantis')).text()).toMatch(/<h1[^>]*>What&#39;s on tomorrow<\/h1>/);
 });
+
+it('/find redirects to / with the same filters', async () => {
+  const res = await get('/find?days=mon&what=gym');
+  expect(res.status).toBe(301);
+  expect(res.headers.get('location')).toBe('https://elfe.cc/?days=mon&what=gym');
+});
+
+it('GET /_frag/results swaps in the results area only', async () => {
+  const res = await get('/_frag/results?what=all&from=6');
+  expect(res.status).toBe(200);
+  expect(res.headers.get('x-robots-tag')).toBe('noindex');
+  const body = await res.text();
+  expect(body).toMatch(/^<div id="results-area">/);
+  expect(body).not.toContain('<html');
+  expect(body).toContain('data-query="what=all&amp;from=6"');
+});
+
+it('GET /_frag/day/{date} is filtered on the server', async () => {
+  const swim = await (await get('/_frag/day/2026-12-16?what=swim')).text();
+  const all = await (await get('/_frag/day/2026-12-16?what=all')).text();
+  const n = (s: string) => s.split('<li class="card"').length - 1;
+  expect(n(swim)).toBeGreaterThan(0);
+  expect(n(all)).toBeGreaterThan(n(swim));
+  expect(swim).toMatch(/^<section class="day" data-date="2026-12-16">/);
+  expect(await (await get('/_frag/day/2026-12-16?from=23&to=23')).text()).toBe('');
+  expect((await get('/_frag/day/2026-12-30')).status).toBe(404);
+});

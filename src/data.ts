@@ -101,6 +101,17 @@ export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]>
   return days;
 }
 
-// shortcut: builds days in-process; fine while venues × days ≤ 50 calls (free plan). Pinned by test/venues.test.ts.
-export const getWindowDays = (dates: string[], deps: Deps, venueId?: number): Promise<DayData[]> =>
-  Promise.all(dates.map((d) => buildDay(d, deps, venueId)));
+/** Several dates, for all venues or just `venueIds` (one upstream call per venue per day). */
+export async function buildDays(dates: string[], deps: Deps, venueIds?: number[]): Promise<DayData[]> {
+  if (!venueIds) return Promise.all(dates.map((d) => buildDay(d, deps)));
+  return Promise.all(dates.map(async (date) => {
+    const parts = await Promise.all(venueIds.map((id) => buildDay(date, deps, id)));
+    return {
+      date,
+      fetchedAt: parts.map((p) => p.fetchedAt).sort()[0],
+      slots: parts.flatMap((p) => p.slots).sort(byStart),
+      staleVenues: parts.flatMap((p) => p.staleVenues),
+    };
+  }));
+}
+

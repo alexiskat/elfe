@@ -1,0 +1,93 @@
+import { it, expect, describe } from 'vitest';
+import { parseView, viewQuery, matchSlot, venueScope, serverDayCount } from '../src/view';
+import { venueBySlug } from '../src/venues';
+import type { Slot } from '../src/types';
+
+const wed = new Date('2026-12-16T12:00:00Z'); // Wednesday
+const q = (s: string) => new URLSearchParams(s);
+const view = (path: string, query = '') => parseView(path, q(query), wed)!;
+const rcp = venueBySlug('royal-commonwealth-pool')!;
+
+describe('parseView', () => {
+  it('/ is today + swimming', () => {
+    expect(view('/')).toEqual({ days: ['2026-12-16'], what: ['swim'], kids: false, from: null, to: null, venues: [] });
+  });
+  it('the indexed paths set days and activity', () => {
+    expect(view('/today')).toMatchObject({ days: ['2026-12-16'], what: [] });
+    expect(view('/weekend')).toMatchObject({ days: ['2026-12-19', '2026-12-20'], what: [] });
+    expect(view('/tomorrow/fitness')).toMatchObject({ days: ['2026-12-17'], what: ['fitness'], kids: false });
+    expect(view('/weekend/kids')).toMatchObject({ what: [], kids: true });
+  });
+  it('rejects anything else', () => {
+    expect(parseView('/nope', q(''), wed)).toBeNull();
+    expect(parseView('/today/golf', q(''), wed)).toBeNull();
+    expect(parseView('/today/swim/x', q(''), wed)).toBeNull();
+  });
+  it('reads your example: Mon, Wed, Fri kids swimming after 12:00', () => {
+    expect(view('/', 'days=mon,wed,fri&what=swim&who=kids&from=12')).toEqual({
+      days: ['2026-12-16', '2026-12-18', '2026-12-21'], what: ['swim'], kids: true, from: 12, to: null, venues: [],
+    });
+  });
+  it('reads a plain form submit (repeated params and the empty hidden fields)', () => {
+    expect(view('/', 'days=&days=thu&days=sat&what=&what=gym&what=swim&venue=royal-commonwealth-pool')).toMatchObject({
+      days: ['2026-12-17', '2026-12-19'], what: ['swim', 'gym'], venues: [rcp],
+    });
+  });
+  it('what=all, or nothing ticked, means every activity', () => {
+    expect(view('/', 'what=all').what).toEqual([]);
+    expect(view('/', 'what=').what).toEqual([]);
+  });
+  it('falls back on junk', () => {
+    expect(view('/', 'days=xyz&from=99&to=ab&venue=atlantis')).toMatchObject({ days: ['2026-12-16'], from: null, to: null, venues: [] });
+  });
+});
+
+describe('viewQuery', () => {
+  it('is empty for the default view', () => expect(viewQuery(view('/'), wed)).toBe(''));
+  it('writes a short readable query', () => {
+    expect(viewQuery(view('/', 'days=mon,wed,fri&what=swim&who=kids&from=12'), wed)).toBe('days=wed,fri,mon&who=kids&from=12');
+    expect(viewQuery(view('/weekend'), wed)).toBe('days=sat,sun&what=all');
+    expect(viewQuery(view('/', 'what=gym,fitness&to=17&venue=royal-commonwealth-pool'), wed)).toBe('what=fitness,gym&to=17&venue=royal-commonwealth-pool');
+  });
+  it('round-trips', () => {
+    const v = view('/', 'days=thu,sun&what=gym&who=kids&from=6&to=9&venue=royal-commonwealth-pool');
+    expect(view('/', viewQuery(v, wed))).toEqual(v);
+  });
+});
+
+describe('matchSlot', () => {
+  const s = (o: Partial<Slot> = {}): Slot => ({
+    id: '1', title: 'Junior swim', group: '', venueId: 3272, venueName: '', room: '', start: '2026-12-21T13:00:00.000Z', end: '',
+    spaces: 3, capacity: 10, cats: ['pool', 'kids-family'], details: '', ...o,
+  });
+  const v = (query: string) => view('/', query);
+  it('your example: kids swimming after 12:00', () => {
+    expect(matchSlot(s(), v('who=kids&from=12'))).toBe(true);
+    expect(matchSlot(s({ start: '2026-12-21T11:30:00.000Z' }), v('who=kids&from=12'))).toBe(false);
+    expect(matchSlot(s({ cats: ['pool'] }), v('who=kids'))).toBe(false);
+    expect(matchSlot(s({ cats: ['fitness-classes', 'kids-family'] }), v('who=kids'))).toBe(false);
+  });
+  it('what is any-of; all matches everything', () => {
+    expect(matchSlot(s({ cats: ['gym-cardio'] }), v('what=swim,gym'))).toBe(true);
+    expect(matchSlot(s({ cats: ['sports-games'] }), v('what=all'))).toBe(true);
+  });
+  it('until is exclusive, in Edinburgh time', () => {
+    expect(matchSlot(s({ start: '2026-12-21T17:00:00.000Z' }), v('to=17'))).toBe(false);
+    expect(matchSlot(s({ start: '2026-12-21T16:59:00.000Z' }), v('to=17'))).toBe(true);
+  });
+  it('venues are any-of', () => {
+    expect(matchSlot(s(), v('venue=royal-commonwealth-pool'))).toBe(true);
+    expect(matchSlot(s({ venueId: 1 }), v('venue=royal-commonwealth-pool'))).toBe(false);
+  });
+});
+
+describe('free-plan budget (50 upstream calls per request)', () => {
+  it('fetches only the picked venues when there are a few', () => {
+    expect(venueScope(view('/', 'venue=royal-commonwealth-pool'))).toEqual([3272]);
+    expect(venueScope(view('/'))).toBeUndefined();
+  });
+  it('server-renders as many days as fit; the browser loads the rest', () => {
+    expect(serverDayCount(view('/'))).toBe(2);                                  // 17 calls a day
+    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(48); // 1 call a day
+  });
+});

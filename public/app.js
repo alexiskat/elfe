@@ -1,8 +1,11 @@
-// elfe: progressive enhancement only. Every page works without this file.
-import { parseState, toQuery, matches, compareBy, PRESETS } from '/core.js';
+// elfe: progressive enhancement only. Every page works without this file
+// (the filters are a plain GET form; days beyond the server's budget have no-JS links).
+import { readSort, sortQuery, matchesText, compareBy } from '/core.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+// Fragments come from our own server, which escapes every value it interpolates.
+const parse = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 /* Theme: dark by default; the choice is remembered. */
 (() => {
@@ -24,46 +27,8 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   });
 })();
 
-/* Venue picker: go as soon as a venue is picked; Near me orders venues by distance and picks the closest. */
-(() => {
-  const form = $('form.venue-pick');
-  if (!form) return;
-  const select = form.elements.venue;
-  select.addEventListener('change', () => form.submit());
-  const near = $('[data-near-me]', form);
-  if (!near || !navigator.geolocation) return;
-  near.hidden = false;
-  const km = (a, b) => {
-    const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r;
-    return Math.hypot(x, y) * 6371;
-  };
-  near.addEventListener('click', () => {
-    near.setAttribute('aria-busy', 'true');
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const me = { lat: coords.latitude, lng: coords.longitude };
-        const opts = [...select.options].filter((o) => o.value);
-        for (const o of opts) {
-          o.dataset.km = km(me, { lat: +o.dataset.lat, lng: +o.dataset.lng }).toFixed(1);
-          o.textContent = `${o.textContent.replace(/ · [\d.]+ km$/, '')} · ${o.dataset.km} km`;
-        }
-        opts.sort((a, b) => a.dataset.km - b.dataset.km).forEach((o) => select.append(o));
-        select.value = opts[0].value;
-        form.submit();
-      },
-      () => { near.removeAttribute('aria-busy'); near.textContent = 'Location blocked'; },
-      { timeout: 8000, maximumAge: 600000 },
-    );
-  });
-})();
-
-/* Results: sort by header, quick text filter, and (on /find) the More filters panel. */
-const form = $('[data-find-form]');
-const results = $('#results');
-const quick = $('.quickfilter');
-const qInput = $('#qf');
-let state = parseState(location.search);
-
+/* Sorting (column headings) and the text filter. Rows are filtered on the server; these only reorder and narrow. */
+let view = readSort(location.search);
 const SORT_LABEL = { time: 'time', title: 'activity', venue: 'venue', room: 'room', spaces: 'spaces' };
 
 function upgradeHeads(root = document) {
@@ -75,165 +40,191 @@ function upgradeHeads(root = document) {
     b.textContent = span.textContent;
     span.replaceWith(b);
   }
-  syncHeads();
+  for (const b of $$('.cards__head .sort')) {
+    const on = b.dataset.sort === view.sort;
+    b.setAttribute('aria-pressed', String(on));
+    b.dataset.dir = on ? view.dir : '';
+    b.setAttribute('aria-label', `Sort by ${SORT_LABEL[b.dataset.sort]}, ${on && view.dir === 'asc' ? 'descending' : 'ascending'}`);
+  }
 }
 
-function syncHeads() {
-  for (const b of $$('.cards__head .sort')) {
-    const on = b.dataset.sort === state.sort;
-    b.setAttribute('aria-pressed', String(on));
-    b.dataset.dir = on ? state.dir : '';
-    const next = on && state.dir === 'asc' ? 'descending' : 'ascending';
-    b.setAttribute('aria-label', `Sort by ${SORT_LABEL[b.dataset.sort]}, ${next}`);
+function apply() {
+  const cmp = compareBy(view.sort, view.dir);
+  let shown = 0, total = 0;
+  for (const ul of $$('#results .cards')) {
+    const cards = $$('li.card', ul);
+    total += cards.length;
+    cards.map((el) => ({ el, d: el.dataset })).sort((a, b) => cmp(a.d, b.d)).forEach(({ el, d }) => {
+      el.hidden = !matchesText(d, view.q);
+      if (!el.hidden) shown++;
+      ul.append(el);
+    });
+    ul.closest('.day')?.toggleAttribute('data-all-hidden', cards.every((el) => el.hidden));
   }
+  const count = $('.quickfilter__count');
+  if (count) count.textContent = view.q ? `${shown} of ${total} shown` : '';
 }
 
 function writeUrl() {
-  const q = toQuery(state);
-  history.replaceState(null, '', location.pathname + (q ? `?${q}` : ''));
+  const q = [$('#results')?.dataset.query, sortQuery(view)].filter(Boolean).join('&');
+  history.replaceState(null, '', q ? `/?${q}` : '/');
 }
 
-/** Show/hide and re-order rows inside each day; update counts and empty notes. */
-function apply() {
-  const cmp = compareBy(state.sort, state.dir);
-  const base = { ...state, q: '' }; // "of N" counts rows that pass everything except the text box
-  let shown = 0, total = 0;
-  for (const ul of $$('.cards')) {
-    if (ul.closest('.day')?.hidden) continue; // unticked day on /find
-    const cards = $$('li.card', ul);
-    cards
-      .map((el) => ({ el, d: el.dataset }))
-      .sort((a, b) => cmp(a.d, b.d))
-      .forEach(({ el, d }) => {
-        const ok = matches(d, state);
-        if (matches(d, base)) total++;
-        el.hidden = !ok;
-        if (ok) shown++;
-        ul.append(el);
-      });
-    ul.closest('.day')?.toggleAttribute('data-all-hidden', !cards.some((el) => !el.hidden));
-  }
-  const count = $('.quickfilter__count');
-  if (count) count.textContent = state.q ? `${shown} of ${total} shown` : '';
-  if (form) {
-    const btn = $('.find-count', form);
-    btn.textContent = `Show ${shown} session${shown === 1 ? '' : 's'}`;
-    let note = $('.find-empty', results);
-    if (!shown && !results.getAttribute('aria-busy').includes('true')) {
-      if (!note) {
-        note = document.createElement('div');
-        note.className = 'empty find-empty';
-        note.innerHTML = '<p>Nothing matches. Even the lifeguards are bored.</p><p>Try another day, a wider time, or fewer filters.</p>';
-        results.prepend(note);
-      }
-    } else note?.remove();
-  }
+const qInput = $('#qf');
+if (qInput) {
+  $('.quickfilter').hidden = false;
+  qInput.value = view.q;
+  qInput.addEventListener('input', () => { view.q = qInput.value.trim(); writeUrl(); apply(); });
 }
-
-if (quick && qInput) {
-  quick.hidden = false;
-  qInput.value = state.q;
-  qInput.addEventListener('input', () => { state.q = qInput.value.trim(); writeUrl(); apply(); });
-}
-
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.cards__head .sort');
   if (!b) return;
-  const key = b.dataset.sort;
-  state.dir = state.sort === key && state.dir === 'asc' ? 'desc' : 'asc';
-  state.sort = key;
+  view.dir = view.sort === b.dataset.sort && view.dir === 'asc' ? 'desc' : 'asc';
+  view.sort = b.dataset.sort;
   writeUrl();
-  syncHeads();
+  upgradeHeads();
   apply();
 });
 
+/* Days past the server's per-request budget arrive as placeholders: load each one as its own request. */
+let token = 0;
+const EMPTY = '<div class="empty"><p>Nothing matches. Even the lifeguards are bored.</p><p>Try another day, a wider time, or <a href="/today">everything today</a>.</p></div>';
+
+async function fillPending(t) {
+  await Promise.all($$('#results .day--pending').map(async (slot) => {
+    try {
+      const r = await fetch(slot.dataset.src);
+      if (!r.ok) throw new Error(String(r.status));
+      const html = await r.text();
+      if (t !== token) return;
+      if (!html.trim()) return slot.remove();
+      const section = parse(html);
+      slot.replaceWith(section);
+      upgradeHeads(section);
+    } catch {
+      if (t !== token) return;
+      slot.classList.remove('day--pending');
+      $$('.skeleton', slot).forEach((s) => s.remove());
+      slot.insertAdjacentHTML('beforeend', '<p class="banner">Couldn’t load this day. <button type="button" class="link-details" data-retry>Try again</button></p>');
+    }
+  }));
+  if (t !== token) return;
+  const n = $$('#results li.card').length;
+  const count = $('[data-count]');
+  if (count?.textContent === '…') count.textContent = String(n);
+  if (!n && !$('#results .day')) $('#results').insertAdjacentHTML('beforeend', EMPTY);
+  apply();
+}
+
 upgradeHeads();
 apply();
+fillPending(token);
 
-/* /find: build state from the form, fetch the chosen days as server-rendered rows, filter in place. */
-if (form && results) {
-  const loaded = new Map(); // date -> Promise<void>
+/* The filter form: every change swaps in server-rendered results without a page load. */
+const form = $('[data-filters]');
+if (form) {
+  const boxes = (name) => $$(`input[name="${name}"]`, form);
 
-  const readForm = () => {
-    const fd = new FormData(form);
-    const num = (v) => (v === '' || v == null ? null : +v);
-    Object.assign(state, {
-      days: fd.getAll('days'),
-      what: fd.getAll('what'),
-      who: fd.get('who') === 'kids' ? 'kids' : 'everyone',
-      from: num(fd.get('from')),
-      to: num(fd.get('to')),
-      v: fd.getAll('v'),
-    });
-    const n = state.v.length;
-    $('[data-venue-summary]', form).textContent = n ? `${n} venue${n === 1 ? '' : 's'}` : 'All venues';
+  // Keep the shortcut pills honest, and never leave zero days ticked (the server would show today anyway).
+  const syncPills = () => {
+    const days = boxes('days').filter((i) => i.type === 'checkbox');
+    if (!days.some((i) => i.checked)) days[0].checked = true;
+    const weekend = days.every((i) => i.checked === i.hasAttribute('data-weekend'));
+    $('[data-weekend-link]', form).toggleAttribute('aria-current', weekend);
+    const all = !boxes('what').some((i) => i.checked) && !boxes('who').some((i) => i.checked);
+    $('[data-all]', form).toggleAttribute('aria-current', all);
   };
 
-  const placeholder = (date) => {
-    const s = document.createElement('section');
-    s.className = 'day day--loading';
-    s.dataset.date = date;
-    s.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
-    return s;
-  };
-
-  const insertInOrder = (section) => {
-    const after = $$('section.day', results).find((s) => s.dataset.date > section.dataset.date);
-    results.insertBefore(section, after ?? null);
-  };
-
-  function loadDay(date) {
-    if (loaded.has(date)) return loaded.get(date);
-    const slot = placeholder(date);
-    insertInOrder(slot);
-    const p = fetch(`/_frag/day/${date}`)
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-      .then((html) => {
-        const t = document.createElement('template');
-        t.innerHTML = html.trim();
-        const section = t.content.firstElementChild;
-        slot.replaceWith(section);
-        upgradeHeads(section);
-      })
-      .catch(() => {
-        slot.className = 'day';
-        slot.innerHTML = '<p class="banner">Couldn’t load this day. <button type="button" class="link-details" data-retry>Try again</button></p>';
-        loaded.delete(date);
-      });
-    loaded.set(date, p);
-    return p;
-  }
-
-  async function update() {
-    readForm();
+  async function refresh() {
+    const t = ++token;
+    const results = $('#results');
+    results?.setAttribute('aria-busy', 'true');
+    try {
+      const r = await fetch('/_frag/results?' + new URLSearchParams(new FormData(form)));
+      if (!r.ok) throw new Error(String(r.status));
+      const html = await r.text();
+      if (t !== token) return;
+      $('#results-area').replaceWith(parse(html));
+    } catch {
+      if (t !== token) return;
+      results?.setAttribute('aria-busy', 'false');
+      results?.insertAdjacentHTML('afterbegin', '<p class="banner">Couldn’t update. <button type="button" class="link-details" data-retry>Try again</button></p>');
+      return;
+    }
+    const res = $('#results');
+    $('[data-time-label]', form).textContent = res.dataset.timeLabel;
+    $('[data-venue-label]', form).textContent = res.dataset.venueLabel;
+    document.title = `${$('#results-area h1').textContent} | elfe`;
+    const status = $('[data-status]');
+    if (status) status.textContent = res.dataset.updated;
     writeUrl();
-    const want = new Set($$('input[name="days"]:checked', form).map((i) => i.dataset.date));
-    for (const s of $$('section.day', results)) s.hidden = !want.has(s.dataset.date);
-    const pending = [...want].map(loadDay);
-    results.setAttribute('aria-busy', 'true');
+    upgradeHeads();
     apply();
-    await Promise.all(pending);
-    for (const s of $$('section.day', results)) s.hidden = !want.has(s.dataset.date);
-    results.setAttribute('aria-busy', 'false');
-    apply();
+    fillPending(t);
   }
 
-  form.addEventListener('change', update);
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    results.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  });
+  let timer;
+  const schedule = () => { syncPills(); clearTimeout(timer); timer = setTimeout(refresh, 150); };
+
+  form.addEventListener('change', schedule);
+  form.addEventListener('submit', (e) => { e.preventDefault(); refresh(); });
   form.addEventListener('click', (e) => {
-    const p = e.target.closest('[data-preset]');
-    if (!p) return;
-    const { from, to } = PRESETS[p.dataset.preset];
-    form.elements.from.value = from ?? '';
-    form.elements.to.value = to ?? '';
-    update();
+    const t = e.target;
+    if (t.closest('[data-weekend-link]')) {
+      e.preventDefault();
+      for (const i of boxes('days')) if (i.type === 'checkbox') i.checked = i.hasAttribute('data-weekend');
+      schedule();
+    } else if (t.closest('[data-all]')) {
+      e.preventDefault();
+      for (const i of [...boxes('what'), ...boxes('who')]) i.checked = false;
+      schedule();
+    } else if (t.closest('[data-preset]')) {
+      const [from, to] = { morning: ['', '12'], afternoon: ['12', '17'], evening: ['17', ''] }[t.closest('[data-preset]').dataset.preset];
+      form.elements.from.value = from;
+      form.elements.to.value = to;
+      schedule();
+    }
   });
-  results.addEventListener('click', (e) => {
-    const r = e.target.closest('[data-retry]');
-    if (r) { r.closest('section.day').remove(); update(); }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) refresh(); });
+
+  // Dropdowns close on a click outside or Escape.
+  document.addEventListener('click', (e) => {
+    for (const d of $$('details.dropdown[open]')) if (!d.contains(e.target)) d.open = false;
   });
-  update();
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const d = $('details.dropdown[open]');
+    if (d) { d.open = false; $('summary', d).focus(); }
+  });
+
+  // Near me: order venues by distance, show km, and pick the closest. The location is never stored or sent.
+  const near = $('[data-near-me]', form);
+  if (near && navigator.geolocation) {
+    near.hidden = false;
+    const km = (a, b) => {
+      const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r;
+      return Math.hypot(x, y) * 6371;
+    };
+    near.addEventListener('click', () => {
+      near.setAttribute('aria-busy', 'true');
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          near.removeAttribute('aria-busy');
+          const me = { lat: coords.latitude, lng: coords.longitude };
+          const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), d: km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) }));
+          rows.sort((a, b) => a.d - b.d).forEach(({ i, label, d }) => {
+            let tag = $('.km', label);
+            if (!tag) { tag = document.createElement('span'); tag.className = 'km'; label.append(tag); }
+            tag.textContent = `${d.toFixed(1)} km`;
+            label.parentElement.append(label);
+            i.checked = false;
+          });
+          rows[0].i.checked = true;
+          schedule();
+        },
+        () => { near.removeAttribute('aria-busy'); near.textContent = 'Location blocked'; },
+        { timeout: 8000, maximumAge: 600000 },
+      );
+    });
+  }
 }

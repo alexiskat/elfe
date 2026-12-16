@@ -1,61 +1,29 @@
-// elfe: pure filter and sort rules for the browser (no DOM). Tested in test/core.test.ts.
+// elfe: pure sort and text-filter rules for the browser (no DOM). Tested in test/core.test.ts.
+// Everything else (days, activity, time, venues) is filtered on the server.
 
 const SORTS = ['time', 'title', 'venue', 'room', 'spaces'];
-const WHAT_CATS = { swim: 'pool', fitness: 'fitness-classes', gym: 'gym-cardio' };
-const KIDS = 'kids-family';
 
-export const PRESETS = { morning: { from: null, to: 12 }, afternoon: { from: 12, to: 17 }, evening: { from: 17, to: null } };
-
-const list = (p, name) => p.getAll(name).flatMap((v) => v.split(',')).filter(Boolean);
-const hour = (v) => (/^\d{1,2}$/.test(v ?? '') && +v >= 0 && +v <= 23 ? +v : null);
-
-/** URL query → filter state. Unknown or malformed values fall back to defaults. */
-export function parseState(search) {
+/** URL query → { sort, dir, q }. Unknown values fall back to time, ascending, no text. */
+export function readSort(search) {
   const p = new URLSearchParams(search);
   const sort = p.get('sort');
-  return {
-    days: list(p, 'days'),
-    from: hour(p.get('from')),
-    to: hour(p.get('to')),
-    what: list(p, 'what').filter((w) => w in WHAT_CATS),
-    who: p.get('who') === 'kids' ? 'kids' : 'everyone',
-    v: list(p, 'v'),
-    sort: SORTS.includes(sort) ? sort : 'time',
-    dir: p.get('dir') === 'desc' ? 'desc' : 'asc',
-    q: (p.get('q') ?? '').trim(),
-  };
+  return { sort: SORTS.includes(sort) ? sort : 'time', dir: p.get('dir') === 'desc' ? 'desc' : 'asc', q: (p.get('q') ?? '').trim() };
 }
 
-/** Filter state → short query string (defaults left out), e.g. "days=mon,wed&what=swim". */
-export function toQuery(s) {
+/** { sort, dir, q } → query string with defaults left out. */
+export function sortQuery(s) {
   const out = [];
-  const add = (k, v) => out.push(`${k}=${encodeURIComponent(v).replace(/%2C/g, ',')}`);
-  if (s.days.length) add('days', s.days.join(','));
-  if (s.what.length) add('what', s.what.join(','));
-  if (s.who === 'kids') add('who', 'kids');
-  if (s.from !== null) add('from', s.from);
-  if (s.to !== null) add('to', s.to);
-  if (s.v.length) add('v', s.v.join(','));
-  if (s.sort !== 'time') add('sort', s.sort);
-  if (s.dir !== 'asc') add('dir', s.dir);
-  if (s.q) add('q', s.q);
+  if (s.sort !== 'time') out.push(`sort=${s.sort}`);
+  if (s.dir !== 'asc') out.push(`dir=${s.dir}`);
+  if (s.q) out.push(`q=${encodeURIComponent(s.q)}`);
   return out.join('&');
 }
 
-/** Does a card (its data-* values) pass the filters? Days are handled by which day rows are loaded. */
-export function matches(c, s) {
-  const cats = c.cats.split(' ');
-  const mins = +c.mins;
-  if (s.what.length && !s.what.some((w) => cats.includes(WHAT_CATS[w]))) return false;
-  if (s.who === 'kids' && !cats.includes(KIDS)) return false;
-  if (s.from !== null && mins < s.from * 60) return false;
-  if (s.to !== null && mins >= s.to * 60) return false;
-  if (s.v.length && !s.v.includes(c.venue)) return false;
-  if (s.q) {
-    const q = s.q.toLowerCase();
-    if (![c.title, c.venueName, c.room].some((t) => t.toLowerCase().includes(q))) return false;
-  }
-  return true;
+/** Does a card (its data-* values) contain the typed text in activity, venue or room? */
+export function matchesText(c, q) {
+  if (!q) return true;
+  const t = q.toLowerCase();
+  return [c.title, c.venueName, c.room].some((x) => x.toLowerCase().includes(t));
 }
 
 // Drop in (spaces -1) has no limit, so it counts as the most space.

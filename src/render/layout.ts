@@ -3,7 +3,7 @@ import { icons } from '../icons';
 
 export const SITE = 'https://elfe.cc';
 
-export interface LayoutProps { title: string; description: string; path: string; jsonLd: object[]; body: Raw; noindex?: boolean }
+export interface LayoutProps { title: string; description: string; path: string; jsonLd: object[]; body: Raw; noindex?: boolean; status?: string }
 
 const ldScript = (o: object) => raw(`<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`);
 
@@ -30,6 +30,7 @@ ${p.jsonLd.map(ldScript)}
 <div class="wrap">
 <header class="site-header">
   <a class="brand" href="/">elfe</a>
+  ${p.status ? html`<p class="status" data-status>${p.status}</p>` : ''}
   <button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>${raw(icons.sun)}${raw(icons.moon)}</button>
   <p class="tagline">Edinburgh Leisure's timetable, minus the suffering.</p>
 </header>

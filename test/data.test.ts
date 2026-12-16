@@ -1,5 +1,5 @@
 import { it, expect, describe, vi, afterEach } from 'vitest';
-import { buildDay, buildVenue, getWindowDays, type Deps } from '../src/data';
+import { buildDay, buildDays, buildVenue, type Deps } from '../src/data';
 import dateFixture from './fixtures/date-rcp.json';
 import initialFixture from './fixtures/initial-rcp.json';
 
@@ -147,9 +147,11 @@ describe('buildDay for one venue', () => {
   });
 });
 
-it('getWindowDays builds each date', async () => {
+it('buildDays with a few venues fetches just those and merges them by time', async () => {
   const { deps, stats } = makeDeps(okDay);
-  const days = await getWindowDays(['2026-12-19', '2026-12-20'], deps);
-  expect(days.map((d) => d.date)).toEqual(['2026-12-19', '2026-12-20']);
-  expect(stats().calls).toBe(6);
+  const [d] = await buildDays(['2026-12-16'], deps, [3253, 3254]);
+  expect(stats().calls).toBe(2);
+  expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set([3253, 3254]));
+  expect(d.slots.map((s) => s.start)).toEqual([...d.slots.map((s) => s.start)].sort());
 });
+

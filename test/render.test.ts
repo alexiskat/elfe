@@ -1,6 +1,6 @@
-import { venueBySlug } from '../src/venues';
 import { it, expect, describe } from 'vitest';
-import { windowPage } from '../src/render/pages';
+import { homePage } from '../src/render/pages';
+import { parseView } from '../src/view';
 import { html, raw } from '../src/html';
 import { normaliseSlot } from '../src/normalise';
 import fixture from './fixtures/date-rcp.json';
@@ -23,145 +23,165 @@ describe('html helper', () => {
   });
 });
 
-describe('windowPage', () => {
-  const swimToday = windowPage({ window: 'today', chip: 'swim', days: [day(all)], now });
+// Render a page the way the worker does: path + query → view → page.
+const page = (path = '/', query = '', days: DayData[] = [day(all)], at = now) =>
+  homePage({ view: parseView(path, new URLSearchParams(query), at)!, days, now: at, path, noindex: query !== '' });
 
-  it('has the heading, title, canonical and language', () => {
-    expect(swimToday).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
-    expect(swimToday).toContain('<title>Swimming today in Edinburgh: times and spaces | elfe</title>');
-    expect(swimToday).toContain('<link rel="canonical" href="https://elfe.cc/">');
-    expect(swimToday).toContain('<html lang="en-GB" data-theme="dark">');
-  });
-
+describe('cards', () => {
+  const swimToday = page();
   it('server-renders every matching session, no script needed', () => {
     const pool = all.filter((s) => s.cats.includes('pool'));
     expect(count(swimToday, '<li class="card"')).toBe(pool.length);
     expect(swimToday.split('</main>')[0]).not.toContain('<script src');
   });
-
-  it('cards carry time and venue data for the phone', () => {
+  it('cards carry time and venue data', () => {
     expect(swimToday).toMatch(/<time datetime="2026-12-16T\d\d:\d\d:00\.000Z">/);
-    expect(swimToday).toContain('data-venue="3272"');
-    expect(swimToday).toMatch(/data-lat="55\.939\d*" data-lng="-3\.173\d*"/);
+    expect(swimToday).toMatch(/<li class="card" data-venue="3272" data-lat="55\.939\d*" data-lng="-3\.173\d*" data-start="[^"]+" data-title="[^"]+" data-venue-name="Royal Commonwealth Pool" data-room="[^"]*" data-spaces="-?\d+">/);
   });
-
-  it('each card exposes the table columns for the computer view', () => {
-    const p = windowPage({ window: 'today', days: [day([mk({ id: '1', room: 'Main Pool' })])], now });
-    expect(p).toContain('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue</span><span data-sort="room">Room</span><span data-sort="spaces">Spaces</span><span></span></li>');
+  it('the table has sortable columns and an Actions column', () => {
+    const p = page('/today', '', [day([mk({ id: '1', room: 'Main Pool' })])]);
+    expect(p).toContain('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue</span><span data-sort="room">Room</span><span data-sort="spaces">Spaces</span><span class="cards__actions-head">Actions</span></li>');
     expect(p).toMatch(/<span class="card__venue"><a href="\/venues\/royal-commonwealth-pool">Royal Commonwealth Pool<\/a><span class="dist"><\/span><\/span><span class="sep"> · <\/span><span class="card__room">Main Pool<\/span>/);
   });
   it('a card without a room keeps an empty room column and no separator', () => {
-    const p = windowPage({ window: 'today', days: [day([mk({ id: '1', room: '' })])], now });
+    const p = page('/today', '', [day([mk({ id: '1', room: '' })])]);
     expect(p).toContain('<span class="card__room"></span>');
     expect(p).not.toContain('class="sep"');
   });
   it('an unknown venue shows its name and no coordinates', () => {
-    const p = windowPage({ window: 'today', days: [day([mk({ id: 'u', venueId: 99999, venueName: 'Somewhere New' })])], now });
+    const p = page('/today', '', [day([mk({ id: 'u', venueId: 99999, venueName: 'Somewhere New' })])]);
     expect(p).toContain('Somewhere New');
-    expect(p).toContain('data-venue="99999"');
-    expect(p).toMatch(/<li class="card" data-venue="99999" data-start/); // no data-lat/lng on the card
+    expect(p).toMatch(/<li class="card" data-venue="99999" data-start/);
   });
-
-  it('labels spaces', () => {
-    const p = windowPage({ window: 'today', days: [day([
-      mk({ id: '1', spaces: 12 }), mk({ id: '2', spaces: 1 }), mk({ id: '3', spaces: 0, book: undefined }), mk({ id: '4', spaces: null }),
-    ])], now });
+  it('shows spaces as badges: plenty, low (3 or fewer), full, drop in', () => {
+    const p = page('/today', '', [day([
+      mk({ id: '1', spaces: 12 }), mk({ id: '2', spaces: 3 }), mk({ id: '5', spaces: 1 }), mk({ id: '3', spaces: 0, book: undefined }), mk({ id: '4', spaces: null }),
+    ])]);
     expect(p).toContain('<p class="spaces spaces--ok">12 spaces left</p>');
-    expect(p).toContain('<p class="spaces spaces--ok">1 space left</p>');
+    expect(p).toContain('<p class="spaces spaces--low">3 spaces left</p>');
+    expect(p).toContain('<p class="spaces spaces--low">1 space left</p>');
     expect(p).toContain('<p class="spaces spaces--full">Full</p>');
     expect(p).toContain('<p class="spaces spaces--drop">Drop in</p>');
   });
-
   it('book button only when there is a booking link; details always', () => {
-    const p = windowPage({ window: 'today', days: [day([mk({ id: '1', book: 'https://book.example/x' }), mk({ id: '2', book: undefined })])], now });
+    const p = page('/today', '', [day([mk({ id: '1', book: 'https://book.example/x' }), mk({ id: '2', book: undefined })])]).split('id="results"')[1];
     expect(count(p, 'class="btn-book" href="https://book.example/x" target="_blank" rel="noopener"')).toBe(1);
     expect(count(p, 'class="btn-book"')).toBe(1);
     expect(count(p, 'class="link-details"')).toBe(2);
   });
-
-  it('day chips keep the category; category chips keep the day', () => {
-    expect(swimToday).toContain('href="/" aria-current="page"'); // today + swim is the home page
-    expect(swimToday).toContain('href="/tomorrow/swim"');
-    expect(swimToday).toContain('href="/weekend/swim"');
-    expect(swimToday).toContain('href="/today/fitness"');
-    expect(swimToday).toContain('href="/today">All<');
-  });
-
-  it('today, all categories lives at /today', () => {
-    const p = windowPage({ window: 'today', days: [day(all)], now });
-    expect(p).toMatch(/<h1[^>]*>What&#39;s on today<\/h1>/);
-    expect(p).toContain('<link rel="canonical" href="https://elfe.cc/today">');
-    expect(p).toContain('href="/today" aria-current="page">All<');
-  });
-
-  it('home page is today + swimming', () => {
-    const home = windowPage({ window: 'today', chip: 'swim', days: [day(all)], now });
-    expect(home).toContain('<link rel="canonical" href="https://elfe.cc/">');
-  });
-
-  describe('venue filter', () => {
-    const rcp = venueBySlug('royal-commonwealth-pool')!;
-    const p = windowPage({ window: 'tomorrow', chip: 'swim', venue: rcp, days: [day(all)], now });
-    it('has a venue picker that works without JS', () => {
-      expect(p).toContain('<form class="venue-pick" action="/tomorrow/swim" method="get">');
-      expect(p).toMatch(/<option value="royal-commonwealth-pool" data-lat="[-\d.]+" data-lng="[-\d.]+" selected>Royal Commonwealth Pool<\/option>/);
-      expect(p).toContain('<option value="">All venues</option>');
-      expect(p).toContain('<noscript><button class="chip" type="submit">Go</button></noscript>');
-      expect(p).toContain('data-near-me hidden');
-    });
-    it('chips keep the venue', () => {
-      expect(p).toContain('href="/tomorrow/fitness?venue=royal-commonwealth-pool"');
-      expect(p).toContain('href="/tomorrow?venue=royal-commonwealth-pool">All<');
-      expect(p).toContain('href="/?venue=royal-commonwealth-pool"');
-    });
-    it('names the venue in the heading and title', () => {
-      expect(p).toMatch(/<h1[^>]*>Swimming tomorrow at Royal Commonwealth Pool<\/h1>/);
-      expect(p).toContain('<title>Swimming tomorrow at Royal Commonwealth Pool');
-    });
-    it('More filters carries the venue', () => {
-      expect(p).toContain('href="/find?days=thu&amp;what=swim&amp;v=3272"');
-    });
-  });
-
-  it('empty today points to tomorrow', () => {
-    const late = new Date('2026-12-16T23:59:00Z');
-    const p = windowPage({ window: 'today', days: [day(all)], now: late });
-    expect(p).toContain('class="empty"');
-    expect(p).toContain("Nothing left today. Even the pool&#39;s gone home.");
-    expect(p).toContain('href="/tomorrow"');
-  });
-
-  it('weekend groups by day', () => {
-    const sat = day([mk({ id: 's', start: '2026-12-19T10:00:00.000Z' })], { date: '2026-12-19' });
-    const sun = day([mk({ id: 'u', start: '2026-12-20T10:00:00.000Z' })], { date: '2026-12-20' });
-    const p = windowPage({ window: 'weekend', days: [sat, sun], now });
-    expect(p).toMatch(/<h2[^>]*>Sat 19 Dec<\/h2>[\s\S]*<h2[^>]*>Sun 20 Dec<\/h2>/);
-  });
-
-  it('names stale venues in a banner', () => {
-    const p = windowPage({ window: 'today', days: [day(all, { staleVenues: [3272] })], now });
-    expect(p).toMatch(/class="banner"[^>]*>[^<]*Royal Commonwealth Pool/);
-  });
-
-  it('defaults to dark with a remembered light option', () => {
-    const head = swimToday.split('</head>')[0];
-    expect(head).toContain('<meta name="theme-color" content="#0B1220">');
-    // the saved choice is applied before the stylesheet, so light users never see a dark flash
-    expect(head.indexOf("localStorage.getItem('elfe.theme')")).toBeGreaterThan(-1);
-    expect(head.indexOf("localStorage.getItem('elfe.theme')")).toBeLessThan(head.indexOf('/app.css'));
-    expect(swimToday).toMatch(/<button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>/);
-    expect(swimToday).toContain('<script type="module" src="/app.js"></script>');
-    expect(swimToday.split('</main>')[0]).not.toContain('<script src');
-  });
-  it('shows freshness and the disclaimer', () => {
-    const p = windowPage({ window: 'today', days: [day(all)], now });
-    expect(p).toContain('Updated 4 min ago');
-    expect(p).toContain('Unofficial. Not affiliated with Edinburgh Leisure.');
-  });
-
   it('escapes session text', () => {
-    const p = windowPage({ window: 'today', days: [day([mk({ title: '<script>x</script>' })])], now });
+    const p = page('/today', '', [day([mk({ title: '<script>x</script>' })])]);
     expect(p).toContain('&lt;script&gt;x&lt;/script&gt;');
     expect(p).not.toContain('<script>x</script>');
+  });
+});
+
+describe('filters', () => {
+  const home = page();
+  it('a plain GET form to /, with empty hidden fields so "nothing ticked" survives a no-JS submit', () => {
+    expect(home).toContain('<form class="filters" action="/" method="get" data-filters>');
+    expect(home).toContain('<input type="hidden" name="days" value="">');
+    expect(home).toContain('<input type="hidden" name="what" value="">');
+    expect(home).toContain('<noscript><button class="btn-book" type="submit">Show sessions</button></noscript>');
+  });
+  it('seven day pills, today ticked, Sat and Sun marked for the Weekend shortcut', () => {
+    expect(count(home, 'type="checkbox" name="days"')).toBe(7);
+    expect(home).toMatch(/<input type="checkbox" name="days" value="wed" checked><span>Today<\/span>/);
+    expect(home).toMatch(/<input type="checkbox" name="days" value="sat" data-weekend><span>Sat 19<\/span>/);
+    expect(home).toMatch(/<input type="checkbox" name="days" value="sun" data-weekend><span>Sun 20<\/span>/);
+    expect(home).toContain('<a class="chip chip--shortcut" href="/?days=sat,sun" data-weekend-link>Weekend</a>');
+  });
+  it('activity pills: Swim/Fitness/Gym any-of, Kids narrows, All clears', () => {
+    expect(home).toMatch(/<input type="checkbox" name="what" value="swim" checked>/);
+    expect(home).toMatch(/<input type="checkbox" name="what" value="gym">/);
+    expect(home).toMatch(/<input type="checkbox" name="who" value="kids">/);
+    expect(home).toContain('href="/?what=all" data-all');
+  });
+  it('time and venue dropdowns say what is picked', () => {
+    expect(home).toContain('<span data-time-label>Any time</span>');
+    expect(home).toContain('<span data-venue-label>All venues</span>');
+    expect(page('/', 'from=12')).toContain('<span data-time-label>From 12:00</span>');
+    expect(page('/', 'from=12&to=17')).toContain('<span data-time-label>Afternoon</span>');
+    expect(page('/', 'venue=royal-commonwealth-pool')).toContain('<span data-venue-label>Royal Commonwealth Pool</span>');
+    expect(page('/', 'venue=royal-commonwealth-pool,portobello-swim-centre')).toContain('<span data-venue-label>2 venues</span>');
+  });
+  it('venues are checkboxes with coordinates for Near me', () => {
+    expect(home).toMatch(/<input type="checkbox" name="venue" value="royal-commonwealth-pool" data-lat="[-\d.]+" data-lng="[-\d.]+">/);
+    expect(home).toContain('data-near-me hidden');
+  });
+});
+
+describe('results head', () => {
+  it('heading, title and canonical', () => {
+    const home = page();
+    expect(home).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
+    expect(home).toContain('<title>Swimming today in Edinburgh: times and spaces | elfe</title>');
+    expect(home).toContain('<link rel="canonical" href="https://elfe.cc/">');
+    expect(home).toContain('<html lang="en-GB" data-theme="dark">');
+    expect(page('/today')).toMatch(/<h1[^>]*>What&#39;s on today<\/h1>/);
+    expect(page('/today')).toContain('<link rel="canonical" href="https://elfe.cc/today">');
+  });
+  it('names kids, days and venues in the heading', () => {
+    expect(page('/', 'days=mon,wed,fri&who=kids&from=12')).toMatch(/<h1[^>]*>Swimming for kids on 3 days<\/h1>/);
+    expect(page('/', 'days=thu&venue=royal-commonwealth-pool')).toMatch(/<h1[^>]*>Swimming tomorrow at Royal Commonwealth Pool<\/h1>/);
+    expect(page('/weekend')).toMatch(/<h1[^>]*>What&#39;s on this weekend<\/h1>/);
+  });
+  it('a filtered URL is not indexed', () => {
+    expect(page('/', 'from=12')).toContain('<meta name="robots" content="noindex">');
+    expect(page()).not.toContain('noindex');
+  });
+  it('summary: date, count and active filters', () => {
+    const pool = all.filter((s) => s.cats.includes('pool')).length;
+    expect(page()).toMatch(new RegExp(`<p class="summary"><span>Wed 16 Dec</span> · <span data-count>${pool}</span> sessions · <span class="tag">Swim</span></p>`));
+  });
+  it('Clear filters only when something differs from the default', () => {
+    expect(page()).not.toContain('Clear filters');
+    expect(page('/', 'from=12')).toContain('<a class="link-details" href="/" data-clear>Clear filters</a>');
+  });
+  it('shows when the data was fetched in the header', () => {
+    expect(page().split('</header>')[0]).toContain('<p class="status" data-status>Updated 4 min ago</p>');
+  });
+  it('names stale venues in a banner', () => {
+    expect(page('/today', '', [day(all, { staleVenues: [3272] })])).toMatch(/class="banner"[^>]*>[^<]*Royal Commonwealth Pool/);
+  });
+});
+
+describe('days', () => {
+  it('several days are grouped with headings', () => {
+    const sat = day([mk({ id: 's', start: '2026-12-19T10:00:00.000Z' })], { date: '2026-12-19' });
+    const sun = day([mk({ id: 'u', start: '2026-12-20T10:00:00.000Z' })], { date: '2026-12-20' });
+    expect(page('/weekend', '', [sat, sun])).toMatch(/<h2[^>]*>Sat 19 Dec<\/h2>[\s\S]*<h2[^>]*>Sun 20 Dec<\/h2>/);
+  });
+  it('days beyond the server budget are left for the browser, with a no-JS link', () => {
+    const p = page('/', 'days=wed,thu,fri', [day(all), day([], { date: '2026-12-17' })]);
+    expect(p).toContain('<section class="day day--pending" data-date="2026-12-18" data-src="/_frag/day/2026-12-18?days=wed,thu,fri">');
+    expect(p).toContain('<a href="/?days=fri">Show Fri 18 Dec</a>');
+    expect(p).toContain('<span data-count>…</span>');
+  });
+  it('the results carry the canonical query for the browser', () => {
+    expect(page('/weekend', '', [])).toContain('data-query="days=sat,sun&amp;what=all"');
+  });
+  it('nothing left today points to tomorrow', () => {
+    const late = new Date('2026-12-16T23:59:00Z');
+    const p = page('/', '', [day(all)], late);
+    expect(p).toContain('class="empty"');
+    expect(p).toContain("Nothing left today. Even the pool's gone home.");
+    expect(p).toContain('href="/?days=thu"');
+  });
+});
+
+describe('page shell', () => {
+  it('defaults to dark with a remembered light option', () => {
+    const p = page();
+    const head = p.split('</head>')[0];
+    expect(head).toContain('<meta name="theme-color" content="#0B1220">');
+    expect(head.indexOf("localStorage.getItem('elfe.theme')")).toBeGreaterThan(-1);
+    expect(head.indexOf("localStorage.getItem('elfe.theme')")).toBeLessThan(head.indexOf('/app.css'));
+    expect(p).toMatch(/<button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>/);
+    expect(p).toContain('<script type="module" src="/app.js"></script>');
+  });
+  it('search box with an icon, and the disclaimer', () => {
+    expect(page()).toMatch(/<div class="quickfilter" hidden>[\s\S]*<svg[\s\S]*<input id="qf" type="search"/);
+    expect(page()).toContain('Unofficial. Not affiliated with Edinburgh Leisure.');
   });
 });

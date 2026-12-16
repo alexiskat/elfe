@@ -1,0 +1,88 @@
+// What the visitor asked to see: days, activities, kids, time and venues.
+// The path is the starting point ("/", "/weekend", "/tomorrow/fitness"); query params override it.
+import { CHIP_CATS, isChip } from './filter';
+import { londonMinutes, weekDays, windowDates } from './time';
+import { venueBySlug, venues } from './venues';
+import type { Slot, Venue, WindowName } from './types';
+
+export const WHATS = ['swim', 'fitness', 'gym'] as const;
+export type What = (typeof WHATS)[number];
+export interface View {
+  days: string[];      // YYYY-MM-DD, in date order, within the next 7 days
+  what: What[];        // empty = every activity
+  kids: boolean;       // only sessions for kids (AND with what)
+  from: number | null; // hour, inclusive
+  to: number | null;   // hour, exclusive
+  venues: Venue[];     // empty = all venues
+}
+
+const isWindow = (s: string): s is WindowName => s === 'today' || s === 'tomorrow' || s === 'weekend';
+const list = (q: URLSearchParams, name: string) => q.getAll(name).flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean);
+const hour = (v: string | null) => (v !== null && /^\d{1,2}$/.test(v) && +v <= 23 ? +v : null);
+
+export const defaultView = (now: Date): View => ({ days: [weekDays(now)[0].date], what: ['swim'], kids: false, from: null, to: null, venues: [] });
+
+/** null when the path is not a timetable page. */
+export function parseView(pathname: string, q: URLSearchParams, now: Date): View | null {
+  const parts = pathname.split('/').filter(Boolean);
+  const v = defaultView(now);
+  if (parts.length > 2) return null;
+  if (parts.length) {
+    if (!isWindow(parts[0])) return null;
+    v.days = windowDates(parts[0], now);
+    v.what = [];
+    if (parts[1] !== undefined) {
+      if (!isChip(parts[1])) return null;
+      if (parts[1] === 'kids') v.kids = true;
+      else v.what = [parts[1]];
+    }
+  }
+  const week = weekDays(now);
+  if (q.has('days')) {
+    const keys = list(q, 'days');
+    const dates = week.filter((d) => keys.includes(d.key)).map((d) => d.date);
+    v.days = dates.length ? dates : [week[0].date];
+  }
+  // Present but empty (the form's hidden field, or "all") means every activity.
+  if (q.has('what')) v.what = WHATS.filter((w) => list(q, 'what').includes(w));
+  if (q.has('who')) v.kids = q.get('who') === 'kids';
+  if (q.has('from')) v.from = hour(q.get('from'));
+  if (q.has('to')) v.to = hour(q.get('to'));
+  if (q.has('venue')) v.venues = list(q, 'venue').map(venueBySlug).filter((x): x is Venue => !!x);
+  return v;
+}
+
+/** The shortest query that parses back to this view from "/"; "" for the default view. */
+export function viewQuery(v: View, now: Date): string {
+  const week = weekDays(now);
+  const out: string[] = [];
+  if (!(v.days.length === 1 && v.days[0] === week[0].date)) out.push('days=' + week.filter((d) => v.days.includes(d.date)).map((d) => d.key).join(','));
+  if (!(v.what.length === 1 && v.what[0] === 'swim')) out.push('what=' + (v.what.length ? WHATS.filter((w) => v.what.includes(w)).join(',') : 'all'));
+  if (v.kids) out.push('who=kids');
+  if (v.from !== null) out.push(`from=${v.from}`);
+  if (v.to !== null) out.push(`to=${v.to}`);
+  if (v.venues.length) out.push('venue=' + v.venues.map((x) => x.slug).join(','));
+  return out.join('&');
+}
+
+export function matchSlot(s: Slot, v: View): boolean {
+  if (v.what.length && !v.what.some((w) => s.cats.includes(CHIP_CATS[w]))) return false;
+  if (v.kids && !s.cats.includes(CHIP_CATS.kids)) return false;
+  const mins = londonMinutes(s.start);
+  if (v.from !== null && mins < v.from * 60) return false;
+  if (v.to !== null && mins >= v.to * 60) return false;
+  if (v.venues.length && !v.venues.some((x) => x.postId === s.venueId)) return false;
+  return true;
+}
+
+// Free plan: 50 upstream calls per request. A few picked venues are fetched one by one;
+// more than that costs the same as fetching every venue, so fetch all and filter.
+const FEW = 5;
+const CALL_BUDGET = 48;
+
+/** Venue ids to fetch, or undefined for all venues. */
+export const venueScope = (v: View): number[] | undefined =>
+  v.venues.length && v.venues.length <= FEW ? v.venues.map((x) => x.postId) : undefined;
+
+/** How many of the picked days the server renders itself; the browser fetches the rest one request per day. */
+export const serverDayCount = (v: View): number => Math.max(1, Math.floor(CALL_BUDGET / (venueScope(v)?.length ?? venues.length)));
