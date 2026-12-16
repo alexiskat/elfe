@@ -41,23 +41,28 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
 
 const normaliseAll = (raw: unknown): Slot[] =>
   ((raw as RawSlot[] | undefined) ?? []).map(normaliseSlot).filter((s): s is Slot => s !== null);
+// One cache entry per day, kept a day: fresh for 10 min (1 min if a venue failed), else the fallback for
+// venues that fail next time. One entry = one read + one write, which matters: Cache API calls count
+// towards the free plan's 50-subrequest limit.
+const KEEP_S = 86400;
+const isFresh = (d: DayData, now: Date) => now.getTime() - Date.parse(d.fetchedAt) < (d.staleVenues.length ? 60_000 : 600_000);
+
 const byStart = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
 
 /**
  * Sessions for one date: every venue, or just `venueId` (1 upstream call instead of 17).
- * Cached 10 min (1 min if any venue failed). A one-venue request reuses the all-venues day when cached.
+ * Fresh for 10 min (1 min if any venue failed). A one-venue request reuses a fresh all-venues day.
  */
 export async function buildDay(date: string, deps: Deps, venueId?: number): Promise<DayData> {
   if (venueId === undefined) return fetchDay(date, deps, `${KEY}/day/${date}`);
   const all = deps.venueIds.includes(venueId) ? await readCache<DayData>(deps.cache, `${KEY}/day/${date}`) : null;
-  if (all) return { ...all, slots: all.slots.filter((s) => s.venueId === venueId), staleVenues: all.staleVenues.filter((v) => v === venueId) };
+  if (all && isFresh(all, deps.now())) return { ...all, slots: all.slots.filter((s) => s.venueId === venueId), staleVenues: all.staleVenues.filter((v) => v === venueId) };
   return fetchDay(date, { ...deps, venueIds: [venueId] }, `${KEY}/day/${date}/v/${venueId}`);
 }
 
 async function fetchDay(date: string, deps: Deps, key: string): Promise<DayData> {
-  const hit = await readCache<DayData>(deps.cache, key);
-  if (hit) return hit;
-  const lastGood = await readCache<DayData>(deps.cache, key + '?lastgood');
+  const lastGood = await readCache<DayData>(deps.cache, key);
+  if (lastGood && isFresh(lastGood, deps.now())) return lastGood;
 
   const results = await pool(deps.venueIds, CONCURRENCY, async (id) => {
     const body = await getJson(deps, `${API}/date?post_id=${id}&date=${date}`);
@@ -74,8 +79,7 @@ async function fetchDay(date: string, deps: Deps, key: string): Promise<DayData>
     }
   }
   const day: DayData = { date, fetchedAt: deps.now().toISOString(), slots: slots.sort(byStart), staleVenues };
-  await writeCache(deps.cache, key, day, staleVenues.length ? 60 : 600);
-  await writeCache(deps.cache, key + '?lastgood', day, 86400);
+  await writeCache(deps.cache, key, day, KEEP_S);
   return day;
 }
 

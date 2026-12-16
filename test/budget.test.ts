@@ -1,0 +1,40 @@
+// Free plan: 50 subrequests per request, and Cache API match/put count towards the same quota as fetch.
+import { it, expect, vi, beforeEach, afterEach } from 'vitest';
+import worker from '../src/worker';
+import type { Env } from '../src/types';
+
+const LIMIT = 50;
+let calls = 0;
+const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+
+beforeEach(() => {
+  calls = 0;
+  const store = new Map<string, Response>();
+  vi.stubGlobal('caches', { default: {
+    match: async (k: string) => { calls++; return store.get(String(k))?.clone(); },
+    put: async (k: string, r: Response) => { calls++; store.set(String(k), r.clone()); },
+  } });
+  vi.stubGlobal('fetch', vi.fn(async () => { calls++; return new Response(JSON.stringify({ date: '2026-12-16', slots: [] })); }));
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-16T12:00:00Z')); // a Wednesday
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+const cold = async (path: string) => {
+  calls = 0;
+  const res = await worker.fetch(new Request('https://elfe.cc' + path), {} as Env, ctx);
+  expect(res.status, path).toBeLessThan(500);
+  return calls;
+};
+
+const ALL_DAYS = 'days=mon,tue,wed,thu,fri,sat,sun';
+it.each([
+  '/', '/weekend', '/weekend/golf', '/tomorrow/golf', '/?what=swim,golf', '/?what=all',
+  `/?${ALL_DAYS}&what=golf`, `/?${ALL_DAYS}&what=all`, `/?${ALL_DAYS}&what=swim,golf`,
+  `/?${ALL_DAYS}&venue=royal-commonwealth-pool,leith-victoria-swim-centre,portobello-swim-centre`,
+  `/?${ALL_DAYS}&what=swim,golf&venue=royal-commonwealth-pool,braid-hills-golf-course`,
+  '/venues/royal-commonwealth-pool', '/venues/braid-hills-golf-course',
+  '/_frag/day/2026-12-20?what=swim,golf', '/_frag/day/2026-12-20?what=all',
+])('a cold %s stays within the free-plan budget', async (path) => {
+  expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
+});

@@ -58,9 +58,9 @@ describe('buildDay', () => {
     let fail = false;
     const { deps, cache } = makeDeps(async (u) => (fail && u.includes('post_id=3272') ? new Response('err', { status: 500 }) : okDay(u)));
     const first = await buildDay('2026-12-16', deps);
-    cache.store.delete('https://elfe.cc/_data/day/2026-12-16'); // fresh copy expired; last good remains
     fail = true;
-    const second = await buildDay('2026-12-16', deps);
+    const second = await buildDay('2026-12-16', { ...deps, now: () => new Date('2026-12-16T12:11:00Z') }); // 11 min later: no longer fresh
+    expect(cache.store.size).toBe(1); // one entry per day, no separate last-good copy
     expect(second.staleVenues).toEqual([3272]);
     expect(second.slots.filter((s) => s.venueId === 3272)).toEqual(first.slots.filter((s) => s.venueId === 3272));
   });
@@ -84,14 +84,21 @@ describe('buildDay', () => {
     expect(day.staleVenues.sort()).toEqual([3253, 3254, 3272]);
   });
 
-  it('caches 10 min when clean, 1 min when stale, last good 24 h', async () => {
+  it('keeps one entry 24 h; fresh for 10 min when clean, 1 min when a venue failed', async () => {
+    const at = (min: number) => () => new Date(Date.parse('2026-12-16T12:00:00Z') + min * 60_000);
     const clean = makeDeps(okDay);
     await buildDay('2026-12-16', clean.deps);
-    expect(clean.cache.store.get('https://elfe.cc/_data/day/2026-12-16')!.headers.get('cache-control')).toBe('max-age=600');
-    expect(clean.cache.store.get('https://elfe.cc/_data/day/2026-12-16?lastgood')!.headers.get('cache-control')).toBe('max-age=86400');
+    expect(clean.cache.store.get('https://elfe.cc/_data/day/2026-12-16')!.headers.get('cache-control')).toBe('max-age=86400');
+    const n = clean.stats().calls;
+    await buildDay('2026-12-16', { ...clean.deps, now: at(9) });
+    expect(clean.stats().calls).toBe(n);           // still fresh
+    await buildDay('2026-12-16', { ...clean.deps, now: at(11) });
+    expect(clean.stats().calls).toBe(n * 2);       // refetched
     const stale = makeDeps(async (u) => (u.includes('3272') ? new Response('', { status: 502 }) : okDay(u)));
     await buildDay('2026-12-16', stale.deps);
-    expect(stale.cache.store.get('https://elfe.cc/_data/day/2026-12-16')!.headers.get('cache-control')).toBe('max-age=60');
+    const m = stale.stats().calls;
+    await buildDay('2026-12-16', { ...stale.deps, now: at(2) });
+    expect(stale.stats().calls).toBe(m * 2);       // a failed venue is retried after 1 min
   });
 
   it('aborts a call slower than 4 s and marks it stale', async () => {

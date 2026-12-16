@@ -116,9 +116,10 @@ describe('free-plan budget (50 upstream calls per request)', () => {
     expect(fetchPlan(view('/', 'what=golf&venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3255] });
   });
   it('server-renders as many days as fit; the browser loads the rest', () => {
-    expect(serverDayCount(view('/'))).toBe(2);                                  // 17 calls a day
-    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(2);                // 23 calls a day
-    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(48); // 1 call a day
-    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 7 calls
+    // Calls = fetches + cache reads/writes (they share the quota). test/budget.test.ts checks real requests.
+    expect(serverDayCount(view('/'))).toBe(2);                                  // 19 a day
+    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 19 + 6×4 = 43 a day
+    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(12); // 4 a day
+    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 28 calls
   });
 });

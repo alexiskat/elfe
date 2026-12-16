@@ -86,11 +86,12 @@ export function matchSlot(s: Slot, v: View): boolean {
   return true;
 }
 
-// Free plan: 50 upstream calls per request.
+// Free plan: 50 subrequests per request, and every Cache API read/write counts as one too.
 // main = the 17 leisure venues, cached together as one day. Golf courses are only fetched when golf is picked.
 // A few picked venues are fetched one by one; more than that costs the same as `main`.
 const FEW = 5;
 const CALL_BUDGET = 48;
+const ID_COST = 4; // one venue's day: read the all-venues day, read its own, fetch, write
 export const MAIN_VENUES = venues.filter((x) => !x.golf);
 export interface FetchPlan { main: boolean; ids: number[] }
 
@@ -106,6 +107,6 @@ export function fetchPlan(v: View): FetchPlan {
 /** How many of the picked days the server renders itself; the browser fetches the rest one request per day. */
 export function serverDayCount(v: View): number {
   const p = fetchPlan(v);
-  const perDay = (p.main ? MAIN_VENUES.length : 0) + p.ids.length;
+  const perDay = (p.main ? MAIN_VENUES.length + 2 : 0) + p.ids.length * ID_COST; // main: read, 17 fetches, write
   return perDay ? Math.max(1, Math.floor(CALL_BUDGET / perDay)) : v.days.length;
 }
