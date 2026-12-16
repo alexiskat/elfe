@@ -17,5 +17,5 @@
     { "binding": "DB", "database_name": "elfe", "database_id": "16184bd3-a162-4b40-89a3-d5175a4f3972", "migrations_dir": "migrations" }
   ],
   // Cloudflare Web Analytics site token (public: it is in every page). Empty = no analytics script.
-  "vars": { "CF_BEACON_TOKEN": "" }
+  "vars": { "CF_BEACON_TOKEN": "7c39939337f2474baaa6a6b840ca6b3e" }
 }
