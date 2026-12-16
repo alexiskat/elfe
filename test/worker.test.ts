@@ -1,9 +1,48 @@
-import { it, expect } from 'vitest';
+import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker from '../src/worker';
 import type { Env } from '../src/types';
+import dateFixture from './fixtures/date-rcp.json';
+
+const env = {} as Env;
+const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+const get = (path: string) => worker.fetch(new Request('https://elfe.cc' + path), env, ctx);
+
+beforeEach(() => {
+  const store = new Map<string, Response>();
+  vi.stubGlobal('caches', { default: {
+    match: async (k: string) => store.get(String(k))?.clone(),
+    put: async (k: string, r: Response) => { store.set(String(k), r.clone()); },
+  } });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(dateFixture))));
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it('GET / returns 200 html', async () => {
-  const res = await worker.fetch(new Request('https://elfe.cc/'), {} as Env, {} as ExecutionContext);
+  const res = await get('/');
   expect(res.status).toBe(200);
   expect(res.headers.get('content-type')).toContain('text/html');
+});
+
+it('GET /_data/day/{date} returns day JSON, noindex', async () => {
+  const res = await get('/_data/day/2026-12-17');
+  expect(res.status).toBe(200);
+  expect(res.headers.get('x-robots-tag')).toBe('noindex');
+  const day = await res.json() as { date: string; slots: unknown[] };
+  expect(day.date).toBe('2026-12-17');
+  expect(day.slots.length).toBeGreaterThan(0);
+});
+
+it('rejects malformed or out-of-range dates', async () => {
+  expect((await get('/_data/day/2026-12-1')).status).toBe(404);
+  expect((await get('/_data/day/2026-12-15')).status).toBe(404); // yesterday
+  expect((await get('/_data/day/2026-12-24')).status).toBe(404); // today + 8
+  expect((await get('/_data/day/2026-12-23')).status).toBe(200); // today + 7
+});
+
+it('GET /_data/venue/{postId} for a known venue only', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ table: [dateFixture] }))));
+  expect((await get('/_data/venue/3272')).status).toBe(200);
+  expect((await get('/_data/venue/1')).status).toBe(404);
 });

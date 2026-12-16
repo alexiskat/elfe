@@ -1,0 +1,135 @@
+import { it, expect, describe, vi, afterEach } from 'vitest';
+import { buildDay, buildVenue, getWindowDays, type Deps } from '../src/data';
+import dateFixture from './fixtures/date-rcp.json';
+import initialFixture from './fixtures/initial-rcp.json';
+
+class FakeCache {
+  store = new Map<string, Response>();
+  async match(k: RequestInfo) { const r = this.store.get(String(k instanceof Request ? k.url : k)); return r?.clone(); }
+  async put(k: RequestInfo, r: Response) { this.store.set(String(k instanceof Request ? k.url : k), r.clone()); }
+}
+
+type Reply = (url: string, signal?: AbortSignal) => Promise<Response>;
+function makeDeps(reply: Reply, venueIds = [3272, 3253, 3254]) {
+  let calls = 0, inFlight = 0, maxInFlight = 0;
+  const cache = new FakeCache();
+  const fetch = (async (input: RequestInfo, init?: RequestInit) => {
+    calls++; inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
+    try { return await reply(String(input), init?.signal ?? undefined); } finally { inFlight--; }
+  }) as typeof globalThis.fetch;
+  const deps: Deps = { fetch, cache: cache as unknown as Cache, now: () => new Date('2026-12-16T12:00:00Z'), venueIds };
+  return { deps, cache, stats: () => ({ calls, maxInFlight }) };
+}
+const json = (o: unknown) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
+const okDay: Reply = async (url) => {
+  const id = Number(new URL(url).searchParams.get('post_id'));
+  return json({ ...dateFixture, slots: dateFixture.slots.map((s: any) => ({ ...s, venuePostId: String(id) })) });
+};
+
+afterEach(() => vi.useRealTimers());
+
+describe('buildDay', () => {
+  it('a miss calls every venue once with at most 6 in flight', async () => {
+    const ids = Array.from({ length: 17 }, (_, i) => 1000 + i);
+    const { deps, stats } = makeDeps(async (u) => { await new Promise((r) => setTimeout(r, 1)); return okDay(u); }, ids);
+    const day = await buildDay('2026-12-16', deps);
+    expect(stats().calls).toBe(17);
+    expect(stats().maxInFlight).toBeLessThanOrEqual(6);
+    expect(day.staleVenues).toEqual([]);
+    expect(day.slots.length).toBeGreaterThan(0);
+    expect(day.fetchedAt).toBe('2026-12-16T12:00:00.000Z');
+  });
+
+  it('calls the date endpoint', async () => {
+    const urls: string[] = [];
+    const { deps } = makeDeps(async (u) => { urls.push(u); return okDay(u); }, [3272]);
+    await buildDay('2026-12-16', deps);
+    expect(urls).toEqual(['https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable/date?post_id=3272&date=2026-12-16']);
+  });
+
+  it('a second call for the same date is a cache hit with no calls', async () => {
+    const { deps, stats } = makeDeps(okDay);
+    await buildDay('2026-12-16', deps);
+    await buildDay('2026-12-16', deps);
+    expect(stats().calls).toBe(3);
+  });
+
+  it('a 500 marks the venue stale and uses its last good slots', async () => {
+    let fail = false;
+    const { deps, cache } = makeDeps(async (u) => (fail && u.includes('post_id=3272') ? new Response('err', { status: 500 }) : okDay(u)));
+    const first = await buildDay('2026-12-16', deps);
+    cache.store.delete('https://elfe.cc/_data/day/2026-12-16'); // fresh copy expired; last good remains
+    fail = true;
+    const second = await buildDay('2026-12-16', deps);
+    expect(second.staleVenues).toEqual([3272]);
+    expect(second.slots.filter((s) => s.venueId === 3272)).toEqual(first.slots.filter((s) => s.venueId === 3272));
+  });
+
+  it('a 200 with an HTML page counts as a failure', async () => {
+    const { deps } = makeDeps(async (u) => (u.includes('post_id=3272') ? new Response('<!doctype html><p>oops') : okDay(u)));
+    const day = await buildDay('2026-12-16', deps);
+    expect(day.staleVenues).toEqual([3272]);
+    expect(day.slots.some((s) => s.venueId === 3272)).toBe(false);
+  });
+
+  it('an empty slots list is real "nothing on", not stale', async () => {
+    const { deps } = makeDeps(async (u) => (u.includes('post_id=3272') ? json({ date: '2026-12-16', slots: [] }) : okDay(u)));
+    expect((await buildDay('2026-12-16', deps)).staleVenues).toEqual([]);
+  });
+
+  it('total failure with no last good returns empty, all stale, no throw', async () => {
+    const { deps } = makeDeps(async () => { throw new TypeError('network'); });
+    const day = await buildDay('2026-12-16', deps);
+    expect(day.slots).toEqual([]);
+    expect(day.staleVenues.sort()).toEqual([3253, 3254, 3272]);
+  });
+
+  it('caches 10 min when clean, 1 min when stale, last good 24 h', async () => {
+    const clean = makeDeps(okDay);
+    await buildDay('2026-12-16', clean.deps);
+    expect(clean.cache.store.get('https://elfe.cc/_data/day/2026-12-16')!.headers.get('cache-control')).toBe('max-age=600');
+    expect(clean.cache.store.get('https://elfe.cc/_data/day/2026-12-16?lastgood')!.headers.get('cache-control')).toBe('max-age=86400');
+    const stale = makeDeps(async (u) => (u.includes('3272') ? new Response('', { status: 502 }) : okDay(u)));
+    await buildDay('2026-12-16', stale.deps);
+    expect(stale.cache.store.get('https://elfe.cc/_data/day/2026-12-16')!.headers.get('cache-control')).toBe('max-age=60');
+  });
+
+  it('aborts a call slower than 4 s and marks it stale', async () => {
+    vi.useFakeTimers();
+    const { deps } = makeDeps((u, signal) => (u.includes('3272')
+      ? new Promise((_, rej) => signal!.addEventListener('abort', () => rej(new Error('aborted'))))
+      : okDay(u)));
+    const p = buildDay('2026-12-16', deps);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect((await p).staleVenues).toEqual([3272]);
+  });
+});
+
+describe('buildVenue', () => {
+  it('returns the 8 days from the initial endpoint, cached', async () => {
+    const urls: string[] = [];
+    const { deps } = makeDeps(async (u) => { urls.push(u); return json(initialFixture); });
+    const days = await buildVenue(3272, deps);
+    await buildVenue(3272, deps);
+    expect(urls).toEqual(['https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable/initial?post_id=3272&load_by_venue=false']);
+    expect(days.length).toBe(8);
+    expect(days[0].slots.length).toBeGreaterThan(0);
+  });
+  it('on failure falls back to last good and marks the venue stale', async () => {
+    let fail = false;
+    const { deps, cache } = makeDeps(async () => (fail ? new Response('', { status: 500 }) : json(initialFixture)));
+    const first = await buildVenue(3272, deps);
+    cache.store.delete('https://elfe.cc/_data/venue/3272');
+    fail = true;
+    const second = await buildVenue(3272, deps);
+    expect(second.map((d) => d.slots.length)).toEqual(first.map((d) => d.slots.length));
+    expect(second[0].staleVenues).toEqual([3272]);
+  });
+});
+
+it('getWindowDays builds each date', async () => {
+  const { deps, stats } = makeDeps(okDay);
+  const days = await getWindowDays(['2026-12-19', '2026-12-20'], deps);
+  expect(days.map((d) => d.date)).toEqual(['2026-12-19', '2026-12-20']);
+  expect(stats().calls).toBe(6);
+});

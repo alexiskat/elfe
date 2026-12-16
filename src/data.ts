@@ -1,0 +1,97 @@
+import { normaliseSlot } from './normalise';
+import type { DayData, RawSlot, Slot } from './types';
+
+export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[] };
+
+const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
+const KEY = 'https://elfe.cc/_data';
+const TIMEOUT_MS = 4000;
+const CONCURRENCY = 6;
+const UA = { 'user-agent': 'elfe.cc (unofficial timetable viewer)' };
+
+async function readCache<T>(cache: Cache, key: string): Promise<T | null> {
+  const hit = await cache.match(key);
+  return hit ? ((await hit.json()) as T) : null;
+}
+const writeCache = (cache: Cache, key: string, body: unknown, maxAge: number) =>
+  cache.put(key, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${maxAge}` } }));
+
+/** GET JSON from their API; null on any failure (status, non-JSON, timeout, network). */
+async function getJson(deps: Deps, url: string): Promise<Record<string, unknown> | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const res = await deps.fetch(url, { headers: UA, signal: ctrl.signal });
+    if (!res.ok) return null;
+    return JSON.parse(await res.text());
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); } };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
+
+const normaliseAll = (raw: unknown): Slot[] =>
+  ((raw as RawSlot[] | undefined) ?? []).map(normaliseSlot).filter((s): s is Slot => s !== null);
+const byStart = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
+
+/** Every venue's sessions for one date. Cached 10 min (1 min if any venue failed). */
+export async function buildDay(date: string, deps: Deps): Promise<DayData> {
+  const key = `${KEY}/day/${date}`;
+  const hit = await readCache<DayData>(deps.cache, key);
+  if (hit) return hit;
+  const lastGood = await readCache<DayData>(deps.cache, key + '?lastgood');
+
+  const results = await pool(deps.venueIds, CONCURRENCY, async (id) => {
+    const body = await getJson(deps, `${API}/date?post_id=${id}&date=${date}`);
+    return { id, slots: body && Array.isArray(body.slots) ? normaliseAll(body.slots) : null };
+  });
+
+  const staleVenues: number[] = [];
+  const slots: Slot[] = [];
+  for (const r of results) {
+    if (r.slots) slots.push(...r.slots);
+    else {
+      staleVenues.push(r.id);
+      slots.push(...(lastGood?.slots.filter((s) => s.venueId === r.id) ?? []));
+    }
+  }
+  const day: DayData = { date, fetchedAt: deps.now().toISOString(), slots: slots.sort(byStart), staleVenues };
+  await writeCache(deps.cache, key, day, staleVenues.length ? 60 : 600);
+  await writeCache(deps.cache, key + '?lastgood', day, 86400);
+  return day;
+}
+
+/** One venue's next 8 days. Cached the same way as buildDay. */
+export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]> {
+  const key = `${KEY}/venue/${postId}`;
+  const hit = await readCache<DayData[]>(deps.cache, key);
+  if (hit) return hit;
+
+  const body = await getJson(deps, `${API}/initial?post_id=${postId}&load_by_venue=false`);
+  const fetchedAt = deps.now().toISOString();
+  if (!body || !Array.isArray(body.table)) {
+    const lastGood = (await readCache<DayData[]>(deps.cache, key + '?lastgood')) ?? [];
+    const days = lastGood.map((d) => ({ ...d, staleVenues: [postId] }));
+    await writeCache(deps.cache, key, days, 60);
+    return days;
+  }
+  const days: DayData[] = (body.table as { date: string; slots: unknown }[]).map((d) => ({
+    date: d.date, fetchedAt, slots: normaliseAll(d.slots).sort(byStart), staleVenues: [],
+  }));
+  await writeCache(deps.cache, key, days, 600);
+  await writeCache(deps.cache, key + '?lastgood', days, 86400);
+  return days;
+}
+
+// shortcut: builds days in-process; fine while venues × days ≤ 50 calls (free plan). Pinned by test/venues.test.ts.
+export const getWindowDays = (dates: string[], deps: Deps): Promise<DayData[]> =>
+  Promise.all(dates.map((d) => buildDay(d, deps)));
