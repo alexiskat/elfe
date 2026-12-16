@@ -1,5 +1,6 @@
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
+import { CHIP_CATS } from '../filter';
 import { calPath } from '../ics';
 import { formatDay, formatTime } from '../time';
 import { venueById } from '../venues';
@@ -16,15 +17,17 @@ export function spacesLabel(s: Slot): Raw {
   return html`<p class="spaces spaces--${s.spaces <= LOW ? 'low' : 'ok'}">${s.spaces} ${s.spaces === 1 ? 'space' : 'spaces'} left</p>`;
 }
 
-export function card(s: Slot): Raw {
+/** `kinds`: the types on screen; when there are several, each row names its own. */
+export function card(s: Slot, kinds: Chip[] = []): Raw {
   const v = venueById(s.venueId);
   const geo = v ? raw(` data-lat="${v.lat}" data-lng="${v.lng}"`) : '';
   const venue = v ? html`<a href="/venues/${v.slug}">${v.name}</a>` : s.venueName;
+  const kind = kinds.length > 1 ? kinds.filter((k) => s.cats.includes(CHIP_CATS[k])) : [];
   // data-* feed sorting and the text filter in the browser (public/core.js)
-  return html`<li class="card" data-venue="${s.venueId}"${geo} data-start="${s.start}" data-title="${s.title}" data-venue-name="${v?.name ?? s.venueName}" data-room="${s.room}" data-spaces="${s.spaces ?? -1}">
+  return html`<li class="card" data-venue="${s.venueId}"${geo} data-start="${s.start}" data-title="${s.title}" data-venue-name="${v?.name ?? s.venueName}" data-room="${s.room}" data-spaces="${s.spaces ?? -1}"${kind.length ? raw(` data-kind="${kind[0]}"`) : ''}>
   <div class="card__time"><time datetime="${s.start}">${formatTime(s.start)}</time><span class="until">–<time datetime="${s.end}">${formatTime(s.end)}</time></span></div>
   <div class="card__body">
-    <h3 class="card__title">${s.title}</h3>
+    <h3 class="card__title">${kind.map((k) => html`<span class="kind kind--${k}">${CHIP_ICON[k]}${CHIP_LABEL[k]}</span>`)}${s.title}</h3>
     <p class="card__meta"><span class="card__venue">${venue}<span class="dist"></span></span>${s.room ? html`<span class="sep"> · </span>` : ''}<span class="card__room">${s.room}</span></p>
     ${spacesLabel(s)}
   </div>
@@ -41,9 +44,9 @@ export function card(s: Slot): Raw {
 const TABLE_HEAD = raw('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue</span><span data-sort="room">Room</span><span data-sort="spaces">Spaces</span><span class="cards__actions-head">Actions</span></li>');
 
 /** One day's rows. Also served alone at /_frag/day/{date}, for days the browser loads itself. */
-export const daySection = (date: string, slots: Slot[], heading: boolean): Raw => html`<section class="day" data-date="${date}">
+export const daySection = (date: string, slots: Slot[], heading: boolean, kinds: Chip[] = []): Raw => html`<section class="day" data-date="${date}">
 ${heading ? html`<h2>${formatDay(date)}</h2>` : html`<h2 class="visually-hidden">${formatDay(date)}</h2>`}
-<ul class="cards">${TABLE_HEAD}${slots.map(card)}</ul>
+<ul class="cards">${TABLE_HEAD}${slots.map((s) => card(s, kinds))}</ul>
 </section>`;
 
 export function staleBanner(days: DayData[]): Raw {

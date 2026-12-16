@@ -42,13 +42,14 @@ export function timeLabel(v: View): string {
 export const venueLabel = (v: View): string =>
   v.venues.length === 1 ? v.venues[0].name : v.venues.length ? `${v.venues.length} venues` : 'All venues';
 
-function tags(v: View): string[] {
-  const out: string[] = v.what.map((w) => CHIP_LABEL[w]);
+function tags(v: View): Raw[] {
+  const out: string[] = [];
   if (!v.what.length && !v.kids) out.push('Everything');
   if (v.kids) out.push('Kids');
   if (v.from !== null || v.to !== null) out.push(timeLabel(v));
   if (v.venues.length) out.push(venueLabel(v));
-  return out;
+  // type tags take their row colour (app.css .kind--*)
+  return [...v.what.map((w) => html`<span class="tag tag--kind kind--${w}">${CHIP_LABEL[w]}</span>`), ...out.map((t) => html`<span class="tag">${t}</span>`)];
 }
 
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 6); // 06:00 .. 22:00
@@ -130,11 +131,11 @@ export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw 
   return html`<div id="results-area">
 <div class="results-head">
   <h1 class="page-title">${heading(v, now)}</h1>
-  <div class="summary-row"><p class="summary"><span>${dates}</span> · <span data-count>${pending.length ? '…' : total}</span> ${total === 1 && !pending.length ? 'session' : 'sessions'} · ${tags(v).map((t) => html`<span class="tag">${t}</span>`)}</p>${q ? html`<a class="link-details" href="/" data-clear>Clear filters</a>` : ''}</div>
+  <div class="summary-row"><p class="summary"><span>${dates}</span> · <span data-count>${pending.length ? '…' : total}</span> ${total === 1 && !pending.length ? 'session' : 'sessions'} · ${tags(v)}</p>${q ? html`<a class="link-details" href="/" data-clear>Clear filters</a>` : ''}</div>
 </div>
 ${down ? '' : staleBanner(p.days)}
 <div id="results" data-query="${q}" data-path="${viewPath(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v)}" data-updated="${freshness(p.days, now)}">
-${shown.filter((d) => d.slots.length).map((d) => daySection(d.date, d.slots, many))}
+${shown.filter((d) => d.slots.length).map((d) => daySection(d.date, d.slots, many, v.what.length ? v.what : [...WHATS]))}
 ${pending.map((date) => html`<section class="day day--pending" data-date="${date}" data-src="/_frag/day/${date}${q ? `?${q}` : ''}">
 <h2>${formatDay(date)}</h2><div class="skeleton"></div><div class="skeleton"></div>
 <noscript><p><a href="${href({ ...v, days: [date] }, now)}">Show ${formatDay(date)}</a></p></noscript>

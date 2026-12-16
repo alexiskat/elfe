@@ -138,7 +138,7 @@ describe('results head', () => {
   });
   it('summary: date, count and active filters', () => {
     const pool = all.filter((s) => s.cats.includes('pool')).length;
-    expect(page()).toMatch(new RegExp(`<p class="summary"><span>Wed 16 Dec</span> · <span data-count>${pool}</span> sessions · <span class="tag">Swim</span></p>`));
+    expect(page()).toMatch(new RegExp(`<p class="summary"><span>Wed 16 Dec</span> · <span data-count>${pool}</span> sessions · <span class="tag tag--kind kind--swim">Swim</span></p>`));
   });
   it('Clear filters only when something differs from the default', () => {
     expect(page()).not.toContain('Clear filters');

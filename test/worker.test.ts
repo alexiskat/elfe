@@ -117,6 +117,14 @@ it('GET /_frag/day/{date} is filtered on the server', async () => {
   expect((await get('/_frag/day/2026-12-30')).status).toBe(404);
 });
 
+it('names each row\'s type only when several types are shown', async () => {
+  const swim = await (await get('/_frag/day/2026-12-16?what=swim')).text();
+  const both = await (await get('/_frag/day/2026-12-16?what=swim,gym')).text();
+  expect(swim).not.toContain('data-kind');
+  expect(both).toMatch(/data-kind="swim">[^]*class="kind kind--swim">.*Swim</);
+  expect(both).toMatch(/data-kind="gym">[^]*class="kind kind--gym">.*Gym</);
+});
+
 it('GET /cal/{date}/{venue}/{id}.ics returns that session as a calendar file', async () => {
   const id = String(dateFixture.slots.find((s: any) => s.category?.some((c: any) => c.slug === 'pool'))!.id);
   const res = await get(`/cal/2026-12-16/3272/${id}.ics`);

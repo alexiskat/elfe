@@ -7,7 +7,7 @@ import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from 
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { venueById, venueBySlug } from './venues';
-import { fetchPlan, MAIN_VENUES, matchSlot, parseView, serverDayCount, type View } from './view';
+import { fetchPlan, MAIN_VENUES, matchSlot, parseView, serverDayCount, WHATS, type View } from './view';
 import type { Env } from './types';
 
 export const makeDeps = (): Deps => ({
@@ -106,7 +106,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       const v = parseView('/', searchParams, now)!;
       const [day] = await buildDays([m[1]], deps, fetchPlan(v));
       const slots = selectSlots(day.slots, { now }).filter((s) => matchSlot(s, v));
-      return frag(slots.length ? String(daySection(day.date, slots, true)) : '');
+      return frag(slots.length ? String(daySection(day.date, slots, true, v.what.length ? v.what : [...WHATS])) : '');
     }
     if (pathname === '/_frag/results') {
       const v = parseView('/', searchParams, now)!;
