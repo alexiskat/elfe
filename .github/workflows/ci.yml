@@ -20,9 +20,25 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  # The same checks as the pre-commit hook, so a commit made without it (web edit, --no-verify) is still caught.
+  # Tools and versions come from mise.toml.
+  hooks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 } # full history for the secret scan
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: Secret scan (whole history; this repo is public)
+        run: gitleaks git --redact --no-banner
+      - name: Pre-commit checks
+        # Skipped here: the branch rule (CI checks main too), gitleaks (above, on all history), typecheck and tests (the check job).
+        env: { SKIP: "no-commit-to-branch,gitleaks-system,typecheck,test" }
+        run: pre-commit run --all-files --show-diff-on-failure
+
   # Only main deploys, and only after the checks pass. One deploy at a time.
   deploy:
-    needs: check
+    needs: [check, hooks]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15

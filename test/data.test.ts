@@ -198,4 +198,3 @@ it('buildDays with a few venues fetches just those and merges them by time', asy
   expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set([3253, 3254]));
   expect(d.slots.map((s) => s.start)).toEqual([...d.slots.map((s) => s.start)].sort());
 });
-

@@ -1,0 +1,15 @@
+# Tools for working on elfe. Install with: mise install
+[tools]
+node = "24.24.0"         # same major as CI; scripts need Node >=24.2 (import.meta.main)
+actionlint = "1.7.12"    # lints .github/workflows
+gitleaks = "8.30.1"      # secret scanner, run by pre-commit
+pre-commit = "4.7.0"     # git hooks in .pre-commit-config.yaml
+python = "3.13.18"         # runs pre-commit (macOS's built-in Python is too old)
+
+[tasks.setup]
+description = "First run: dependencies, local database and git hooks"
+run = ["npm ci", "npm run db:local", "pre-commit install"]
+
+[tasks.check]
+description = "Every pre-commit hook on all files (CI runs them too, in ci.yml)"
+run = "pre-commit run --all-files"
