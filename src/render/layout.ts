@@ -19,6 +19,17 @@ export function layout(p: LayoutProps): string {
 <meta name="description" content="${p.description}">
 ${p.noindex ? raw('<meta name="robots" content="noindex">') : ''}
 <link rel="canonical" href="${SITE + p.path}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="elfe">
+<meta property="og:locale" content="en_GB">
+<meta property="og:title" content="${p.title}">
+<meta property="og:description" content="${p.description}">
+<meta property="og:url" content="${SITE + p.path}">
+<meta property="og:image" content="${SITE}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="elfe: what's on at Edinburgh Leisure today, with live spaces">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1220">
 ${THEME_BOOT}
 <link rel="preload" href="/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>

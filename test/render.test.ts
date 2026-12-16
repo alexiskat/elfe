@@ -222,7 +222,7 @@ describe('venue page', () => {
       geo: { '@type': 'GeoCoordinates' },
     });
     expect(jsonLd(page('/venues/braid-hills-golf-course'))[0]['@type']).toBe('GolfCourse');
-    expect(jsonLd(page('/'))).toEqual([]);
+    expect(jsonLd(page('/')).map((x: any) => x['@type'])).toEqual(['WebSite']); // home: site only, no venue
   });
 });
 

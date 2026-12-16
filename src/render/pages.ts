@@ -5,6 +5,7 @@ import { formatDay, weekDays, windowDates } from '../time';
 import { venues } from '../venues';
 import { matchSlot, viewQuery, WHATS, type View, type What } from '../view';
 import type { DayData, Venue } from '../types';
+import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
 import { CHIP_ICON, CHIP_LABEL, daySection, freshness, quickFilter, staleBanner } from './list';
 
@@ -162,7 +163,7 @@ export function homePage(p: { view: View; days: DayData[]; now: Date; path: stri
     title: `${h}${p.view.venues.length ? '' : ' in Edinburgh'}: ${all ? 'swims, classes and gym' : 'times and spaces'} | elfe`,
     description: `${h}${p.venue ? ` (${p.venue.address}, ${p.venue.postcode})` : ''}: Edinburgh Leisure sessions with live spaces and a link to book. Unofficial and fast.`,
     path: p.path,
-    jsonLd: p.venue ? [venueJsonLd(p.venue)] : [],
+    jsonLd: p.venue ? [venueJsonLd(p.venue)] : p.path === '/' ? [websiteJsonLd()] : [],
     noindex: p.noindex,
     status: freshness(p.days, p.now),
     body: html`${p.venue ? venueCard(p.venue) : ''}
