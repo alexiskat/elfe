@@ -1,6 +1,7 @@
 # Weekly, only while a "smoke" issue is open: Claude works out why the live check fails and, if our code
 # needs to change (usually upstream API drift), comments a proposed patch on the issue. Reply
-# "@claude open a PR with this fix" there to have it applied (claude.yml); CI tests it on the PR.
+# To apply it, the owner opens a new issue starting "@claude" with the diff (claude.yml only acts on issues
+# by trusted authors, and this one is the bot's); CI tests it on the PR.
 # It reads untrusted upstream text, so it is read-only: no edits, no shell, one comment on this issue.
 name: ai-triage
 on:
@@ -69,9 +70,9 @@ jobs:
             - If the API changed shape, work out the smallest fix in src/ (plus scripts/contract.ts, test fixtures
               and tests). You cannot edit or run anything: write the fix as a unified diff.
             Then post exactly one comment with `gh issue comment ${{ needs.gate.outputs.issue }} --body "..."`: cause,
-            evidence, and any proposed fix in a ```diff block, ending with: Reply "@claude open a PR with this fix" to
-            apply it (CI will test it on the PR).
+            evidence, and any proposed fix in a ```diff block, ending with: To apply it, open a new issue starting
+            "@claude open a PR applying this diff" and paste the diff (CI will test it on the PR).
           claude_args: |
             --model sonnet
             --max-turns 25
-            --allowedTools "Read,Glob,Grep,Bash(gh issue comment ${{ needs.gate.outputs.issue }} --body:*)"
+            --allowedTools "Read(./**),Bash(gh issue comment ${{ needs.gate.outputs.issue }} --body:*)"
