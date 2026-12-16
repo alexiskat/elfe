@@ -1,68 +1,46 @@
-# elfe
+<p align="center">
+  <a href="https://elfe.cc"><img src="public/og.png" alt="elfe: what's on at Edinburgh Leisure today, with live spaces and a link to book" width="720"></a>
+</p>
 
-Edinburgh Leisure's timetable, minus the suffering. **Live at [elfe.cc](https://elfe.cc).**
+<h3 align="center">Every swim, class and gym session at Edinburgh Leisure, on one fast page.</h3>
 
-What's on today, tomorrow or at the weekend across Edinburgh Leisure's pools, gyms, fitness classes and golf courses, with live spaces, fast, on a phone. Then a **Book** link takes you to their own booking site.
+<p align="center">
+  <a href="https://elfe.cc"><strong>Open elfe.cc →</strong></a>
+</p>
 
-Unofficial. Not affiliated with Edinburgh Leisure.
+---
 
-## What it does
+Fancy a lane swim before work? A spin class near you this evening? Does that Pilates class still have spaces?
 
-- **Filters:** day (today, the next 6 days, weekend), type (Swim, Fitness, Gym, Golf, Kids), time of day and venue. Every filter is in the URL, so any view can be shared or bookmarked.
-- **Results table:** time, activity, venue, room and spaces left (Drop in, *N* spaces left, Full). With more than one type selected, each row is tagged and colour-coded by type.
-- **Per session:** **Book** (Edinburgh Leisure's booking page), **Details** (their page for the activity, or the venue's page when theirs is missing) and **Add to calendar** (.ics, Google, Outlook).
-- **Also:** type-to-filter, sort by any column, *Near me* distances worked out on the device, venue pages, light and dark themes, and Christmas decorations from 1 Dec to 6 Jan.
-- **Works without JavaScript:** pages are rendered on the server; JavaScript only makes the filters live.
+**elfe** answers in one tap. Pick a day and what you're after, and you see every session across Edinburgh Leisure's pools, gyms, studios and golf courses, with how many spaces are left. Found one? Tap **Book** and you're on Edinburgh Leisure's own booking page.
 
-## How it works
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
+  <img src="docs/screenshots/light.png" alt="elfe showing tomorrow morning's swims, fitness classes and gym sessions, each row tagged and coloured by type, with spaces left and Book buttons">
+</picture>
 
-```text
-browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure's public timetable API
-                 │  renders HTML on the server       /wp-json/el/v1/timetable/{date,initial}
-                 │  caches each day's sessions ~10 min (Cache API)
-                 ├─ static files: public/ (app.css, app.js, fonts)
-                 └─ D1 database: anonymous daily click counts (migrations/)
-```
+## Why you'll like it
 
-- Data is fetched only when someone is looking, so what you see is at most about 10 minutes old.
-- No cookies, no accounts and no personal data: click counts are one daily total per button.
+- 🏊 **Everything in one list.** Swimming, fitness classes, gym, golf and kids' sessions from every venue, side by side, not one centre at a time.
+- 🟢 **Live spaces.** "Drop in", "4 spaces left" or "Full", so you know before you set off.
+- ⚡ **Quick on your phone.** Small pages that load fast, even on poolside signal.
+- 🎯 **Filters that stay out of the way.** Today, tomorrow or the weekend; morning or evening; one venue or all of them. Type "aqua" or "leith" to narrow it down.
+- 📍 **Near me.** Puts the closest venues first. Distances are worked out on your phone, and your location never leaves it.
+- 📅 **Add to calendar.** Google, Outlook or Apple Calendar, in one tap.
+- 🔗 **Share any view.** The link keeps your filters, so "Saturday swims at the Commie" is one message to a friend.
+- 🌙 **Light and dark**, to match your phone.
 
-| Path | Role |
-|---|---|
-| `src/worker.ts` | Routes: pages, `/_data/day/{date}`, `/_frag/...` fragments, `/cal/...` calendar files, sitemap |
-| `src/data.ts` | Fetches and caches the upstream timetable per venue and day |
-| `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
-| `src/view.ts`, `src/filter.ts` | Parse the URL into filters; which sessions match |
-| `src/render/` | HTML: layout, pages, results list, Christmas layer |
-| `src/venues.json` | Venue list, rebuilt weekly by `scripts/venues.ts` |
-| `public/` | CSS, browser JS, fonts, icons |
-| `scripts/` | Smoke check, link check, venue rebuild, upstream contract |
+## Good to know
 
-## Run it locally
+- **Fresh:** times and spaces come from Edinburgh Leisure's public timetable and are never more than about 10 minutes old.
+- **Private:** no accounts, no cookies, no ads. Visits are counted anonymously, and nothing tracks you.
+- **Free.**
+- **Booking** happens on Edinburgh Leisure's own site, with your usual login. elfe never sees your details.
 
-Needs Node 24+.
+## Made in Edinburgh
 
-```sh
-npm ci
-npm run db:local   # create the local click-count database
-npm run dev        # wrangler dev, on http://localhost:8787
-```
+elfe is a side project by someone who likes their pools and wanted the times quicker. It isn't affiliated with Edinburgh Leisure.
 
-```sh
-npm test           # vitest
-npm run typecheck  # tsc
-```
+Spotted a wrong time or a broken link? [Open an issue](https://github.com/alexiskat/elfe/issues).
 
-## Deploys and scheduled jobs
-
-Pushing to `main` runs the checks, then deploys to Cloudflare with `wrangler deploy` (`.github/workflows/ci.yml`; more in [docs/ci.md](docs/ci.md)).
-
-| Workflow | When | What |
-|---|---|---|
-| `smoke` | every 6 hours | elfe.cc is up and showing sessions, and the upstream API still has the fields we read. Opens a `smoke` issue on failure. |
-| `links` | Mondays 06:53 UTC | Every Details link this week still opens a page. Opens a `links` issue on a 404; fix by adding the post id to `DEAD_POSTS` in `src/normalise.ts`. |
-| `venues` | Mondays 05:41 UTC | Rebuilds `src/venues.json` and opens a PR if it changed. |
-| `ai-triage` | Mondays 07:07 UTC | Only while a `smoke` issue is open: Claude proposes a fix on the issue. |
-| `claude-review`, `claude` | on PRs, and on `@claude` from the owner or collaborators | Code review, and Claude Code on request. |
-
-Times are UTC. `npm run stats` shows the last 7 days of click counts from production.
+<sub>Want to run it or change it? See [docs/development.md](docs/development.md).</sub>

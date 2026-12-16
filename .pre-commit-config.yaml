@@ -1,0 +1,46 @@
+# Checks run on every `git commit`. Install once: mise run setup (or: pre-commit install)
+# Run on everything: mise run check. Tools come from mise.toml.
+exclude: ^(test/fixtures/|public/fonts/)   # upstream files, kept byte for byte
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: no-commit-to-branch          # pushing main deploys: work on a branch
+        args: [--branch, main]
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks-system              # public repo: block secrets before they are committed
+        pass_filenames: false            # scans the staged diff itself
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint-system
+
+  - repo: local
+    hooks:
+      - id: typecheck
+        name: typecheck (tsc)
+        entry: npm run typecheck
+        language: system
+        types_or: [ts, javascript]
+        pass_filenames: false
+      - id: test
+        name: tests (vitest)
+        entry: npm test
+        language: system
+        files: ^(src|test|scripts|public)/
+        pass_filenames: false

@@ -1,7 +1,15 @@
 # elfe
 
 Edinburgh Leisure timetable viewer at elfe.cc: Cloudflare Worker, server-rendered HTML, TypeScript.
-What it does and the file map: README.md. Workflows and secrets: docs/ci.md.
+What it does: README.md. File map and local setup: docs/development.md. Workflows and secrets: docs/ci.md.
+
+## Public repo: security first
+
+This repo is public. Every commit, branch, issue, PR and comment can be read by anyone, and stays in git history even after it's deleted.
+
+- Never commit secrets (tokens, API keys, `.env`, `.dev.vars`), personal data (names, emails, phone numbers, locations) or screenshots and logs that show them. Secrets live in GitHub Actions secrets and Cloudflare (see docs/ci.md).
+- Run `git diff --staged` before every commit and check for the above. If a secret is ever pushed, treat it as leaked: revoke it first, then clean up history.
+- Security is a requirement, not a nice-to-have: escape everything from upstream, keep workflow actions pinned to SHAs and permissions minimal, and never use `pull_request_target`.
 
 ## Commands
 
@@ -10,6 +18,7 @@ npm test                      # vitest, all of it, ~1s
 npm run typecheck             # tsc --noEmit (covers src/ and test/, and scripts/ the tests import)
 npm run dev -- --port 8799    # wrangler dev; default port is 8787
 actionlint .github/workflows/<file>.yml
+mise run check                # every pre-commit hook on all files (secrets, lint, typecheck, tests)
 node scripts/smoke.ts         # live site + upstream API contract
 node scripts/links.ts         # every Details link this week (~7 min, paced on purpose)
 ```
