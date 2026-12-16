@@ -1,4 +1,5 @@
 import { html, raw, type Raw } from '../html';
+import { icons } from '../icons';
 
 export const SITE = 'https://elfe.cc';
 
@@ -6,16 +7,19 @@ export interface LayoutProps { title: string; description: string; path: string;
 
 const ldScript = (o: object) => raw(`<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`);
 
+// Dark is the default. A saved "light" choice is applied before the stylesheet loads, so there's no flash.
+const THEME_BOOT = raw(`<script>try{if(localStorage.getItem('elfe.theme')==='light'){document.documentElement.dataset.theme='light';document.querySelector('meta[name=theme-color]').content='#F0F9FF'}}catch(e){}</script>`);
+
 export function layout(p: LayoutProps): string {
-  return '<!doctype html>' + html`<html lang="en-GB">
+  return '<!doctype html>' + html`<html lang="en-GB" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${p.title}</title>
 <meta name="description" content="${p.description}">
 <link rel="canonical" href="${SITE + p.path}">
-<meta name="theme-color" content="#F0F9FF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0B1220">
+${THEME_BOOT}
 <link rel="preload" href="/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
@@ -25,6 +29,7 @@ ${p.jsonLd.map(ldScript)}
 <div class="wrap">
 <header class="site-header">
   <a class="brand" href="/">elfe</a>
+  <button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>${raw(icons.sun)}${raw(icons.moon)}</button>
   <p class="tagline">Edinburgh Leisure's timetable, minus the suffering.</p>
 </header>
 <main id="main">
@@ -35,6 +40,7 @@ ${p.body}
   <p>Times and spaces come from Edinburgh Leisure's public timetable. Book on their site. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
 </footer>
 </div>
+<script src="/app.js" defer></script>
 </body>
 </html>`;
 }

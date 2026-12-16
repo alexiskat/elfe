@@ -3,27 +3,27 @@
    Typeface: JetBrains Mono throughout (owner asked for monospace; ui-ux-pro-max typography match). */
 @font-face { font-family: 'JetBrains Mono'; font-weight: 100 800; font-display: swap; src: url(/fonts/jetbrains-mono-latin-wght.woff2) format('woff2'); }
 
+/* Dark is the default theme; [data-theme="light"] on <html> switches (set by the toggle, remembered). */
 :root {
-  color-scheme: light dark;
-  --color-primary: #2563EB; --color-on-primary: #FFFFFF;
-  --color-ok: #047857; --color-full: #B91C1C;
-  --color-background: #F0F9FF; --color-foreground: #0F172A;
-  --color-card: #FFFFFF; --color-muted: #F1F5FD; --color-muted-foreground: #475569;
-  --color-border: #D5E1F7; --color-ring: #2563EB;
+  color-scheme: dark;
+  --color-primary: #60A5FA; --color-on-primary: #0B1220;
+  --color-ok: #34D399; --color-full: #F87171;
+  --color-background: #0B1220; --color-foreground: #E2E8F0;
+  --color-card: #111A2E; --color-muted: #16213A; --color-muted-foreground: #94A3B8;
+  --color-border: #243150; --color-ring: #93C5FD;
   --font-heading: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --font-body: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --space-xs: 4px; --space-sm: 8px; --space-md: 16px; --space-lg: 24px; --space-xl: 32px; --space-2xl: 48px;
   --radius: 14px; --tap: 44px;
   --ease: cubic-bezier(.2, .7, .3, 1);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-primary: #60A5FA; --color-on-primary: #0B1220;
-    --color-ok: #34D399; --color-full: #F87171;
-    --color-background: #0B1220; --color-foreground: #E2E8F0;
-    --color-card: #111A2E; --color-muted: #16213A; --color-muted-foreground: #94A3B8;
-    --color-border: #243150; --color-ring: #93C5FD;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-primary: #2563EB; --color-on-primary: #FFFFFF;
+  --color-ok: #047857; --color-full: #B91C1C;
+  --color-background: #F0F9FF; --color-foreground: #0F172A;
+  --color-card: #FFFFFF; --color-muted: #F1F5FD; --color-muted-foreground: #475569;
+  --color-border: #D5E1F7; --color-ring: #2563EB;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -40,7 +40,16 @@ a { color: var(--color-primary); }
 .wrap { max-width: 44rem; margin: 0 auto; padding: 0 var(--space-md); }
 
 /* Header */
-.site-header { padding: var(--space-lg) 0 var(--space-sm); }
+.site-header { position: relative; padding: var(--space-lg) 0 var(--space-sm); }
+.theme-toggle {
+  position: absolute; top: var(--space-lg); right: 0; display: inline-grid; place-items: center;
+  width: var(--tap); height: var(--tap); border: 1px solid var(--color-border); border-radius: 999px;
+  background: var(--color-card); color: var(--color-foreground); cursor: pointer;
+}
+.theme-toggle[hidden] { display: none; }
+.theme-toggle .icon { width: 20px; height: 20px; }
+.theme-toggle .icon:last-child, :root[data-theme="light"] .theme-toggle .icon:first-child { display: none; }
+:root[data-theme="light"] .theme-toggle .icon:last-child { display: block; }
 .brand { font-family: var(--font-heading); font-weight: 800; font-size: 1.75rem; color: var(--color-foreground); text-decoration: none; letter-spacing: -0.01em; }
 .tagline { margin: var(--space-xs) 0 0; color: var(--color-muted-foreground); }
 .page-title { font-size: 1.375rem; margin: var(--space-md) 0 var(--space-xs); }
@@ -150,11 +159,11 @@ a { color: var(--color-primary); }
 .prose { max-width: 38rem; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .chip, .btn-book, .link-details, .venue-list a { transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), transform 120ms var(--ease); }
+  .chip, .btn-book, .link-details, .venue-list a, .theme-toggle { transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), transform 120ms var(--ease); }
   .chip:active, .btn-book:active { transform: scale(.97); }
 }
 @media (hover: hover) {
-  .chip:hover { border-color: var(--color-primary); }
+  .chip:hover, .theme-toggle:hover { border-color: var(--color-primary); }
   .btn-book:hover { filter: brightness(1.08); }
   .venue-list a:hover { border-color: var(--color-primary); }
 }

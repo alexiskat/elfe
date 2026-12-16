@@ -29,7 +29,7 @@ describe('windowPage', () => {
     expect(swimToday).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
     expect(swimToday).toContain('<title>Swimming today in Edinburgh: times and spaces | elfe</title>');
     expect(swimToday).toContain('<link rel="canonical" href="https://elfe.cc/today/swim">');
-    expect(swimToday).toContain('<html lang="en-GB">');
+    expect(swimToday).toContain('<html lang="en-GB" data-theme="dark">');
   });
 
   it('server-renders every matching session, no script needed', () => {
@@ -113,6 +113,16 @@ describe('windowPage', () => {
     expect(p).toMatch(/class="banner"[^>]*>[^<]*Royal Commonwealth Pool/);
   });
 
+  it('defaults to dark with a remembered light option', () => {
+    const head = swimToday.split('</head>')[0];
+    expect(head).toContain('<meta name="theme-color" content="#0B1220">');
+    // the saved choice is applied before the stylesheet, so light users never see a dark flash
+    expect(head.indexOf("localStorage.getItem('elfe.theme')")).toBeGreaterThan(-1);
+    expect(head.indexOf("localStorage.getItem('elfe.theme')")).toBeLessThan(head.indexOf('/app.css'));
+    expect(swimToday).toMatch(/<button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>/);
+    expect(swimToday).toContain('<script src="/app.js" defer></script>');
+    expect(swimToday.split('</main>')[0]).not.toContain('<script src');
+  });
   it('shows freshness and the disclaimer', () => {
     const p = windowPage({ window: 'today', days: [day(all)], now });
     expect(p).toContain('Updated 4 min ago');

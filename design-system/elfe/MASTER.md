@@ -242,3 +242,4 @@ Before delivering any UI code, verify:
 - **Text colours:** "available" text uses #047857 (light) instead of #059669 (3.77:1 on white fails 4.5:1). "Full" uses #B91C1C (light) and #F87171 (dark).
 - **Dark mode:** background #0B1220, card #111A2E, foreground #E2E8F0, muted #94A3B8, primary #60A5FA (all at least 4.5:1).
 - **Not used:** the Funnel landing pattern (this is a tool, not a sales page) and GSAP scroll-reveal (content must be visible without JS).
+- **Themes:** dark is the default for everyone, whatever the OS setting (owner, 2026-12-16). Light is opt-in through the header toggle, remembered in `localStorage['elfe.theme']`, and applied by an inline head script before the CSS loads, so there's no flash. Without JS the page is dark and the toggle stays hidden.
