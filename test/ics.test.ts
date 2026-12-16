@@ -32,8 +32,8 @@ describe('ics', () => {
   it('a stable id, so adding twice updates rather than duplicates', () => {
     expect(lines).toContain('UID:3272-6833283-20261217T100000Z@elfe.cc');
   });
-  it('links to booking and says it is unofficial', () => {
-    expect(out.replace(/\r\n /g, '')).toContain('DESCRIPTION:Book or check spaces: https://edinburghleisure.gladstonego.cloud/book/calendar/X?activityDate=2026-12-17T10:00:00Z\\nAdded from elfe.cc (unofficial).');
+  it('links to booking and says where it came from', () => {
+    expect(out.replace(/\r\n /g, '')).toContain('DESCRIPTION:Book or check spaces: https://edinburghleisure.gladstonego.cloud/book/calendar/X?activityDate=2026-12-17T10:00:00Z\\nAdded from elfe.cc.');
   });
   it('cannot be made to add lines: CR/LF in any value is neutralised', () => {
     const evil = ics(slot({ title: 'a\rATTENDEE:x', details: 'https://x/?p=1\r\nATTENDEE:mailto:x@y', book: undefined }), venueById(3272), now);

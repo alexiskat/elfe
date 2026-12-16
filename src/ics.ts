@@ -25,7 +25,7 @@ function fold(line: string): string {
 
 const place = (s: Slot, venue?: Venue) => [s.room, venue?.name ?? s.venueName, venue?.address, venue?.postcode].filter(Boolean).join(', ');
 const endOf = (s: Slot) => (s.end && s.end > s.start ? s.end : s.start);
-const about = (s: Slot) => `Book or check spaces: ${s.book ?? s.details}\nAdded from elfe.cc (unofficial).`;
+const about = (s: Slot) => `Book or check spaces: ${s.book ?? s.details}\nAdded from elfe.cc.`;
 
 /** Google Calendar's "add event" page, filled in. */
 export function googleUrl(s: Slot, venue?: Venue): string {

@@ -121,7 +121,9 @@ describe('results head', () => {
   it('heading, title and canonical', () => {
     const home = page();
     expect(home).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
-    expect(home).toContain('<title>Swimming today in Edinburgh: times and spaces | elfe</title>');
+    // the front page's link preview covers the whole site, not its default Swim filter
+    expect(home).toContain('<title>What&#39;s on at Edinburgh Leisure today: swimming, classes, gym and golf | elfe</title>');
+    expect(home).not.toMatch(/Unofficial/i);
     expect(home).toContain('<link rel="canonical" href="https://elfe.cc/">');
     expect(home).toContain('<html lang="en-GB" data-theme="dark">');
     expect(page('/today')).toMatch(/<h1[^>]*>What&#39;s on today<\/h1>/);
@@ -186,9 +188,9 @@ describe('page shell', () => {
     expect(p).toMatch(/<button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>/);
     expect(p).toContain('<script type="module" src="/app.js"></script>');
   });
-  it('search box with an icon, and the disclaimer', () => {
+  it('search box with an icon, and the low-key disclaimer', () => {
     expect(page()).toMatch(/<div class="quickfilter" hidden>[\s\S]*<svg[\s\S]*<input id="qf" type="search"/);
-    expect(page()).toContain('Unofficial. Not affiliated with Edinburgh Leisure.');
+    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure.");
   });
 });
 
@@ -240,9 +242,10 @@ describe('venues index', () => {
 
 describe('about', () => {
   const p = aboutPage();
-  it('says what it is, where the data comes from, how fresh, and that it is unofficial', () => {
+  it('says what it is, where the data comes from, how fresh, and who runs it', () => {
     expect(p).toMatch(/<h1[^>]*>About elfe<\/h1>/);
-    expect(p).toContain('Unofficial. Not affiliated with Edinburgh Leisure.');
+    expect(p).toContain('not connected to Edinburgh Leisure');
+    expect(p).not.toMatch(/Unofficial/i);
     expect(p).toContain("Edinburgh Leisure's public timetable");
     expect(p).toContain('about 10 minutes');
     expect(p).toMatch(/no cookies/i);

@@ -56,8 +56,7 @@ ${x(XMAS_SNOW)}
 ${p.body}
 </main>
 <footer class="site-footer">
-  <p>Unofficial. Not affiliated with Edinburgh Leisure.</p>
-  <p>Times and spaces come from Edinburgh Leisure's public timetable. Book on their site. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
+  <p>Times and spaces come from Edinburgh Leisure's public timetable. Book on their site. elfe isn't affiliated with Edinburgh Leisure. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
   ${x(XMAS_SNOWMAN)}
 </footer>
 </div>
