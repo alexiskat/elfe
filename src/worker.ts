@@ -1,6 +1,8 @@
 import { buildDay, buildVenue, getWindowDays, type Deps } from './data';
 import { isChip } from './filter';
-import { notFoundPage, windowPage } from './render/pages';
+import { findPage, notFoundPage, windowPage } from './render/pages';
+import { daySection } from './render/list';
+import { selectSlots } from './filter';
 import { londonDate, windowDates } from './time';
 import { venues, venueById } from './venues';
 import type { Chip, Env, WindowName } from './types';
@@ -44,6 +46,15 @@ export default {
 
     let m = pathname.match(/^\/_data\/day\/([^/]+)$/);
     if (m) return inHorizon(m[1], deps.now()) ? data(await buildDay(m[1], deps)) : data({ error: 'not found' }, 404);
+    m = pathname.match(/^\/_frag\/day\/([^/]+)$/);
+    if (m) {
+      if (!inHorizon(m[1], deps.now())) return html(notFoundPage(), 404);
+      const day = await buildDay(m[1], deps);
+      const res = html(String(daySection(day.date, selectSlots(day.slots, { now: deps.now() }), true)));
+      res.headers.set('x-robots-tag', 'noindex');
+      return res;
+    }
+    if (pathname === '/find') return html(findPage({ now: deps.now(), query: new URL(req.url).searchParams }));
     m = pathname.match(/^\/_data\/venue\/(\d+)$/);
     if (m) return venueById(+m[1]) ? data(await buildVenue(+m[1], deps)) : data({ error: 'not found' }, 404);
 

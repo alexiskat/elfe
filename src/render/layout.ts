@@ -3,7 +3,7 @@ import { icons } from '../icons';
 
 export const SITE = 'https://elfe.cc';
 
-export interface LayoutProps { title: string; description: string; path: string; jsonLd: object[]; body: Raw }
+export interface LayoutProps { title: string; description: string; path: string; jsonLd: object[]; body: Raw; noindex?: boolean }
 
 const ldScript = (o: object) => raw(`<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`);
 
@@ -17,6 +17,7 @@ export function layout(p: LayoutProps): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${p.title}</title>
 <meta name="description" content="${p.description}">
+${p.noindex ? raw('<meta name="robots" content="noindex">') : ''}
 <link rel="canonical" href="${SITE + p.path}">
 <meta name="theme-color" content="#0B1220">
 ${THEME_BOOT}
@@ -40,7 +41,7 @@ ${p.body}
   <p>Times and spaces come from Edinburgh Leisure's public timetable. Book on their site. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
 </footer>
 </div>
-<script src="/app.js" defer></script>
+<script type="module" src="/app.js"></script>
 </body>
 </html>`;
 }

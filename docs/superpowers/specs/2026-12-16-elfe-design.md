@@ -223,6 +223,8 @@ still work.
   | border | #E4ECFC | |
 
   Dark mode values come from `--tokens css`.
+- **More filters (/find, owner 2026-12-16):** days (the coming 7, by weekday), time presets plus from/until hour, what (swim, fitness, gym; any-of), who (everyone or kids, combined with what as AND), venues. Browser-side: the page fetches each picked day as server-rendered rows from `/_frag/day/{date}` (one Worker call per day, so at most 17 upstream calls each) and filters in place. URL holds the state (`/find?days=mon,wed,fri&what=swim&who=kids&from=12`); noindex. Needs JS; says so with a link to the plain pages.
+- **Sort and quick filter (every results page):** column headings are sort buttons (asc/desc, saved in the URL as `sort`/`dir`); on phones they show as a "Sort" row. A text box narrows rows by activity, venue or room (`q`).
 - **Themes:** dark by default (owner, 2026-12-16). A header toggle switches to light and is remembered on the device. The page stays dark without JavaScript.
 - **Computer view (≥1024 px):** a departure-board table, one row per session with time, activity, venue, room, spaces and book. Phones keep cards. Same HTML for both.
 - **Type:** JetBrains Mono throughout (owner request, 2026-12-16): a timetable that reads like a departure board, with times lining up in columns. Body text 15 px (monospace runs wide), line height 1.55.

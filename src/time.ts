@@ -27,3 +27,22 @@ export function windowDates(w: WindowName, now: Date): string[] {
 
 export const formatTime = (iso: string): string => hm.format(new Date(iso));
 export const formatDay = (date: string): string => dayFmt.format(new Date(date + 'T00:00:00Z')).replace(',', '');
+
+const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+export type WeekdayKey = (typeof WEEKDAY_KEYS)[number];
+
+/** Today and the next 6 days (their API's horizon), each with its weekday key, date and a short label. */
+export function weekDays(now: Date): { key: WeekdayKey; date: string; label: string }[] {
+  const today = londonDate(now);
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(today, i);
+    const key = WEEKDAY_KEYS[new Date(date + 'T00:00:00Z').getUTCDay()];
+    return { key, date, label: i === 0 ? 'Today' : formatDay(date).replace(/ \w+$/, '') };
+  });
+}
+
+/** Minutes since midnight in Edinburgh, for time-of-day filtering. */
+export const londonMinutes = (iso: string): number => {
+  const [h, m] = formatTime(iso).split(':').map(Number);
+  return h * 60 + m;
+};

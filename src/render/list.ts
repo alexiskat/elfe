@@ -1,6 +1,6 @@
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
-import { formatDay, formatTime } from '../time';
+import { formatDay, formatTime, londonMinutes } from '../time';
 import { venueById } from '../venues';
 import type { Chip, DayData, Slot, WindowName } from '../types';
 
@@ -24,7 +24,8 @@ export function card(s: Slot): Raw {
   const v = venueById(s.venueId);
   const geo = v ? raw(` data-lat="${v.lat}" data-lng="${v.lng}"`) : '';
   const venue = v ? html`<a href="/venues/${v.slug}">${v.name}</a>` : s.venueName;
-  return html`<li class="card" data-venue="${s.venueId}"${geo}>
+  // data-* feed the browser-side filters and sorting (public/core.js)
+  return html`<li class="card" data-venue="${s.venueId}"${geo} data-start="${s.start}" data-mins="${londonMinutes(s.start)}" data-cats="${s.cats.join(' ')}" data-title="${s.title}" data-venue-name="${v?.name ?? s.venueName}" data-room="${s.room}" data-spaces="${s.spaces ?? -1}">
   <div class="card__time"><time datetime="${s.start}">${formatTime(s.start)}</time><span class="until">–<time datetime="${s.end}">${formatTime(s.end)}</time></span></div>
   <div class="card__body">
     <h3 class="card__title">${s.title}</h3>
@@ -38,23 +39,28 @@ export function card(s: Slot): Raw {
 </li>`;
 }
 
-// Column headings for the computer (departure-board) view; hidden on phones. Visual only: each card reads fine on its own.
-const TABLE_HEAD = raw('<li class="cards__head" aria-hidden="true"><span>Time</span><span>Activity</span><span>Venue</span><span>Room</span><span>Spaces</span><span></span></li>');
+// Column headings for the computer (departure-board) view; hidden on phones.
+// Plain text until app.js turns each data-sort span into a sort button.
+const TABLE_HEAD = raw('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue</span><span data-sort="room">Room</span><span data-sort="spaces">Spaces</span><span></span></li>');
+
+/** One day's rows. Also served alone at /_frag/day/{date} for the /find page. */
+export const daySection = (date: string, slots: Slot[], heading: boolean): Raw => html`<section class="day" data-date="${date}">
+${heading ? html`<h2>${formatDay(date)}</h2>` : ''}
+<ul class="cards">${TABLE_HEAD}${slots.map(card)}</ul>
+</section>`;
 
 export function dayGroups(days: { date: string; slots: Slot[] }[], headings: boolean): Raw {
-  return html`${days.filter((d) => d.slots.length).map((d) => html`<section class="day">
-${headings ? html`<h2>${formatDay(d.date)}</h2>` : ''}
-<ul class="cards">${TABLE_HEAD}${d.slots.map(card)}</ul>
-</section>`)}`;
+  return html`${days.filter((d) => d.slots.length).map((d) => daySection(d.date, d.slots, headings))}`;
 }
 
-export function chips(w: WindowName, chip?: Chip): Raw {
+export function chips(w: WindowName | null, chip: Chip | undefined, moreHref: string): Raw {
   const cur = (on: boolean) => (on ? raw(' aria-current="page"') : '');
   return html`<nav class="toolbar" aria-label="Filters">
 <ul class="chips" aria-label="When">${(['today', 'tomorrow', 'weekend'] as WindowName[]).map(
     (x) => html`<li><a class="chip" href="${viewPath(x, chip)}"${cur(x === w)}>${WINDOW_LABEL[x]}</a></li>`)}</ul>
 <ul class="chips" aria-label="What">${(Object.keys(CHIP_LABEL) as Chip[]).map(
-    (c) => html`<li><a class="chip" href="${viewPath(w, c)}"${cur(c === chip)}>${CHIP_ICON[c]}${CHIP_LABEL[c]}</a></li>`)}<li><a class="chip" href="${viewPath(w)}"${cur(!chip)}>All</a></li></ul>
+    (c) => html`<li><a class="chip" href="${viewPath(w ?? 'today', c)}"${cur(w !== null && c === chip)}>${CHIP_ICON[c]}${CHIP_LABEL[c]}</a></li>`)}<li><a class="chip" href="${viewPath(w ?? 'today')}"${cur(w !== null && !chip)}>All</a></li></ul>
+<ul class="chips" aria-label="More"><li><a class="chip chip--more" href="${moreHref}"${cur(w === null)}>${raw(icons.sliders)}More filters</a></li></ul>
 </nav>`;
 }
 
@@ -81,3 +87,10 @@ export function freshness(days: DayData[], now: Date): Raw {
   const mins = Math.max(0, Math.floor((now.getTime() - oldest) / 60000));
   return html`<p class="lede">${mins === 0 ? 'Updated just now' : `Updated ${mins} min ago`}</p>`;
 }
+
+/** Type-to-filter box above results. Hidden until app.js wires it up. */
+export const quickFilter = (): Raw => html`<div class="quickfilter" hidden>
+  <label class="visually-hidden" for="qf">Filter these results</label>
+  <input id="qf" type="search" placeholder="Filter these results, e.g. aqua or leith" autocomplete="off" enterkeyhint="search">
+  <p class="quickfilter__count" aria-live="polite"></p>
+</div>`;

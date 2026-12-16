@@ -109,9 +109,73 @@ a { color: var(--color-primary); }
   .card__actions { flex-direction: column; align-items: flex-end; gap: 0; }
 }
 
+/* Chips that wrap a checkbox or radio (More filters) */
+.chip--check { position: relative; }
+.chip--check input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip--check:has(input:checked) { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+.chip--check:has(input:focus-visible) { outline: 3px solid var(--color-ring); outline-offset: 2px; }
+.chip--more { border-style: dashed; }
+
+/* More filters panel (/find) */
+/* The panel is the navigation here, so the chip bar scrolls away instead of covering it. */
+body:has(.find) .toolbar { position: static; }
+.find { display: grid; gap: var(--space-lg); margin-top: var(--space-md); }
+.filters { display: grid; gap: var(--space-md); padding: var(--space-md); background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius); align-self: start; }
+.filters fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.filters legend { padding: 0; margin-bottom: var(--space-sm); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted-foreground); }
+.filters .chips { margin: 0; }
+.time-range { display: grid; grid-template-columns: 6ch 1fr; align-items: center; gap: var(--space-sm); margin-top: var(--space-sm); }
+.time-range select { min-height: var(--tap); width: 100%; padding: 0 var(--space-sm); border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-background); color: var(--color-foreground); font: inherit; }
+.venues-pick summary { list-style: none; width: fit-content; }
+.venues-pick summary::-webkit-details-marker { display: none; }
+.venues-pick__list { display: grid; margin-top: var(--space-sm); max-height: 16rem; overflow: auto; padding-right: var(--space-sm); }
+.venues-pick__list label { display: flex; align-items: center; gap: var(--space-sm); min-height: 40px; cursor: pointer; }
+.venues-pick__list input { width: 20px; height: 20px; accent-color: var(--color-primary); }
+.filters__actions { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); position: sticky; bottom: 0; padding-top: var(--space-sm); background: var(--color-card); }
+.find-results { min-width: 0; }
+.find-results > .day:first-of-type, #results > .day:first-child { margin-top: 0; }
+
+/* Quick text filter */
+.quickfilter { margin: var(--space-md) 0; }
+.quickfilter[hidden] { display: none; }
+.quickfilter input { width: 100%; min-height: var(--tap); padding: 0 var(--space-md); border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-card); color: var(--color-foreground); font: inherit; }
+.quickfilter__count { margin: var(--space-xs) var(--space-md) 0; min-height: 1.2em; font-size: 0.8125rem; color: var(--color-muted-foreground); }
+.day[data-all-hidden] { display: none; }
+.day[hidden] { display: none; }
+
+/* Loading placeholders (shown while a day is fetched) */
+.skeleton { height: 64px; margin-bottom: var(--space-sm); border-radius: var(--radius); background: var(--color-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+}
+
+/* Sortable column headings (buttons added by app.js) */
+.cards__head .sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; border-radius: 6px; }
+.cards__head .sort:hover { color: var(--color-foreground); }
+.cards__head .sort:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }
+.cards__head .sort[aria-pressed="true"] { color: var(--color-primary); }
+.cards__head .sort[data-dir="asc"]::after { content: "↑"; }
+.cards__head .sort[data-dir="desc"]::after { content: "↓"; }
+
+@media (min-width: 1024px) {
+  .find { grid-template-columns: 18rem minmax(0, 1fr); align-items: start; }
+  .filters { position: sticky; top: var(--space-md); max-height: calc(100vh - 2 * var(--space-md)); overflow: auto; }
+  .find .cards { grid-template-columns: 12.5ch minmax(10rem, 2fr) minmax(9rem, 1.5fr) minmax(6rem, 1fr) 15ch max-content; }
+}
+
 /* Computer view: a departure board. Same markup as the phone cards; each card becomes a row
    on a shared column grid (subgrid), and the wrappers dissolve with display: contents. */
 .cards__head { display: none; }
+/* Phones: once app.js adds sort buttons, the header becomes a compact "Sort:" row above the cards. */
+@media (max-width: 1023.98px) {
+  .cards__head:has(.sort) {
+    display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-md);
+    color: var(--color-muted-foreground); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .cards__head:has(.sort)::before { content: "Sort"; font-weight: 400; }
+  .cards__head .sort { min-height: 44px; }
+}
 @media (min-width: 1024px) {
   .wrap { max-width: 76rem; }
   .cards {
@@ -166,4 +230,9 @@ a { color: var(--color-primary); }
   .chip:hover, .theme-toggle:hover { border-color: var(--color-primary); }
   .btn-book:hover { filter: brightness(1.08); }
   .venue-list a:hover { border-color: var(--color-primary); }
+}
+
+/* Large screens: give the departure board room (after the 1024px rules so it wins). */
+@media (min-width: 1280px) {
+  .wrap { max-width: 92rem; }
 }

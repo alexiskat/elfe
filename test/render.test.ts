@@ -46,7 +46,7 @@ describe('windowPage', () => {
 
   it('each card exposes the table columns for the computer view', () => {
     const p = windowPage({ window: 'today', days: [day([mk({ id: '1', room: 'Main Pool' })])], now });
-    expect(p).toContain('<li class="cards__head" aria-hidden="true"><span>Time</span><span>Activity</span><span>Venue</span><span>Room</span><span>Spaces</span><span></span></li>');
+    expect(p).toContain('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue</span><span data-sort="room">Room</span><span data-sort="spaces">Spaces</span><span></span></li>');
     expect(p).toMatch(/<span class="card__venue"><a href="\/venues\/royal-commonwealth-pool">Royal Commonwealth Pool<\/a><span class="dist"><\/span><\/span><span class="sep"> · <\/span><span class="card__room">Main Pool<\/span>/);
   });
   it('a card without a room keeps an empty room column and no separator', () => {
@@ -120,7 +120,7 @@ describe('windowPage', () => {
     expect(head.indexOf("localStorage.getItem('elfe.theme')")).toBeGreaterThan(-1);
     expect(head.indexOf("localStorage.getItem('elfe.theme')")).toBeLessThan(head.indexOf('/app.css'));
     expect(swimToday).toMatch(/<button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>/);
-    expect(swimToday).toContain('<script src="/app.js" defer></script>');
+    expect(swimToday).toContain('<script type="module" src="/app.js"></script>');
     expect(swimToday.split('</main>')[0]).not.toContain('<script src');
   });
   it('shows freshness and the disclaimer', () => {
