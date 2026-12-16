@@ -56,6 +56,10 @@ describe('spaces and links', () => {
   it('roller uses its checkout link', () => {
     expect(normaliseSlot(raw({ data_source: 'roller', availability: '5', roller_checkout: { checkout_link: 'https://roller.example/x' } }))!.book).toBe('https://roller.example/x');
   });
+  it('drops a roller link that is not https', () => {
+    expect(normaliseSlot(raw({ data_source: 'roller', availability: '5', roller_checkout: { checkout_link: 'javascript:alert(1)' } }))!.book).toBeUndefined();
+    expect(normaliseSlot(raw({ data_source: 'roller', availability: '5', roller_checkout: { checkout_link: 'http://roller.example/x' } }))!.book).toBeUndefined();
+  });
   it('details always links to the official activity page', () => {
     expect(normaliseSlot(raw({ post_id: '6236' }))!.details).toBe('https://www.edinburghleisure.co.uk/?p=6236');
   });

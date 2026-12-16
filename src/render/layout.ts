@@ -17,6 +17,7 @@ export function layout(p: LayoutProps): string {
 <meta name="theme-color" content="#F0F9FF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
 <link rel="preload" href="/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
 ${p.jsonLd.map(ldScript)}
 </head>

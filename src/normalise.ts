@@ -16,6 +16,11 @@ export function londonLocalToUtcIso(local: string): string {
   return new Date(asUtc - (shown - asUtc)).toISOString();
 }
 
+/** Links from their API end up in href: only plain https URLs get through. */
+function httpsOnly(u: unknown): string | undefined {
+  try { return typeof u === 'string' && new URL(u).protocol === 'https:' ? u : undefined; } catch { return undefined; }
+}
+
 const utcIso = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toISOString();
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -44,7 +49,7 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
     const ref = raw.slot_reference as { StartDateTime?: string } | undefined;
     book = `${BOOK}${raw.activity_id}?activityDate=${ref?.StartDateTime ?? ''}`;
   } else if (spaces !== 0 && source === 'roller') {
-    book = (raw.roller_checkout as { checkout_link?: string } | undefined)?.checkout_link || undefined;
+    book = httpsOnly((raw.roller_checkout as { checkout_link?: string } | undefined)?.checkout_link);
   }
 
   const instructor = typeof raw.activity_instructor === 'string' ? decode(raw.activity_instructor) : '';
