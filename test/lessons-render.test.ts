@@ -1,7 +1,7 @@
 import { it, expect, describe, vi, beforeEach, afterEach } from 'vitest';
 import { BOOK_URL, COACHING, normaliseLessons, SPORTS, type Lesson } from '../src/coaching';
 import { parseLessonView } from '../src/lessons';
-import { lessonCard, lessonSpaces, lessonsPage, lessonsResults, sportIcon, type LessonsResult } from '../src/render/lessons';
+import { lessonCard, lessonSpaces, lessonsPage, lessonsResults, MAX_ROWS, sportIcon, type LessonsResult } from '../src/render/lessons';
 import { icons } from '../src/icons';
 import worker from '../src/worker';
 import type { Env } from '../src/types';
@@ -204,5 +204,26 @@ describe('worker routes', () => {
     expect(await (await get('/')).text()).toContain('<a class="lessons-link" href="/lessons">Looking for swimming lessons? →</a>');
     expect(await (await get('/today/kids')).text()).toContain('class="lessons-link"');
     expect(await (await get('/today/gym')).text()).not.toContain('class="lessons-link"');
+  });
+});
+
+describe('the widest view stays a reasonable page', () => {
+  // as many classes as their real list (1,465), spread over the week and the three biggest sports
+  const sports = ['swimming', 'gymnastics', 'tennis'];
+  const big = { ...data, lessons: Array.from({ length: 1465 }, (_, i) => mk({ id: 100000 + i, sport: sports[i % 3], day: [1, 2, 3, 4, 5, 6, 0][Math.floor(i / 210)], start: `${String(9 + (i % 10)).padStart(2, '0')}:00` })) };
+  const wide = `sport=swimming,gymnastics,tennis&${ALL}`;
+  const p = lessonsPage({ view: view(wide), data: big, now, noindex: true });
+
+  it(`renders at most ${MAX_ROWS} rows and says how many match and which days are shown`, () => {
+    expect(count(p, '<li class="card"')).toBe(MAX_ROWS);
+    expect(p).toContain('1,465 classes match, showing the first 300 (Monday to Tuesday). Pick fewer days, a venue or a level to see the rest.');
+  });
+
+  it('keeps the page under 700 KB (it was 2.3 MB uncapped)', () => {
+    expect(p.length).toBeLessThan(700 * 1024);
+  });
+
+  it('a view under the limit gets no note', () => {
+    expect(page(ALL)).not.toContain('showing the first');
   });
 });

@@ -137,13 +137,24 @@ const HEAD = raw('<li class="cards__head"><span data-sort="time">Time</span><spa
 
 const downState = (): Raw => html`<div class="empty empty--down" role="status"><p>Edinburgh Leisure's class booking system isn't answering. Probably doing lengths.</p><p><a class="chip" href="${COACHING}">See their coaching page →</a> or check back in a few minutes.</p></div>`;
 
+/** Rows per page: a 3-sport, all-week view would otherwise be ~1,300 rows and 2.3 MB of HTML. */
+export const MAX_ROWS = 300;
+const dayRange = (ls: Lesson[]) => {
+  const a = DAY_NAME[ls[0].day], b = DAY_NAME[ls[ls.length - 1].day];
+  return a === b ? a : `${a} to ${b}`;
+};
+
 /** Heading, summary and one section per weekday. Swapped whole by app.js; the <template> carries the level options for new sports. */
 export function lessonsResults(p: { view: LessonView; data: LessonsResult; now: Date }): Raw {
   const { data, now } = p;
   const lessons = data?.lessons ?? [];
   const v = pruneLevels(p.view, lessons);
   const shown = selectLessons(lessons, v);
+  const rows = shown.slice(0, MAX_ROWS);
   const q = lessonQuery(v, now);
+  const cut = shown.length > rows.length
+    ? html`<p class="hint" role="status">${shown.length.toLocaleString('en-GB')} classes match, showing the first ${MAX_ROWS} (${dayRange(rows)}). Pick fewer days, a venue or a level to see the rest.</p>`
+    : '';
   const tags = [
     ...(v.ages.length || v.levels.length ? [levelLabel(v, lessons)] : []),
     ...(v.from !== null || v.to !== null ? [timeLabel(v)] : []),
@@ -156,10 +167,10 @@ export function lessonsResults(p: { view: LessonView; data: LessonsResult; now: 
 <div class="results-head">
   <h1 class="page-title">${lessonHeading(v, lessons)}</h1>
   <div class="summary-row"><p class="summary"><span><span data-count>${shown.length}</span> ${shown.length === 1 ? 'class' : 'classes'}</span>${tags.map((t) => html` · <span class="tag">${t}</span>`)}</p>${q ? html`<a class="link-details" href="/lessons" data-clear>Clear filters</a>` : ''}</div>
-</div>
+${cut}</div>
 ${data?.stale ? html`<p class="banner" role="status">Couldn't reach Edinburgh Leisure's class booking system, so spaces may be out of date.</p>` : ''}
 <div id="results" data-path="${lessonPath(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v, lessons)}" data-level-label="${levelLabel(v, lessons)}" data-updated="${data ? freshness([data], now) : ''}">
-${MON_FIRST.map((d) => shown.filter((l) => l.day === d)).filter((ls) => ls.length).map((ls) => html`<section class="day">
+${MON_FIRST.map((d) => rows.filter((l) => l.day === d)).filter((ls) => ls.length).map((ls) => html`<section class="day">
 <h2>${DAY_NAME[ls[0].day]}</h2>
 <ul class="cards cards--lessons">${HEAD}${ls.map((l) => lessonCard(l, v.sports.length > 1))}</ul>
 </section>`)}
