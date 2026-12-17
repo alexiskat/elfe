@@ -110,3 +110,12 @@ describe('termLine', () => {
     expect(termLine('2027-07-01')).toBe('');
   });
 });
+
+describe('crafted URLs stay cheap', () => {
+  it('caps level and venue lists, so a huge query can\'t burn CPU', () => {
+    const many = Array.from({ length: 2000 }, (_, i) => `x${i}`).join(',');
+    const v = parseLessonView(new URLSearchParams(`level=${many}&venue=${many}`), new Date('2026-12-17T10:00:00Z'));
+    expect(v.levels).toHaveLength(40);
+    expect(v.venues).toHaveLength(40);
+  });
+});

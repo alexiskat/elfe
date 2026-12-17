@@ -7,6 +7,7 @@ import { venues } from './venues';
 const API = 'https://edinburghleisure.coursepro.co.uk/api/booking/all-classes';
 const KEY = 'https://elfe.cc/_coaching';
 const FRESH_MS = 5 * 60_000; // spaces change as people enrol
+const RETRY_MS = 60_000;     // after a failure, wait this long before asking their system again
 const KEEP_S = 24 * 3600;     // serve the last good copy for a day if their system is down
 
 export const COACHING = 'https://www.edinburghleisure.co.uk/coaching-activities/';
@@ -96,17 +97,24 @@ export function normaliseLessons(raw: Record<string, unknown>, fetchedAt: string
 /**
  * Every coaching class: from the cache when under 5 minutes old, else one request to their system.
  * Costs at most 3 subrequests (cache read, fetch, cache write). If their system fails, the last good
- * copy (up to a day old) is served with stale: true; null when there's nothing at all.
+ * copy (up to a day old) is served with stale: true; null when there's nothing at all. A failure is
+ * remembered for a minute, so an outage doesn't make every visitor wait for the timeout.
  */
 export async function getLessons(deps: Deps): Promise<(LessonsData & { stale: boolean }) | null> {
-  const cached = await readCache<LessonsData>(deps.cache, KEY);
+  const cached = await readCache<LessonsData & { failedAt?: string }>(deps.cache, KEY);
   const now = deps.now();
-  if (cached && now.getTime() - Date.parse(cached.fetchedAt) < FRESH_MS) return { ...cached, stale: false };
+  const last = cached?.lessons.length ? { fetchedAt: cached.fetchedAt, lessons: cached.lessons } : null;
+  if (last && now.getTime() - Date.parse(last.fetchedAt) < FRESH_MS) return { ...last, stale: false };
+  if (cached?.failedAt && now.getTime() - Date.parse(cached.failedAt) < RETRY_MS) return last && { ...last, stale: true };
   const raw = await getJson(deps, API);
   const fresh = raw ? normaliseLessons(raw, now.toISOString()) : null;
   if (fresh && fresh.lessons.length) {
     await writeCache(deps.cache, KEY, fresh, KEEP_S);
     return { ...fresh, stale: false };
   }
-  return cached ? { ...cached, stale: true } : null;
+  // keep the last good copy only until it's a day old, counted from when it was fetched
+  const keep = last ? KEEP_S - Math.floor((now.getTime() - Date.parse(last.fetchedAt)) / 1000) : 0;
+  const kept = keep > RETRY_MS / 1000 ? last : null;
+  await writeCache(deps.cache, KEY, { fetchedAt: kept?.fetchedAt ?? now.toISOString(), lessons: kept?.lessons ?? [], failedAt: now.toISOString() }, Math.max(keep, RETRY_MS / 1000));
+  return kept && { ...kept, stale: true };
 }

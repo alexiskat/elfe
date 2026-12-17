@@ -62,6 +62,22 @@ describe('getLessons', () => {
     calls = 0;
     const again = await getLessons(deps());
     expect(again).toMatchObject({ stale: true, lessons: first!.lessons });
-    expect(calls).toBe(2); // cache read + the failed fetch, no write
+    expect(calls).toBe(3); // cache read, the failed fetch, the failure note
+    calls = 0;
+    const third = await getLessons(deps()); // within the minute: no new request to their system
+    expect(third).toMatchObject({ stale: true, lessons: first!.lessons });
+    expect(calls).toBe(1);
+    vi.setSystemTime(new Date('2026-12-16T13:01:30Z')); // a minute and a half later: tries again
+    calls = 0;
+    await getLessons(deps());
+    expect(calls).toBe(3);
+  });
+
+  it('remembers a failure for a minute even with nothing cached, then gives up null', async () => {
+    upstream(() => new Response('Service Unavailable', { status: 503 }));
+    expect(await getLessons(deps())).toBeNull();
+    calls = 0;
+    expect(await getLessons(deps())).toBeNull();
+    expect(calls).toBe(1); // cache read only
   });
 });
