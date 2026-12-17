@@ -1,5 +1,6 @@
 import { it, expect, describe } from 'vitest';
-import { readSort, sortQuery, matchesText, compareBy, nearest } from '../public/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery } from '../public/core.js';
+import { parseView } from '../src/view';
 
 const card = (o: Record<string, string> = {}) => ({
   start: '2026-12-21T13:00:00.000Z', title: 'Junior swim', venueName: 'Royal Commonwealth Pool', room: 'Teaching Pool', spaces: '4', ...o,
@@ -45,5 +46,27 @@ describe('nearest (Near me)', () => {
   });
   it('falls back to the closest when nothing else fits', () => {
     expect(nearest([{ d: 2, golf: true }], false)).toEqual({ d: 2, golf: true });
+  });
+});
+
+describe('savedQuery (Save filters)', () => {
+  const now = new Date('2026-12-16T09:00:00Z');
+  const form = (...e: [string, string][]): [string, string][] => [['days', ''], ['what', ''], ...e];
+  it('keeps activity, kids, time, venues and the text filter, never the days', () => {
+    const q = savedQuery(form(['days', 'thu'], ['what', 'swim'], ['what', 'gym'], ['who', 'kids'], ['from', '17'], ['to', ''], ['venue', 'leith-victoria-swim-centre']), 'aqua');
+    expect(q).not.toMatch(/days/);
+    const v = parseView('/', new URLSearchParams(q), now)!;
+    expect(v.what).toEqual(['swim', 'gym']);
+    expect(v.kids).toBe(true);
+    expect([v.from, v.to]).toEqual([17, null]);
+    expect(v.venues.map((x) => x.slug)).toEqual(['leith-victoria-swim-centre']);
+    expect(v.days).toEqual(['2026-12-16']); // the date always starts at today
+    expect(new URLSearchParams(q).get('q')).toBe('aqua');
+  });
+  it('nothing ticked means every activity, not the Swim default', () => {
+    expect(parseView('/', new URLSearchParams(savedQuery(form(), '')), now)!.what).toEqual([]);
+  });
+  it('is the same string for the same filters, so the page can tell saved from changed', () => {
+    expect(savedQuery(form(['what', 'gym'], ['from', '']), '')).toBe(savedQuery(form(['what', 'gym']), ''));
   });
 });

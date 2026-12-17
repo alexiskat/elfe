@@ -1,6 +1,6 @@
 // elfe: progressive enhancement only. Every page works without this file
 // (the filters are a plain GET form; days beyond the server's budget have no-JS links).
-import { readSort, sortQuery, matchesText, compareBy, nearest } from '/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery } from '/core.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -93,6 +93,7 @@ document.addEventListener('click', (e) => {
 
 /* Sorting (column headings) and the text filter. Rows are filtered on the server; these only reorder and narrow. */
 let view = readSort(location.search);
+let syncSaved = () => {}; // set up with the filter form, below
 const SORT_LABEL = { time: 'time', title: 'activity', venue: 'venue', room: 'room', spaces: 'spaces' };
 
 function upgradeHeads(root = document) {
@@ -140,7 +141,7 @@ const qInput = $('#qf');
 if (qInput) {
   $('.quickfilter').hidden = false;
   qInput.value = view.q;
-  qInput.addEventListener('input', () => { view.q = qInput.value.trim(); writeUrl(); apply(); });
+  qInput.addEventListener('input', () => { view.q = qInput.value.trim(); writeUrl(); apply(); syncSaved(); });
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.cards__head .sort');
@@ -226,6 +227,7 @@ if (form) {
     writeUrl();
     upgradeHeads();
     apply();
+    syncSaved();
     const said = $('[data-announce]'); // outside #results-area, so screen readers hear each filter change
     const n = $('#results-area [data-count]')?.textContent;
     if (said) said.textContent = `${$('#results-area h1').textContent}. ${n && n !== '…' ? `${n} sessions.` : 'Loading.'}`;
@@ -306,3 +308,38 @@ if (form) {
     });
   }
 }
+
+/* Save filters: activity, kids, time, venues and the text filter, kept on this device (localStorage, no cookie).
+   The day is never saved. The boot script in layout.ts opens the front page with them on the next visit. */
+(() => {
+  const box = $('[data-saved]');
+  if (!form || !box) return;
+  const KEY = 'elfe.saved';
+  const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  try { localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test'); } catch { return; } // private mode, storage off: no button
+  const save = $('[data-save]', box), label = $('[data-save-label]', box), forget = $('[data-forget]', box);
+  const current = () => savedQuery([...new FormData(form)], view.q);
+  const say = (text) => { const s = $('[data-announce]'); if (s) s.textContent = text; };
+  syncSaved = () => {
+    const saved = read();
+    const state = !saved ? 'none' : saved === current() ? 'saved' : 'changed';
+    box.dataset.state = state;
+    label.textContent = { none: 'Save filters', saved: 'Filters saved', changed: 'Save these filters' }[state];
+    forget.hidden = state === 'none';
+  };
+  save.addEventListener('click', () => {
+    try { localStorage.setItem(KEY, current()); } catch { return; }
+    hit('filter', 'save');
+    syncSaved();
+    say('Filters saved. elfe will open with them next time, starting at today.');
+  });
+  forget.addEventListener('click', () => {
+    try { localStorage.removeItem(KEY); } catch {}
+    hit('filter', 'reset-saved');
+    syncSaved();
+    save.focus(); // the Reset button just hid itself
+    say('Saved filters reset. elfe will open with its usual filters.');
+  });
+  box.hidden = false;
+  syncSaved();
+})();

@@ -3,6 +3,7 @@ import { aboutPage, homePage, venuesIndexPage } from '../src/render/pages';
 import { venueBySlug, venues } from '../src/venues';
 import { parseView } from '../src/view';
 import { html, raw } from '../src/html';
+import { SAVED_BOOT_JS } from '../src/render/layout';
 import { normaliseSlot } from '../src/normalise';
 import fixture from './fixtures/date-rcp.json';
 import type { DayData, Slot } from '../src/types';
@@ -295,5 +296,29 @@ describe('every venue down and nothing cached', () => {
   });
   it('some venues down is still the usual banner', () => {
     expect(page('/', '', [day(all, { staleVenues: down.slice(0, 2) })])).toContain('Couldn\'t reach');
+  });
+});
+
+describe('saved filters', () => {
+  const run = (o: { saved?: string | null; path?: string; search?: string; referrer?: string }) => {
+    let to = '';
+    const loc = { pathname: o.path ?? '/', search: o.search ?? '', origin: 'https://elfe.cc', replace: (u: string) => { to = u; } };
+    new Function('localStorage', 'location', 'document', SAVED_BOOT_JS)({ getItem: () => o.saved ?? null }, loc, { referrer: o.referrer ?? '' });
+    return to;
+  };
+  it('opens the bare front page with the saved filters when arriving from elsewhere', () => {
+    expect(run({ saved: 'what=gym&from=17' })).toBe('/?what=gym&from=17');
+    expect(run({ saved: 'what=gym', referrer: 'https://www.google.com/' })).toBe('/?what=gym');
+  });
+  it('leaves it alone without a save, with a query, on other pages, and for links inside elfe (Clear filters)', () => {
+    expect(run({})).toBe('');
+    expect(run({ saved: 'what=gym', search: '?what=swim' })).toBe('');
+    expect(run({ saved: 'what=gym', path: '/venues/leith-victoria-swim-centre' })).toBe('');
+    expect(run({ saved: 'what=gym', referrer: 'https://elfe.cc/?what=swim' })).toBe('');
+  });
+  it('the page has the boot script and a Save filters control that app.js reveals', () => {
+    const p = page();
+    expect(p).toContain(SAVED_BOOT_JS);
+    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*<button type="button" class="chip" data-save[^>]*>[\s\S]*Save filters[\s\S]*data-forget hidden>Reset saved</);
   });
 });

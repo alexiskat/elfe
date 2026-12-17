@@ -9,7 +9,7 @@ describe('parseHit', () => {
     expect(p('book', 'Aqua Fit')).toEqual({ event: 'book', label: 'Aqua Fit' });
     expect(p('cal', 'google')).toEqual({ event: 'cal', label: 'google' });
     expect(p('filter', 'days:sat')).toEqual({ event: 'filter', label: 'days:sat' });
-    for (const l of ['what:golf', 'who:kids', 'weekend', 'all', 'time:evening', 'near-me']) expect(p('filter', l)).not.toBeNull();
+    for (const l of ['what:golf', 'who:kids', 'weekend', 'all', 'time:evening', 'near-me', 'save', 'reset-saved']) expect(p('filter', l)).not.toBeNull();
   });
   it('rejects anything else', () => {
     expect(p('view', 'x')).toBeNull();

@@ -12,6 +12,11 @@ const ldScript = (o: object) => raw(`<script type="application/ld+json">${JSON.s
 // Dark is the default. A saved "light" choice is applied before the stylesheet loads, so there's no flash.
 const THEME_BOOT = raw(`<script>try{if(localStorage.getItem('elfe.theme')==='light'){document.documentElement.dataset.theme='light';document.querySelector('meta[name=theme-color]').content='#F0F9FF'}}catch(e){}</script>`);
 
+// Saved filters (app.js "Save filters"): arriving at the bare front page from outside elfe opens it with them instead.
+// Links inside elfe (Clear filters, the logo) still reach the defaults. Exported for test/render.test.ts.
+export const SAVED_BOOT_JS = `try{var s=localStorage.getItem('elfe.saved');if(s&&location.pathname==='/'&&!location.search&&!(document.referrer&&document.referrer.indexOf(location.origin+'/')===0))location.replace('/?'+s)}catch(e){}`;
+const SAVED_BOOT = raw(`<script>${SAVED_BOOT_JS}</script>`);
+
 export function layout(p: LayoutProps): string {
   const xmas = isChristmas(londonDate(new Date()));
   const x = (r: Raw) => (xmas ? r : '');
@@ -36,6 +41,7 @@ ${p.noindex ? raw('<meta name="robots" content="noindex">') : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1220">
 ${THEME_BOOT}
+${SAVED_BOOT}
 <link rel="preload" href="/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
