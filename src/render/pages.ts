@@ -89,6 +89,10 @@ ${WHATS.map((w) => html`<label class="chip chip--check"><input type="checkbox" n
     <div class="venue-options">${venues.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${x.golf ? ' data-golf' : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}</div>
   </div>
 </details>
+<div class="saved" data-saved hidden>
+  <button type="button" class="chip" data-save title="elfe opens with these filters next time. The day always starts at today.">${raw(icons.bookmark)}${raw(icons.bookmarkCheck)}<span data-save-label>Save filters</span></button>
+  <button type="button" class="link-details" data-forget hidden>Reset saved</button>
+</div>
 <noscript><button class="btn-book" type="submit">Show sessions</button></noscript>
 </div>
 </form>`;
@@ -227,7 +231,7 @@ export function aboutPage(): string {
 <p>You can't book here. <em>Book</em> takes you to Edinburgh Leisure's own booking page, where your account lives. elfe never sees your login, your card or your name.</p>
 <h2>Privacy</h2>
 <ul>
-<li>No cookies and no accounts. Your light or dark choice is remembered on your device only.</li>
+<li>No cookies and no accounts. Your light or dark choice and any filters you save are remembered on your device only.</li>
 <li><em>Near me</em> works out distances on your phone. Your location never leaves it.</li>
 <li>Anonymous click counts: a daily total per button (say, how many people tapped Book on Aqua Fit). Nothing about who tapped it.</li>
 <li>Page views come from Cloudflare Web Analytics, which uses no cookies and doesn't track individuals.</li>

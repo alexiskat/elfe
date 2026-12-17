@@ -63,6 +63,14 @@ a { color: var(--color-primary); }
 :root[data-theme="light"] .theme-toggle .icon:last-child { display: block; }
 .page-title { font-size: 1.375rem; margin: 0; }
 
+/* Save filters (app.js): right of the time and venue dropdowns. A filled bookmark once these exact filters are saved. */
+.saved { display: flex; align-items: center; gap: var(--space-sm); margin-left: auto; }
+.saved[hidden] { display: none; }
+.saved [data-save] .icon:nth-of-type(2), .saved[data-state="saved"] [data-save] .icon:first-of-type { display: none; }
+.saved[data-state="saved"] [data-save] .icon:nth-of-type(2) { display: inline; }
+.saved [data-forget] { padding: 0 var(--space-xs); border: 0; background: none; color: var(--color-primary); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.saved[data-state="saved"] [data-save] { border-color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 16%, var(--color-card)); }
+
 /* Pills (days, activity) and the filter bar. Pills wrap, never clip. */
 .chip {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 var(--space-md);

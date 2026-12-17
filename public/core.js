@@ -19,6 +19,21 @@ export function sortQuery(s) {
   return out.join('&');
 }
 
+/**
+ * Save filters: the filter form's entries plus the text filter → the query the front page opens with next time.
+ * Days are left out on purpose: a saved view always starts at today. Same filters, same string.
+ */
+export function savedQuery(entries, q) {
+  const vals = (name) => entries.filter(([n, v]) => n === name && v).map(([, v]) => v);
+  const p = new URLSearchParams();
+  p.set('what', vals('what').join(',')); // always present: empty means every activity, not the Swim default
+  if (vals('who').includes('kids')) p.set('who', 'kids');
+  for (const name of ['from', 'to']) if (vals(name).length) p.set(name, vals(name)[0]);
+  if (vals('venue').length) p.set('venue', vals('venue').join(','));
+  if (q) p.set('q', q);
+  return p.toString().replace(/%2C/g, ','); // readable /?what=fitness,gym, as the server writes it
+}
+
 /** Does a card (its data-* values) contain the typed text in activity, venue or room? */
 export function matchesText(c, q) {
   if (!q) return true;

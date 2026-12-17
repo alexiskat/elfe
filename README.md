@@ -25,6 +25,7 @@ Fancy a lane swim before work? A spin class near you this evening? Does that Pil
 - 🟢 **Live spaces.** "Drop in", "4 spaces left" or "Full", so you know before you set off.
 - ⚡ **Quick on your phone.** Small pages that load fast, even on poolside signal.
 - 🎯 **Filters that stay out of the way.** Today, tomorrow or the weekend; morning or evening; one venue or all of them. Type "aqua" or "leith" to narrow it down.
+- 🔖 **Save your filters.** Evening swims at Leith? Save them once, and elfe opens that way next time, starting at today.
 - 📍 **Near me.** Puts the closest venues first. Distances are worked out on your phone, and your location never leaves it.
 - 📅 **Add to calendar.** Google, Outlook or Apple Calendar, in one tap.
 - 🔗 **Share any view.** The link keeps your filters, so "Saturday swims at the Commie" is one message to a friend.

@@ -2,7 +2,7 @@
 export interface Hit { event: 'book' | 'cal' | 'filter'; label: string }
 
 const CAL = new Set(['google', 'outlook', 'office', 'ics']);
-const FILTER = /^(days:(mon|tue|wed|thu|fri|sat|sun)|what:(swim|fitness|gym|golf)|who:kids|weekend|all|time:(morning|afternoon|evening)|near-me)$/;
+const FILTER = /^(days:(mon|tue|wed|thu|fri|sat|sun)|what:(swim|fitness|gym|golf)|who:kids|weekend|all|time:(morning|afternoon|evening)|near-me|save|reset-saved)$/;
 const TITLE = /^[^\x00-\x1f\x7f<>"\\]{1,80}$/; // a session title; anything is possible, so only length and safe characters
 
 /** The form body the browser beacons: e=<event>&l=<label>. null for anything we don't count. */
