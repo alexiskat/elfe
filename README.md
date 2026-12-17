@@ -22,6 +22,7 @@ Fancy a lane swim before work? A spin class near you this evening? Does that Pil
 ## Why you'll like it
 
 - 🏊 **Everything in one list.** Swimming, fitness classes, gym, golf and kids' sessions from every venue, side by side, not one centre at a time.
+- 🏅 **Lessons & coaching.** Swimming lessons from Swim Baby to adult improvers, plus gymnastics, tennis, trampoline and more, by day, venue and age, with spaces left.
 - 🟢 **Live spaces.** "Drop in", "4 spaces left" or "Full", so you know before you set off.
 - ⚡ **Quick on your phone.** Small pages that load fast, even on poolside signal.
 - 🎯 **Filters that stay out of the way.** Today, tomorrow or the weekend; morning or evening; one venue or all of them. Type "aqua" or "leith" to narrow it down.

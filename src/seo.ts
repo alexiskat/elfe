@@ -41,7 +41,7 @@ export function sitemapXml(now: Date): string {
   const url = (p: string, lastmod?: string) => `<url><loc>${SITE}${p}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...timetables.map((p) => url(p, today)), url('/venues'), url('/about')].join('\n')}
+${[...timetables.map((p) => url(p, today)), url('/lessons'), url('/venues'), url('/about')].join('\n')}
 </urlset>
 `;
 }

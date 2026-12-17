@@ -14,12 +14,14 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 
 - Data is fetched only when someone is looking, so what you see is at most about 10 minutes old.
 - No cookies, no accounts and no personal data: click counts are one daily total per button.
+- Lessons & coaching (`/lessons`) come from a different system, their Course Pro booking site: one public request (`/api/booking/all-classes`) lists every termly class with its weekday, time and spaces, cached 5 minutes. If it fails, the last good copy (up to a day old) is shown as stale.
 
 | Path | Role |
 |---|---|
 | `src/worker.ts` | Routes: pages, `/_data/day/{date}`, `/_frag/...` fragments, `/cal/...` calendar files, sitemap |
 | `src/data.ts` | Fetches and caches the upstream timetable per venue and day |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
+| `src/coaching.ts` | Fetches and caches coaching classes from Course Pro and turns them into lessons (sport, age group, day, time, spaces); drops teacher data |
 | `src/view.ts`, `src/filter.ts` | Parse the URL into filters; which sessions match |
 | `src/render/` | HTML: layout, pages, results list, Christmas layer |
 | `src/venues.json` | Venue list, rebuilt weekly by `scripts/venues.ts` |
@@ -49,7 +51,7 @@ Pushing to `main` runs the checks, then deploys to Cloudflare with `wrangler dep
 
 | Workflow | When | What |
 |---|---|---|
-| `smoke` | every 6 hours | elfe.cc is up and showing sessions, and the upstream API still has the fields we read. Opens a `smoke` issue on failure. |
+| `smoke` | every 6 hours | elfe.cc is up and showing sessions and lessons, and the timetable and coaching APIs still have the fields we read. Opens a `smoke` issue on failure. |
 | `links` | Mondays 06:53 UTC | Every Details link this week still opens a page. Opens a `links` issue on a 404; fix by adding the post id to `DEAD_POSTS` in `src/normalise.ts`. |
 | `venues` | Mondays 05:41 UTC | Rebuilds `src/venues.json` and opens a PR if it changed. |
 | `ai-triage` | Mondays 07:07 UTC | Only while a `smoke` issue is open: Claude proposes a fix on the issue. |

@@ -57,7 +57,7 @@ export function staleBanner(days: DayData[]): Raw {
 }
 
 /** "Updated 4 min ago", from the oldest data on the page. */
-export function freshness(days: DayData[], now: Date): string {
+export function freshness(days: Pick<DayData, 'fetchedAt'>[], now: Date): string {
   if (!days.length) return 'Updated just now';
   const oldest = Math.min(...days.map((d) => Date.parse(d.fetchedAt)));
   const mins = Math.max(0, Math.floor((now.getTime() - oldest) / 60000));
@@ -65,9 +65,9 @@ export function freshness(days: DayData[], now: Date): string {
 }
 
 /** Type-to-filter box above results. Hidden until app.js wires it up. */
-export const quickFilter = (): Raw => html`<div class="quickfilter" hidden>
+export const quickFilter = (placeholder = 'Filter these results, e.g. aqua or leith'): Raw => html`<div class="quickfilter" hidden>
   <label class="visually-hidden" for="qf">Filter these results</label>
   ${raw(icons.search)}
-  <input id="qf" type="search" placeholder="Filter these results, e.g. aqua or leith" autocomplete="off" enterkeyhint="search">
+  <input id="qf" type="search" placeholder="${placeholder}" autocomplete="off" enterkeyhint="search">
   <p class="quickfilter__count" aria-live="polite"></p>
 </div>`;

@@ -39,6 +39,9 @@ node scripts/links.ts         # every Details link this week (~7 min, paced on p
 - **Escaping:** the `html` tag escapes interpolated values (`'` → `&#39;`) but not literal template text. Tests must match what's actually emitted.
 - **Scripts imported by tests** (e.g. `scripts/links.ts`) guard their run code with `import.meta.main` (Node ≥24.2).
 - **Colours:** type colours (`--color-swim/fitness/gym/golf`) must stay distinct from the spaces badges (`--color-ok/low/full`). Light-theme values need ≥4.5:1 on white.
+- **Lessons:** coaching classes come from Course Pro (`src/coaching.ts`), not the timetable API. Day 0 = Sunday; times are minutes after midnight, local. `spaces: null` = no class size set, so full/not full is unknown.
+- **Teachers:** Course Pro sends teacher names and ids; never store, cache, log or show them (the repo is public too).
+- **Term dates** are hard-coded in the TERMS constant: update them by hand each term.
 - **Seasonal:** Christmas decorations render only 1 Dec – 6 Jan, London date (`src/render/xmas.ts`, `public/xmas.css`).
 - **Front page:** `/` defaults to the Swim filter but its title and description describe the whole site, because that's what link previews show.
 - **Tone:** one low-key "isn't affiliated with Edinburgh Leisure" line (footer, about page) is enough. Don't add "unofficial" to titles or descriptions.

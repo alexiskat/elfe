@@ -1,9 +1,12 @@
+import { getLessons } from './coaching';
 import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
 import { parseHit, recordHit } from './hits';
 import { googleUrl, ics, outlookUrl } from './ics';
 import { daySection } from './render/list';
 import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from './render/pages';
+import { parseLessonView } from './lessons';
+import { lessonsPage, lessonsResults } from './render/lessons';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { venueById, venueBySlug } from './venues';
@@ -113,6 +116,10 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       return frag(String(resultsArea({ view: v, days: await serverDays(v, deps), now })));
     }
 
+    if (pathname === '/_frag/lessons') {
+      return frag(String(lessonsResults({ view: parseLessonView(searchParams, now), data: await getLessons(deps), now })));
+    }
+
     // One session for a calendar: .ics file (Apple, Windows apps), or a redirect to Google / Outlook's add-event page.
     m = pathname.match(/^\/cal\/([^/]+)\/(\d+)\/([\w-]+)(\.ics|\/google|\/outlook|\/office)$/);
     if (m) {
@@ -138,6 +145,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (pathname === '/today/swim') return Response.redirect('https://elfe.cc/' + url.search, 301);
     if (pathname === '/venues') return html(venuesIndexPage());
     if (pathname === '/about') return html(aboutPage());
+    if (pathname === '/lessons') return html(lessonsPage({ view: parseLessonView(searchParams, now), data: await getLessons(deps), now, noindex: url.search !== '' }));
     const view = parseView(pathname, searchParams, now);
     const venue = pathname.startsWith('/venues/') ? venueBySlug(pathname.split('/')[2]) : undefined; // the page's own venue, even if ?venue= overrides the filter
     if (view) return html(homePage({ view, days: await serverDays(view, deps), now, path: pathname, noindex: url.search !== '', venue }));

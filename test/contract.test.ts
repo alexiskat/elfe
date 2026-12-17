@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
-import { dateProblems, initialProblems } from '../scripts/contract';
+import { coachingProblems, dateProblems, initialProblems } from '../scripts/contract';
+import coaching from './fixtures/coaching.json';
 import date from './fixtures/date-rcp.json';
 import initial from './fixtures/initial-rcp.json';
 
@@ -8,6 +9,7 @@ const clone = <T>(x: T): T => structuredClone(x);
 it('accepts the recorded responses', () => {
   expect(dateProblems(date)).toEqual([]);
   expect(initialProblems(initial)).toEqual([]);
+  expect(coachingProblems(coaching)).toEqual([]);
 });
 
 it('accepts a day with no sessions', () => {
@@ -52,4 +54,26 @@ it('flags an 8-day table that is missing or empty', () => {
   expect(initialProblems({ table: [] })).toEqual(['table: no sessions in any day']);
   expect(initialProblems({ table: [{ date: '2026-12-16', slots: [] }] })).toEqual(['table: no sessions in any day']);
   expect(initialProblems({ table: [{ day: '2026-12-16' }] })).toEqual(['table[].date: missing', 'table[].slots: not an array', 'table: no sessions in any day']);
+});
+
+it('flags a coaching payload without its lookup tables or classes', () => {
+  expect(coachingProblems('<html>')).toEqual(['body: not an object']);
+  expect(coachingProblems({})).toEqual(['centres: not an object', 'courseGroups: not an object', 'nodes: not an object', 'classes: not an array']);
+  expect(coachingProblems({ ...clone(coaching), classes: [] })).toEqual(['classes: empty']);
+});
+
+it('flags renamed or reshaped coaching class fields, once per field', () => {
+  const c = clone(coaching) as any;
+  for (const k of c.classes) { delete k.av; k.d = 7; k.s = '15:30'; k.l = 1; k.lt = '55.9'; }
+  expect(coachingProblems(c)).toEqual([
+    'class.av: missing or not a number', 'class.d: not a weekday 0-6', 'class.s: not minutes after midnight',
+    'class.l: not a list of node ids', 'class.lt: not a number or null',
+  ]);
+});
+
+it('flags coaching classes whose centre or sport is not in the lookup tables', () => {
+  const c = clone(coaching) as any;
+  c.classes[0].ce = 9999;
+  c.courseGroups = {};
+  expect(coachingProblems(c)).toEqual(['class.ce: not in centres', 'class.cg: not in courseGroups']);
 });

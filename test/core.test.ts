@@ -66,6 +66,10 @@ describe('savedQuery (Save filters)', () => {
   it('nothing ticked means every activity, not the Swim default', () => {
     expect(parseView('/', new URLSearchParams(savedQuery(form(), '')), now)!.what).toEqual([]);
   });
+  it('lessons: sports always, then levels, time, venues and Has spaces; never the days', () => {
+    const entries: [string, string][] = [['sport', 'swimming'], ['sport', 'tennis'], ['days', 'thu'], ['age', 'junior'], ['level', 'swim-skills-1'], ['from', ''], ['to', '12'], ['venue', 'meadows-tennis'], ['spaces', '1']];
+    expect(savedQuery(entries, 'leith', 'sport')).toBe('sport=swimming,tennis&age=junior&level=swim-skills-1&to=12&venue=meadows-tennis&spaces=1&q=leith');
+  });
   it('is the same string for the same filters, so the page can tell saved from changed', () => {
     expect(savedQuery(form(['what', 'gym'], ['from', '']), '')).toBe(savedQuery(form(['what', 'gym']), ''));
   });

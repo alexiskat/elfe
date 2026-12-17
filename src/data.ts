@@ -10,15 +10,15 @@ const TIMEOUT_MS = 4000;
 const CONCURRENCY = 6;
 const UA = { 'user-agent': 'elfe.cc (unofficial timetable viewer)' };
 
-async function readCache<T>(cache: Cache, key: string): Promise<T | null> {
+export async function readCache<T>(cache: Cache, key: string): Promise<T | null> {
   const hit = await cache.match(key);
   return hit ? ((await hit.json()) as T) : null;
 }
-const writeCache = (cache: Cache, key: string, body: unknown, maxAge: number) =>
+export const writeCache = (cache: Cache, key: string, body: unknown, maxAge: number) =>
   cache.put(key, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${maxAge}` } }));
 
 /** GET JSON from their API; null on any failure (status, non-JSON, timeout, network). */
-async function getJson(deps: Deps, url: string): Promise<Record<string, unknown> | null> {
+export async function getJson(deps: Deps, url: string): Promise<Record<string, unknown> | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
