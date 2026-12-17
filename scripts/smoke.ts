@@ -24,7 +24,8 @@ export function lessonsProblems(status: number, html: string): string[] {
   if (status !== 200) return [`HTTP ${status}`];
   const problems: string[] = [];
   if (!/Lessons (&amp;|&) coaching/.test(html)) problems.push('no "Lessons & coaching" link'); // escaped or literal
-  if (html.split('<li class="card"').length - 1 < 1) problems.push(html.includes('empty--down') ? 'their coaching system is down (no classes, nothing cached)' : 'no class rows');
+  // a break between terms lists no classes at all: that's their data, not a fault
+  if (html.split('<li class="card"').length - 1 < 1 && !html.includes('empty--break')) problems.push(html.includes('empty--down') ? 'their coaching system is down (no classes, nothing cached)' : 'no class rows');
   return problems;
 }
 

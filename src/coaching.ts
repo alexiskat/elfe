@@ -107,12 +107,13 @@ export async function getLessons(deps: Deps): Promise<(LessonsData & { stale: bo
   const mem = parsed.get(deps.cache);
   if (mem && now.getTime() - Date.parse(mem.fetchedAt) < FRESH_MS) return { ...mem, stale: false };
   const cached = await readCache<LessonsData & { failedAt?: string }>(deps.cache, KEY);
-  const last = cached?.lessons.length ? { fetchedAt: cached.fetchedAt, lessons: cached.lessons } : null;
+  const last = cached?.fetchedAt ? { fetchedAt: cached.fetchedAt, lessons: cached.lessons } : null; // may be [] between terms
   if (last && now.getTime() - Date.parse(last.fetchedAt) < FRESH_MS) { parsed.set(deps.cache, last); return { ...last, stale: false }; }
   if (cached?.failedAt && now.getTime() - Date.parse(cached.failedAt) < RETRY_MS) return last && { ...last, stale: true };
   const raw = await getJson(deps, API);
-  const fresh = raw ? normaliseLessons(raw, now.toISOString()) : null;
-  if (fresh && fresh.lessons.length) {
+  // a real answer, even with no classes (a break between terms), counts as fresh; only a failed or reshaped one is an outage
+  const fresh = raw && Array.isArray(raw.classes) ? normaliseLessons(raw, now.toISOString()) : null;
+  if (fresh && (fresh.lessons.length || !(raw!.classes as unknown[]).length)) {
     await writeCache(deps.cache, KEY, fresh, KEEP_S);
     parsed.set(deps.cache, fresh);
     return { ...fresh, stale: false };
@@ -120,6 +121,6 @@ export async function getLessons(deps: Deps): Promise<(LessonsData & { stale: bo
   // keep the last good copy only until it's a day old, counted from when it was fetched
   const keep = last ? KEEP_S - Math.floor((now.getTime() - Date.parse(last.fetchedAt)) / 1000) : 0;
   const kept = keep > RETRY_MS / 1000 ? last : null;
-  await writeCache(deps.cache, KEY, { fetchedAt: kept?.fetchedAt ?? now.toISOString(), lessons: kept?.lessons ?? [], failedAt: now.toISOString() }, Math.max(keep, RETRY_MS / 1000));
+  await writeCache(deps.cache, KEY, { fetchedAt: kept?.fetchedAt ?? '', lessons: kept?.lessons ?? [], failedAt: now.toISOString() }, Math.max(keep, RETRY_MS / 1000));
   return kept && { ...kept, stale: true };
 }

@@ -309,3 +309,12 @@ describe('the widest view stays a reasonable page', () => {
     expect(page(ALL)).not.toContain('showing the first');
   });
 });
+
+describe('between terms', () => {
+  it('says no classes are listed, not that their system is down', () => {
+    const p = lessonsPage({ view: view(''), data: { fetchedAt: now.toISOString(), lessons: [], stale: false }, now, noindex: false });
+    expect(p).toContain('empty--break');
+    expect(p).toContain("Edinburgh Leisure isn't listing any coaching classes right now"); // literal template text isn't escaped
+    expect(p).not.toContain('empty--down');
+  });
+});

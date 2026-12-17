@@ -81,4 +81,18 @@ describe('getLessons', () => {
     expect(await getLessons(deps())).toBeNull();
     expect(calls).toBe(1); // cache read only
   });
+
+  it('an empty but valid list (a term break) is fresh data, not an outage', async () => {
+    upstream(() => new Response(JSON.stringify({ ...coaching, classes: [] })));
+    expect(await getLessons(deps())).toMatchObject({ lessons: [], stale: false });
+    vi.setSystemTime(new Date('2026-12-16T12:02:00Z')); // within the 5 minutes, in another isolate: from the cache, no new request
+    calls = 0;
+    expect(await getLessons({ ...deps(), cache: { match: (k: string) => (caches as unknown as { default: Cache }).default.match(k), put: () => Promise.resolve() } as unknown as Cache })).toMatchObject({ lessons: [], stale: false });
+    expect(calls).toBe(1);
+  });
+
+  it('a reshaped answer (no classes list) is still an outage', async () => {
+    upstream(() => new Response(JSON.stringify({ error: 'maintenance' })));
+    expect(await getLessons(deps())).toBeNull();
+  });
 });
