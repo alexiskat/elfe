@@ -123,7 +123,7 @@ export function lessonCard(l: Lesson, tag = false, clock?: LondonClock): Raw {
   <div class="card__time"><time datetime="${l.start}">${l.start}</time><span class="until">–<time datetime="${l.end}">${l.end}</time></span></div>
   <div class="card__body">
     <h3 class="card__title">${tag ? html`<span class="kind kind--sport" data-sport="${l.sport}">${sportIcon(l.sport)}${sportLabel(l.sport)}</span>` : ''}${l.name}</h3>
-    <p class="card__meta"><span class="card__venue">${venue}</span><span class="sep"> · </span><span class="card__room">${AGE_LABEL[l.age]}${l.asn ? html` · <abbr title="For children with additional support needs">ASN</abbr>` : ''}</span>${busPills(l.venueSlug)}</p>
+    <div class="card__meta"><span class="card__venue">${venue}</span><span class="sep"> · </span><span class="card__room">${AGE_LABEL[l.age]}${l.asn ? html` · <abbr title="For children with additional support needs">ASN</abbr>` : ''}</span>${busPills(l.venueSlug)}</div>
     ${lessonSpaces(l.spaces)}
   </div>
   <div class="card__actions">

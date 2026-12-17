@@ -32,9 +32,9 @@ const jsonLd = (p: string) => [...p.matchAll(/<script type="application\/ld\+jso
 
 describe('cards', () => {
   const swimToday = page();
-  it('lists the venue\'s first 5 bus routes after the room, then how many more', () => {
+  it('lists the venue\'s first 5 bus routes after the room, then a +N that opens to the rest', () => {
     // Royal Commonwealth Pool: 15 routes
-    expect(swimToday).toContain('<span class="bus" title="Buses: 2, 3, 5, 7, 8, 14, 18, 29, 30, 31, 33, 37, 47, 47B, 49"><span class="visually-hidden">Buses </span><b>2</b><b>3</b><b>5</b><b>7</b><b>8</b><b class="bus__more">+10</b></span></p>');
+    expect(swimToday).toContain('<span class="bus"><span class="visually-hidden">Buses </span><b>2</b><b>3</b><b>5</b><b>7</b><b>8</b><details class="bus__more"><summary><span class="visually-hidden">Show </span>+10<span class="visually-hidden"> more</span></summary><b>14</b><b>18</b><b>29</b><b>30</b><b>31</b><b>33</b><b>37</b><b>47</b><b>47B</b><b>49</b></details></span></div>');
   });
   it('groups the venue dropdown by area', () => {
     const opts = swimToday.slice(swimToday.indexOf('class="venue-options"'));

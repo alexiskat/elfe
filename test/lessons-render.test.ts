@@ -146,6 +146,18 @@ describe('rows', () => {
     expect(String(lessonCard(mk({ venue: 'Royal Commonwealth Pool', venueSlug: 'royal-commonwealth-pool' })))).toContain('<a href="/venues/royal-commonwealth-pool">Royal Commonwealth Pool</a>');
     expect(String(lessonCard(mk({ venue: 'Tumbles At Portobello', venueSlug: null })))).toContain('<span class="card__venue">Tumbles At Portobello</span>');
   });
+  it('shows the venue\'s bus routes, and none for a centre elfe has no routes for', () => {
+    expect(String(lessonCard(mk({ venue: 'Warrender Swim Centre', venueSlug: 'warrender-swim-centre' })))).toContain('<span class="bus"><span class="visually-hidden">Buses </span><b>5</b><b>9</b><b>24</b></span></div>');
+    expect(String(lessonCard(mk({ venue: 'Tumbles At Portobello', venueSlug: null })))).not.toContain('class="bus"');
+  });
+  it('groups the venue dropdown by area, lessons-only centres included', () => {
+    const w = page(ALL);
+    const opts = w.slice(w.indexOf('data-venue-label'), w.indexOf('</details>', w.indexOf('data-venue-label'))); // not the levels list
+    const groups = [...opts.matchAll(/<p class="venue-group">([^<]+)<\/p>/g)].map((m) => m[1]);
+    expect(groups.length).toBeGreaterThan(1);
+    expect(groups).not.toContain('Other'); // every centre in the fixture has an area
+    expect(opts.indexOf('Portobello &amp; East')).toBeLessThan(opts.indexOf('value="tumbles-at-portobello"') >>> 0);
+  });
   it('tags the age group and ASN classes', () => {
     expect(String(lessonCard(mk({ age: 'under5', asn: false })))).toContain('<span class="card__room">Under 5s</span>');
     expect(String(lessonCard(mk({ age: 'junior', asn: true })))).toContain('Juniors · <abbr title="For children with additional support needs">ASN</abbr>');
