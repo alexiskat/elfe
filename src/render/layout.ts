@@ -45,6 +45,7 @@ ${p.noindex ? raw('<meta name="robots" content="noindex">') : ''}
 <meta name="theme-color" content="#0B1220">
 ${THEME_BOOT}
 ${SAVED_BOOT}
+<link rel="preload" href="/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
@@ -57,9 +58,9 @@ ${x(XMAS_SNOW)}
 <header class="site-header">
   <a class="brand" href="/">elfe${x(XMAS_BAUBLE)}</a>
   ${p.status ? html`<p class="status" data-status>${p.status}</p>` : ''}
+  <nav class="switcher" aria-label="Sections"><a href="/"${cur(timetable)}>Timetable</a><a href="/lessons"${cur(p.path === '/lessons')}>Lessons &amp; coaching</a></nav>
   <button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>${raw(icons.sun)}${raw(icons.moon)}</button>
   <p class="tagline">Edinburgh Leisure's timetable, minus the suffering.</p>
-  <nav class="site-nav" aria-label="Sections"><a href="/"${cur(timetable)}>Timetable</a><a href="/lessons"${cur(p.path === '/lessons')}>Lessons &amp; coaching</a></nav>
   ${x(XMAS_HEADER)}
 </header>
 <main id="main">

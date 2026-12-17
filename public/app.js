@@ -73,13 +73,17 @@ document.addEventListener('click', (e) => {
       btn.setAttribute('aria-expanded', 'true');
       btn.setAttribute('aria-controls', 'cal-menu');
       const base = btn.getAttribute('href').replace(/\.ics$/, '');
-      for (const a of menu.children) a.href = a.dataset.kind === 'ics' ? `${base}.ics` : `${base}/${a.dataset.kind}`;
+      const kinds = btn.dataset.kinds?.split(','); // lessons repeat weekly: Google and .ics only (Outlook's links can't repeat)
+      for (const a of menu.children) {
+        a.href = a.dataset.kind === 'ics' ? `${base}.ics` : `${base}/${a.dataset.kind}`;
+        a.hidden = !!kinds && !kinds.includes(a.dataset.kind);
+      }
       menu.hidden = false;
       const r = btn.getBoundingClientRect();
       const w = menu.offsetWidth;
       menu.style.top = `${r.bottom + scrollY + 6}px`;
       menu.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + scrollX}px`;
-      menu.firstElementChild.focus();
+      [...menu.children].find((a) => !a.hidden).focus();
       return;
     }
     if (menu.hidden) return;
@@ -123,6 +127,12 @@ function apply() {
       if (!el.hidden) shown++;
       ul.append(el);
     });
+    // Morning / Afternoon / Evening dividers: before the first shown row of their time of day, only in time order.
+    for (const div of $$('.cards__period', ul)) {
+      const first = view.sort === 'time' && $(`li.card[data-period="${div.dataset.period}"]:not([hidden])`, ul); // in the new order
+      div.hidden = !first;
+      if (first) ul.insertBefore(div, first);
+    }
     ul.closest('.day')?.toggleAttribute('data-all-hidden', cards.every((el) => el.hidden));
   }
   const count = $('.quickfilter__count');
@@ -251,6 +261,7 @@ if (form) {
 
   form.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.id === 'qf') return; // the text filter narrows in place (input event), never refetches
     if (t.type === 'checkbox' && t.checked && ['days', 'what', 'who'].includes(t.name)) hit('filter', `${t.name}:${t.value}`);
     schedule(t);
   });
@@ -342,21 +353,21 @@ if (form) {
     const saved = read();
     const state = !saved ? 'none' : saved === current() ? 'saved' : 'changed';
     box.dataset.state = state;
-    label.textContent = { none: 'Save filters', saved: 'Filters saved', changed: 'Save these filters' }[state];
+    label.textContent = { none: 'Save view', saved: 'View saved', changed: 'Save this view' }[state];
     forget.hidden = state === 'none';
   };
   save.addEventListener('click', () => {
     try { localStorage.setItem(KEY, current()); } catch { return; }
     hit('filter', 'save');
     syncSaved();
-    say('Filters saved. elfe will open with them next time, starting at today.');
+    say('View saved. elfe will open with these filters next time, starting at today.');
   });
   forget.addEventListener('click', () => {
     try { localStorage.removeItem(KEY); } catch {}
     hit('filter', 'reset-saved');
     syncSaved();
     save.focus(); // the Reset button just hid itself
-    say('Saved filters reset. elfe will open with its usual filters.');
+    say('Saved view reset. elfe will open with its usual filters.');
   });
   box.hidden = false;
   syncSaved();

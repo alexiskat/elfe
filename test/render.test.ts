@@ -39,11 +39,11 @@ describe('cards', () => {
   });
   it('cards carry time and venue data', () => {
     expect(swimToday).toMatch(/<time datetime="2026-12-16T\d\d:\d\d:00\.000Z">/);
-    expect(swimToday).toMatch(/<li class="card" data-venue="3272" data-lat="55\.939\d*" data-lng="-3\.173\d*" data-start="[^"]+" data-title="[^"]+" data-venue-name="Royal Commonwealth Pool" data-room="[^"]*" data-spaces="-?\d+">/);
+    expect(swimToday).toMatch(/<li class="card" data-venue="3272" data-lat="55\.939\d*" data-lng="-3\.173\d*" data-start="[^"]+" data-title="[^"]+" data-venue-name="Royal Commonwealth Pool" data-room="[^"]*" data-spaces="-?\d+" data-period="(morning|afternoon|evening)">/);
   });
   it('the table has sortable columns and an Actions column', () => {
     const p = page('/today', '', [day([mk({ id: '1', room: 'Main Pool' })])]);
-    expect(p).toContain('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue</span><span data-sort="room">Room</span><span data-sort="spaces">Spaces</span><span class="cards__actions-head">Actions</span></li>');
+    expect(p).toContain('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue &amp; room</span><span data-sort="spaces">Spaces</span><span class="cards__actions-head">Actions</span></li>');
     expect(p).toMatch(/<span class="card__venue"><a href="\/venues\/royal-commonwealth-pool">Royal Commonwealth Pool<\/a><span class="dist"><\/span><\/span><span class="sep"> · <\/span><span class="card__room">Main Pool<\/span>/);
   });
   it('a card without a room keeps an empty room column and no separator', () => {
@@ -70,11 +70,24 @@ describe('cards', () => {
     const p = page('/today', '', [day([mk({ id: '77', title: 'Aqua Fit' })])]);
     expect(p).toMatch(/<a class="btn-cal" href="\/cal\/2026-12-16\/3272\/77\.ics" aria-label="Add Aqua Fit at \d\d:\d\d to your calendar" title="Add to calendar"><svg/);
   });
-  it('book button only when there is a booking link; details always', () => {
-    const p = page('/today', '', [day([mk({ id: '1', book: 'https://book.example/x' }), mk({ id: '2', book: undefined })])]).split('id="results"')[1];
-    expect(count(p, 'class="btn-book" href="https://book.example/x" target="_blank" rel="noopener"')).toBe(1);
+  it('actions: Book only when there is a booking link; an outlined Details and a calendar button always', () => {
+    const p = page('/today', '', [day([mk({ id: '1', book: 'https://book.example/x', details: 'https://d.example/1' }), mk({ id: '2', book: undefined })])]).split('id="results"')[1];
+    expect(count(p, 'class="btn-book" href="https://book.example/x" target="_blank" rel="noopener">Book <svg')).toBe(1);
     expect(count(p, 'class="btn-book"')).toBe(1);
-    expect(count(p, 'class="link-details"')).toBe(2);
+    expect(p).toContain('<a class="btn-outline" href="https://d.example/1" target="_blank" rel="noopener">Details</a>');
+    expect(count(p, 'class="btn-outline"')).toBe(2);
+    expect(count(p, 'class="btn-cal"')).toBe(2);
+  });
+  it('rows sit under Morning / Afternoon / Evening dividers, split where the time presets split', () => {
+    const at = (id: string, hhmm: string) => mk({ id, title: id, start: `2026-12-16T${hhmm}:00.000Z` }); // December: London = UTC
+    const p = page('/today', '', [day([at('a', '09:00'), at('b', '11:59'), at('c', '12:00'), at('d', '16:59'), at('e', '17:00')])], new Date('2026-12-16T00:05:00Z'));
+    expect(count(p, 'class="cards__period"')).toBe(3);
+    const order = ['Morning</li>', 'data-id-a', 'Afternoon</li>', 'Evening</li>'].map((x) => p.replace(/data-title="([a-e])"/g, 'data-id-$1').indexOf(x));
+    expect(order.every((x, i) => x > -1 && (i === 0 || x > order[i - 1]))).toBe(true);
+    expect(count(p, 'data-period="morning"')).toBe(3); // the divider and two rows (09:00, 11:59)
+    expect(count(p, 'data-period="afternoon"')).toBe(3); // 12:00, 16:59
+    expect(count(p, 'data-period="evening"')).toBe(2); // 17:00
+    expect(count(page('/today', '', [day([at('x', '18:00')])], new Date('2026-12-16T00:05:00Z')), 'class="cards__period"')).toBe(1); // only times of day that have rows
   });
   it('escapes session text', () => {
     const p = page('/today', '', [day([mk({ title: '<script>x</script>' })])]);
@@ -93,7 +106,7 @@ describe('filters', () => {
   });
   it('seven day pills, today ticked, Sat and Sun marked for the Weekend shortcut', () => {
     expect(count(home, 'type="checkbox" name="days"')).toBe(7);
-    expect(home).toMatch(/<input type="checkbox" name="days" value="wed" checked><span>Today<\/span>/);
+    expect(home).toMatch(/<input type="checkbox" name="days" value="wed" checked><span>Today<span class="chip__date"> \(Wed 16\)<\/span><\/span>/);
     expect(home).toMatch(/<input type="checkbox" name="days" value="sat" data-weekend><span>Sat 19<\/span>/);
     expect(home).toMatch(/<input type="checkbox" name="days" value="sun" data-weekend><span>Sun 20<\/span>/);
     expect(home).toContain('<a class="chip chip--shortcut" href="/?days=sat,sun" data-weekend-link>Weekend</a>');
@@ -111,6 +124,24 @@ describe('filters', () => {
     expect(page('/', 'from=12&to=17')).toContain('<span data-time-label>Afternoon</span>');
     expect(page('/', 'venue=royal-commonwealth-pool')).toContain('<span data-venue-label>Royal Commonwealth Pool</span>');
     expect(page('/', 'venue=royal-commonwealth-pool,portobello-swim-centre')).toContain('<span data-venue-label>2 venues</span>');
+  });
+  it('Has spaces is a switch in the filter bar, in the URL and the summary', () => {
+    expect(home).toContain('<label class="switch"><input type="checkbox" role="switch" name="spaces" value="1"><span class="switch__track" aria-hidden="true"></span>Has spaces</label>');
+    const on = page('/', 'spaces=1');
+    expect(on).toContain('name="spaces" value="1" checked>');
+    expect(on).toContain('<span class="tag">Has spaces</span>');
+    expect(on).toContain('data-path="/?spaces=1"');
+  });
+  it('one filter bar: dropdowns, Has spaces, the text filter, then Save view', () => {
+    const bar = home.slice(home.indexOf('<div class="filterbar">'), home.indexOf('</form>'));
+    const at = (needle: string) => bar.indexOf(needle);
+    expect(at('data-time-label')).toBeGreaterThan(-1);
+    expect(at('data-time-label')).toBeLessThan(at('data-venue-label'));
+    expect(at('data-venue-label')).toBeLessThan(at('class="switch"'));
+    expect(at('class="switch"')).toBeLessThan(at('class="quickfilter"'));
+    expect(at('class="quickfilter"')).toBeLessThan(at('data-saved'));
+    expect(bar).toContain('placeholder="Filter sessions, venues, activities…"');
+    expect(bar).not.toMatch(/<input id="qf"[^>]*name=/); // the text filter is never sent to the server
   });
   it('venues are checkboxes with coordinates for Near me', () => {
     expect(home).toMatch(/<input type="checkbox" name="venue" value="royal-commonwealth-pool" data-lat="[-\d.]+" data-lng="[-\d.]+">/);
@@ -180,6 +211,17 @@ describe('days', () => {
 });
 
 describe('page shell', () => {
+  it('a segmented switcher for the two sections, the current one marked', () => {
+    const head = page().split('</header>')[0];
+    expect(head).toContain('<nav class="switcher" aria-label="Sections"><a href="/" aria-current="page">Timetable</a><a href="/lessons">Lessons &amp; coaching</a></nav>');
+    expect(head.indexOf('class="switcher"')).toBeLessThan(head.indexOf('class="theme-toggle"')); // tab order follows the eye
+  });
+  it('self-hosts its fonts: Inter for text, JetBrains Mono for times, both preloaded', () => {
+    const head = page().split('</head>')[0];
+    expect(head).toContain('<link rel="preload" href="/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>');
+    expect(head).toContain('<link rel="preload" href="/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>');
+    expect(head).not.toMatch(/fonts\.googleapis|fonts\.gstatic/);
+  });
   it('defaults to dark with a remembered light option', () => {
     const p = page();
     const head = p.split('</head>')[0];
@@ -326,6 +368,6 @@ describe('saved filters', () => {
   it('the page has the boot script and a Save filters control that app.js reveals', () => {
     const p = page();
     expect(p).toContain(SAVED_BOOT_JS);
-    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*<button type="button" class="chip" data-save[^>]*>[\s\S]*Save filters[\s\S]*data-forget hidden>Reset saved</);
+    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*<button type="button" class="chip" data-save[^>]*>[\s\S]*Save view[\s\S]*data-forget aria-label="Reset saved view" hidden>Reset</);
   });
 });

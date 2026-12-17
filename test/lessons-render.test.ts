@@ -1,6 +1,7 @@
 import { it, expect, describe, vi, beforeEach, afterEach } from 'vitest';
 import { BOOK_URL, COACHING, normaliseLessons, SPORTS, type Lesson } from '../src/coaching';
-import { parseLessonView } from '../src/lessons';
+import { nextRun, parseLessonView } from '../src/lessons';
+import { lessonGoogleUrl, lessonIcs } from '../src/ics';
 import { lessonCard, lessonSpaces, lessonsPage, lessonsResults, MAX_ROWS, sportIcon, type LessonsResult } from '../src/render/lessons';
 import { icons } from '../src/icons';
 import worker from '../src/worker';
@@ -69,9 +70,17 @@ describe('lessons page', () => {
     expect(sat).toContain('<a class="link-details" href="/lessons" data-clear>Clear filters</a>');
     expect(count(sat, '<li class="card"')).toBe(swim.filter((l) => l.day === 6 && (l.spaces === null || l.spaces > 0)).length);
   });
-  it('has the Save filters control, saving under its own key', () => {
+  it('has the Save view control, saving under its own key', () => {
     expect(p).toContain('data-saved-key="elfe.saved.lessons" data-saved-always="sport"');
-    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*Save filters[\s\S]*data-forget hidden>Reset saved</);
+    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*Save view[\s\S]*data-forget aria-label="Reset saved view" hidden>Reset</);
+  });
+  it('days come first, then sports, then one filter bar with Has spaces as a switch', () => {
+    const form = p.slice(p.indexOf('<form'), p.indexOf('</form>'));
+    expect(form.indexOf('pills--days')).toBeLessThan(form.indexOf('pills--sports'));
+    expect(form.indexOf('pills--sports')).toBeLessThan(form.indexOf('<div class="filterbar">'));
+    expect(form).toContain('<input type="checkbox" role="switch" name="spaces" value="1">');
+    expect(form).toContain('placeholder="Filter classes, venues, levels…"');
+    expect(form).toContain('<span>Thu<span class="chip__date"> (today)</span></span>');
   });
 });
 
@@ -106,11 +115,32 @@ describe('icons', () => {
 });
 
 describe('rows', () => {
-  it('Book goes to their login page; About to the sport page', () => {
-    const c = String(lessonCard(mk({ sport: 'swimming', age: 'junior' })));
-    expect(c).toContain(`<a class="btn-book" href="${BOOK_URL}" target="_blank" rel="noopener">Book `);
-    expect(c).toContain(`href="${COACHING}swimming-for-children/" target="_blank" rel="noopener">About these classes</a>`);
+  it('Book goes to their login page; an outlined Details to the sport page', () => {
+    const c = String(lessonCard(mk({ sport: 'swimming', age: 'junior', spaces: 4 })));
+    expect(c).toContain(`<a class="btn-book" href="${BOOK_URL}" target="_blank" rel="noopener">Book <svg`);
+    expect(c).toContain(`<a class="btn-outline" href="${COACHING}swimming-for-children/" target="_blank" rel="noopener" aria-label="Details: about Swimming classes">Details</a>`);
+    expect(c).not.toContain('About these classes</a>');
     expect(String(lessonCard(mk({ sport: 'swimming', age: 'adult' })))).toContain(`${COACHING}adult-swim-classes/`);
+  });
+  it('a full class offers Join waitlist (outlined, same login page) instead of Book; unknown spaces can still Book', () => {
+    const full = String(lessonCard(mk({ spaces: 0 })));
+    expect(full).toMatch(new RegExp(`<a class="btn-outline btn-waitlist" href="${BOOK_URL}" target="_blank" rel="noopener"><svg[^]*?</svg>Join waitlist</a>`));
+    expect(full).not.toContain('class="btn-book"');
+    expect(String(lessonCard(mk({ spaces: -2 })))).toContain('Join waitlist');
+    expect(String(lessonCard(mk({ spaces: null })))).toContain('class="btn-book"');
+  });
+  it('a calendar button when the class has a date left this term or next; none past the known terms', () => {
+    const l = mk({ id: 7207, name: 'Swim Skills 1+', day: 2, start: '15:30' });
+    expect(String(lessonCard(l, false, '2026-12-17'))).toContain('<a class="btn-cal" href="/cal/lesson/7207.ics" data-kinds="google,ics" aria-label="Add Swim Skills 1+, Tuesdays at 15:30, to your calendar"');
+    expect(String(lessonCard(l, false, '2027-07-01'))).not.toContain('btn-cal');
+    expect(String(lessonCard(l))).not.toContain('btn-cal');
+  });
+  it('rows sit under Morning / Afternoon / Evening dividers', () => {
+    const w = results(ALL);
+    expect(w).toContain('<li class="cards__period" data-period="morning">Morning</li>');
+    const rows = [...w.matchAll(/data-start="(\d\d:\d\d)"[^>]*data-period="(\w+)"/g)];
+    expect(rows.length).toBe(swim.length);
+    for (const [, start, period] of rows) expect(period).toBe(start < '12:00' ? 'morning' : start < '17:00' ? 'afternoon' : 'evening');
   });
   it('links elfe venues only', () => {
     expect(String(lessonCard(mk({ venue: 'Royal Commonwealth Pool', venueSlug: 'royal-commonwealth-pool' })))).toContain('<a href="/venues/royal-commonwealth-pool">Royal Commonwealth Pool</a>');
@@ -121,10 +151,12 @@ describe('rows', () => {
     expect(String(lessonCard(mk({ age: 'junior', asn: true })))).toContain('Juniors · <abbr title="For children with additional support needs">ASN</abbr>');
   });
   it('spaces: count, full with a waiting list, or unknown', () => {
-    expect(String(lessonSpaces(5))).toBe('<p class="spaces spaces--ok">5 spaces</p>');
-    expect(String(lessonSpaces(1))).toBe('<p class="spaces spaces--low">1 space</p>');
-    expect(String(lessonSpaces(0))).toBe('<p class="spaces spaces--full">Full – waiting list</p>');
-    expect(String(lessonSpaces(-2))).toBe('<p class="spaces spaces--full">Full – waiting list</p>');
+    expect(String(lessonSpaces(5))).toBe('<p class="spaces spaces--ok">5 spaces left</p>');
+    expect(String(lessonSpaces(4))).toBe('<p class="spaces spaces--ok">4 spaces left</p>');
+    expect(String(lessonSpaces(3))).toBe('<p class="spaces spaces--low">3 spaces left</p>');
+    expect(String(lessonSpaces(1))).toBe('<p class="spaces spaces--low">1 space left</p>');
+    expect(String(lessonSpaces(0))).toBe('<p class="spaces spaces--full">Waitlist</p>');
+    expect(String(lessonSpaces(-2))).toBe('<p class="spaces spaces--full">Waitlist</p>');
     expect(String(lessonSpaces(null))).toBe('<p class="spaces spaces--drop">Spaces unknown</p>');
   });
   it('escapes class names', () => {
@@ -155,6 +187,39 @@ describe('states', () => {
     expect(e).toContain('No classes match');
     expect(e).toContain('<a href="/lessons?sport=netball&amp;days=mon,tue,wed,thu,fri,sat,sun">see every day</a>');
     expect(results(`from=23&${ALL}`)).not.toContain('see every day');
+  });
+});
+
+describe('lesson calendar: weekly to the end of term', () => {
+  it('nextRun: the next date in a known term, and that term ends the repeat', () => {
+    expect(nextRun(4, '2026-12-17')).toEqual({ date: '2026-12-17', until: '2026-12-20' }); // Thursday: today
+    expect(nextRun(2, '2026-12-17')).toEqual({ date: '2027-01-05', until: '2027-04-04' }); // Tuesday: this term has none left
+    expect(nextRun(0, '2026-12-17')).toEqual({ date: '2026-12-20', until: '2026-12-20' }); // Sunday: the last day of term
+    expect(nextRun(1, '2026-10-13')).toEqual({ date: '2026-10-19', until: '2026-12-20' }); // the half-term break
+    expect(nextRun(1, '2027-06-28')).toBeNull(); // past the known terms: no open-ended repeat
+  });
+  const l = mk({ id: 7207, name: 'Swim Skills 1+', day: 2, start: '15:30', end: '16:00' });
+  const run = { date: '2027-01-05', until: '2027-04-04' };
+  const ics = lessonIcs(l, run, undefined, now);
+  it('repeats weekly until the term ends, in Edinburgh time', () => {
+    expect(ics).toContain('\r\nDTSTART;TZID=Europe/London:20270105T153000\r\n');
+    expect(ics).toContain('\r\nDTEND;TZID=Europe/London:20270105T160000\r\n');
+    expect(ics).toContain('\r\nRRULE:FREQ=WEEKLY;UNTIL=20270404T235959Z\r\n');
+    expect(ics).toContain('BEGIN:VTIMEZONE\r\nTZID:Europe/London\r\n');
+    expect(ics).toContain('\r\nSUMMARY:Swim Skills 1+\r\n');
+    expect(ics).toContain('\r\nUID:lesson-7207-20270105@elfe.cc\r\n');
+    expect(ics.split('\r\n').every((line) => line.length <= 75)).toBe(true);
+  });
+  it('the Google link repeats too', () => {
+    const u = new URL(lessonGoogleUrl(l, run));
+    expect(u.searchParams.get('dates')).toBe('20270105T153000/20270105T160000');
+    expect(u.searchParams.get('ctz')).toBe('Europe/London');
+    expect(u.searchParams.get('recur')).toBe('RRULE:FREQ=WEEKLY;UNTIL=20270404T235959Z');
+  });
+  it('never carries teacher data', () => {
+    const all = data.lessons.map((x) => lessonIcs(x, run, undefined, now) + lessonGoogleUrl(x, run)).join('');
+    expect(all).not.toMatch(/teacher/i);
+    for (const t of Object.values(fixture.teachers as Record<string, unknown>)) if (typeof t === 'string' && t.length > 3) expect(all).not.toContain(t);
   });
 });
 
@@ -192,6 +257,21 @@ describe('worker routes', () => {
     expect(body).toContain('<template data-levels data-sport="gymnastics,tennis">');
     expect(calls).toBeLessThanOrEqual(3);
   });
+  it('/cal/lesson/{id}.ics and /google: a weekly event, within 3 subrequests; unknown ids 404', async () => {
+    const l = swim[0];
+    const res = await get(`/cal/lesson/${l.id}.ics`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/calendar; charset=utf-8');
+    expect(res.headers.get('x-robots-tag')).toBe('noindex');
+    const body = await res.text();
+    expect(body).toContain(`RRULE:FREQ=WEEKLY;UNTIL=${nextRun(l.day, '2026-12-17')!.until.replace(/-/g, '')}T235959Z`);
+    expect(calls).toBeLessThanOrEqual(3);
+    const g = await get(`/cal/lesson/${l.id}/google`);
+    expect(g.status).toBe(302);
+    expect(g.headers.get('location')).toMatch(/^https:\/\/calendar\.google\.com\/calendar\/render\?.*recur=RRULE/);
+    expect((await get('/cal/lesson/999999999.ics')).status).toBe(404);
+    expect((await get('/cal/lesson/abc.ics')).status).toBe(404);
+  });
   it('their system down and nothing cached: still a page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 503 })));
     const res = await get('/lessons');
@@ -219,8 +299,10 @@ describe('the widest view stays a reasonable page', () => {
     expect(p).toContain('1,465 classes match, showing the first 300 (Monday to Tuesday). Pick fewer days, a venue or a level to see the rest.');
   });
 
-  it('keeps the page under 700 KB (it was 2.3 MB uncapped)', () => {
-    expect(p.length).toBeLessThan(700 * 1024);
+  it('keeps the page under 900 KB, and under 80 KB compressed as it\'s sent (it was 2.3 MB uncapped)', async () => {
+    expect(p.length).toBeLessThan(900 * 1024);
+    const gz = await new Response(new Blob([p]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    expect(gz.byteLength).toBeLessThan(80 * 1024);
   });
 
   it('a view under the limit gets no note', () => {

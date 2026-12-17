@@ -2,10 +2,10 @@ import { getLessons } from './coaching';
 import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
 import { parseHit, recordHit } from './hits';
-import { googleUrl, ics, outlookUrl } from './ics';
+import { googleUrl, ics, lessonGoogleUrl, lessonIcs, outlookUrl } from './ics';
 import { daySection } from './render/list';
 import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from './render/pages';
-import { parseLessonView } from './lessons';
+import { nextRun, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults } from './render/lessons';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
@@ -118,6 +118,22 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
 
     if (pathname === '/_frag/lessons') {
       return frag(String(lessonsResults({ view: parseLessonView(searchParams, now), data: await getLessons(deps), now })));
+    }
+
+    // One coaching class for a calendar, repeating weekly to the end of its term: .ics file or Google's add-event page.
+    m = pathname.match(/^\/cal\/lesson\/(\d+)(\.ics|\/google)$/);
+    if (m) {
+      const lesson = (await getLessons(deps))?.lessons.find((l) => l.id === +m![1]);
+      const run = lesson && nextRun(lesson.day, londonDate(now));
+      if (!lesson || !run) return html(notFoundPage(), 404);
+      const venue = lesson.venueSlug ? venueBySlug(lesson.venueSlug) : undefined;
+      if (m[2] === '/google') return Response.redirect(lessonGoogleUrl(lesson, run, venue), 302);
+      return new Response(lessonIcs(lesson, run, venue, now), { headers: {
+        'content-type': 'text/calendar; charset=utf-8',
+        'content-disposition': `inline; filename="elfe-lesson-${lesson.id}.ics"`,
+        'cache-control': 'public, max-age=300',
+        'x-robots-tag': 'noindex',
+      } });
     }
 
     // One session for a calendar: .ics file (Apple, Windows apps), or a redirect to Google / Outlook's add-event page.
