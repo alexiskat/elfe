@@ -54,6 +54,7 @@ ${p.jsonLd.map(ldScript)}
 </head>
 <body>
 ${x(XMAS_SNOW)}
+<div class="skyline" aria-hidden="true"></div>
 <div class="wrap">
 <header class="site-header">
   <a class="brand" href="/">elfe${x(XMAS_BAUBLE)}</a>

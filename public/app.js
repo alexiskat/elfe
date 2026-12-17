@@ -320,6 +320,7 @@ if (form) {
           const me = { lat: coords.latitude, lng: coords.longitude };
           // a lessons centre without a position goes last, with no distance
           const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), golf: 'golf' in i.dataset, d: i.dataset.lat ? km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) : Infinity }));
+          for (const h of $$('.venue-area', form)) h.hidden = true; // sorted by distance now, not by area
           rows.sort((a, b) => a.d - b.d).forEach(({ i, label, d }) => {
             let tag = $('.km', label);
             if (!tag) { tag = document.createElement('span'); tag.className = 'km'; label.append(tag); }

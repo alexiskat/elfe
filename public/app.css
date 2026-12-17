@@ -51,7 +51,6 @@ a { color: var(--color-primary); }
 .site-header {
   display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "brand status toggle" "tagline tagline tagline" "nav nav nav";
   align-items: center; gap: 2px var(--space-md); padding: var(--space-md) 0 var(--space-sm); margin-bottom: var(--space-sm);
-  border-bottom: 1px solid var(--color-border);
 }
 .brand { grid-area: brand; justify-self: start; display: inline-flex; align-items: center; min-height: var(--tap); font-family: var(--font-mono); font-weight: 800; font-size: 1.75rem; color: var(--color-foreground); text-decoration: none; letter-spacing: -0.01em; }
 .brand::after { content: "."; color: var(--color-primary); }
@@ -105,7 +104,7 @@ a { color: var(--color-primary); }
 .pills { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 /* Lessons: 13 sports in one row that scrolls sideways (thin scrollbar on computers), padded so focus rings aren't clipped */
 fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 5px 5px 8px; margin: -5px -5px -3px; }
-.filterbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding-top: var(--space-sm); border-top: 1px solid var(--color-border); }
+.filterbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding-top: var(--space-sm); }
 .filterbar .quickfilter { flex: 1 1 16rem; min-width: 0; margin: 0; }
 
 /* Has spaces: a switch (a native checkbox with role="switch"), the whole label is the 44px target */
@@ -132,6 +131,8 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .venue-options { display: grid; max-height: 18rem; overflow: auto; padding-right: var(--space-sm); }
 .venue-options label { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--tap); cursor: pointer; }
 .venue-options input { width: 20px; height: 20px; flex: none; accent-color: var(--color-primary); }
+.venue-area { margin: var(--space-sm) 0 2px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted-foreground); }
+.venue-area:first-child { margin-top: 0; }
 .venue-options .km { margin-left: auto; padding-left: var(--space-sm); color: var(--color-muted-foreground); font-size: 0.8125rem; }
 [data-near-me] { justify-self: start; }
 [data-near-me][hidden] { display: none; }
@@ -330,6 +331,34 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
   .day > h2 { margin-top: var(--space-md); }
   .site-header:has(.xmas-sleigh) { padding-bottom: 36px; } /* December: room for the sleigh (xmas.css), so it never covers text */
 }
+
+/* Bus routes on their own line under a row's venue and room: the first 5, then +N. Route numbers in the mono face, like times. */
+.bus { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.bus::before {
+  content: ""; width: 14px; height: 14px; margin-right: 2px; background: var(--color-muted-foreground);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6v6M15 6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3M9 18h5'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3Ccircle cx='16' cy='18' r='2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6v6M15 6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3M9 18h5'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3Ccircle cx='16' cy='18' r='2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.bus b, .bus__more summary { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: 6px; font: 600 0.75rem/1.2 var(--font-mono); color: var(--color-foreground); }
+.bus__more { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.bus__more summary { list-style: none; cursor: pointer; border-style: dashed; color: var(--color-muted-foreground); }
+.bus__more summary { position: relative; }
+.bus__more summary::after { content: ""; position: absolute; inset: -6px -8px -14px; } /* ~42px tall to tap, reaching down more than up: the venue link sits above */
+.bus__more summary::-webkit-details-marker { display: none; }
+.bus__more summary:hover { color: var(--color-foreground); }
+.bus__more[open] > summary .bus__n { display: none; } /* opened: the button stays (keeps keyboard focus) as "−" */
+.bus__more[open] > summary::before { content: "−"; }
+
+/* Edinburgh's skyline (Arthur's Seat to the Castle) across the top of every page, behind the header and the day chips.
+   public/skyline.svg: drawn by Gemini as a black silhouette, traced to one path with potrace. Dusk, faint so text on it reads.
+   -webkit-mask too: Safari before 15.4 knows only that, and would show a solid block. */
+.skyline {
+  position: absolute; z-index: -1; top: 18px; left: 0; width: 100%; aspect-ratio: 1200 / 203; pointer-events: none; opacity: 0.45;
+  background: linear-gradient(to top, #3B1E5A 0%, #7A2E6E 50%, #B0475E 100%); /* top kept dark enough: muted text on it stays ≥4.5:1 */
+  -webkit-mask: url("/skyline.svg") center bottom / 100% 100% no-repeat;
+  mask: url("/skyline.svg") center bottom / 100% 100% no-repeat;
+}
+:root[data-theme="light"] .skyline { opacity: 0.16; }
 
 /* Footer */
 .site-footer { margin: var(--space-2xl) 0 var(--space-xl); color: var(--color-muted-foreground); font-size: 0.875rem; }

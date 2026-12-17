@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { venues, venueById, venueBySlug } from '../src/venues';
+import { BUS, byArea, venues, venueById, venueBySlug } from '../src/venues';
 
 it('has the 17 timetable venues and the 6 golf courses', () => {
   expect(venues.filter((v) => !v.golf).length).toBe(17);
@@ -27,4 +27,19 @@ it('every venue has finite coordinates', () => {
 
 it('two days of every venue, golf included, stays within the free plan 50-call limit', () => {
   expect(venues.length * 2).toBeLessThanOrEqual(48);
+});
+
+it('puts every venue in an area, so none falls into Other', () => {
+  const groups = byArea(venues, (v) => v.slug);
+  expect(groups.map(([a]) => a)).toEqual(['Leith & North', 'Portobello & East', 'South', 'West & South West', 'Outskirts']);
+  expect(groups.flatMap(([, vs]) => vs)).toHaveLength(venues.length);
+  expect(byArea([{ s: 'somewhere-new' }], (x) => x.s)).toEqual([['Other', [{ s: 'somewhere-new' }]]]);
+});
+
+it('only lists bus routes for real venues, as route numbers or Tram', () => {
+  for (const [slug, routes] of Object.entries(BUS)) {
+    expect(venueBySlug(slug), slug).toBeDefined();
+    expect(routes.length).toBeGreaterThan(0);
+    for (const r of routes) expect(r).toMatch(/^(\d+[A-Z]?|Tram)$/);
+  }
 });
