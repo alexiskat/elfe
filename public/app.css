@@ -9,6 +9,7 @@
 :root {
   color-scheme: dark;
   --color-primary: #22D3EE; --color-on-primary: #0B1220; /* cyan: Book, links, picked pills */
+  --color-nav: #B3001B; /* the section switcher: blood red, both themes */
   --color-ok: #34D399; --color-low: #FBBF24; --color-full: #F87171;
   --color-background: #0B1220; --color-foreground: #E2E8F0;
   --color-card: #111A2E; --color-muted: #16213A; --color-muted-foreground: #94A3B8;
@@ -67,14 +68,15 @@ a { color: var(--color-primary); }
 .theme-toggle .icon:last-child, :root[data-theme="light"] .theme-toggle .icon:first-child { display: none; }
 :root[data-theme="light"] .theme-toggle .icon:last-child { display: block; }
 .page-title { font-size: 1.375rem; margin: 0; }
-/* Sections: the timetable and lessons, as a segmented pill switcher. The current one is filled, high contrast. */
-.switcher { grid-area: nav; display: flex; margin-top: var(--space-sm); border: 1px solid var(--color-control); border-radius: 999px; background: var(--color-card); }
+/* Sections: the timetable and lessons, as a segmented pill switcher. The current one is filled blood red, so the
+   second section is hard to miss; white on --color-nav is ~6.9:1 in both themes. Red here is navigation, not a status. */
+.switcher { grid-area: nav; display: flex; gap: 4px; margin-top: var(--space-sm); padding: 3px; border: 1px solid color-mix(in srgb, var(--color-nav) 55%, var(--color-control)); border-radius: 999px; background: var(--color-muted); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-nav) 14%, transparent); }
 .switcher a {
-  flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--space-md);
-  border: 3px solid transparent; background-clip: padding-box; border-radius: 999px; /* 44px to tap, the fill inset 3px */ color: var(--color-muted-foreground); font-size: 0.875rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--space-md);
+  border-radius: 999px; color: var(--color-foreground); font-size: 0.9375rem; font-weight: 700; text-decoration: none; white-space: nowrap;
 }
-.switcher a:hover { color: var(--color-foreground); }
-.switcher a[aria-current] { background: var(--color-foreground); color: var(--color-background); }
+.switcher a:not([aria-current]):hover { background: color-mix(in srgb, var(--color-nav) 20%, transparent); }
+.switcher a[aria-current] { background: var(--color-nav); color: #FFFFFF; box-shadow: 0 2px 12px color-mix(in srgb, var(--color-nav) 50%, transparent); }
 .switcher a:focus-visible { outline-offset: 1px; border-radius: 999px; }
 .lessons-link { display: inline-flex; align-items: center; min-height: var(--tap); font-size: 0.875rem; font-weight: 700; }
 
@@ -144,8 +146,11 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
   .pills--sports::-webkit-scrollbar { display: none; }
 }
 @media (min-width: 48em) {
-  .site-header { grid-template-columns: 1fr auto auto auto; grid-template-areas: "brand status nav toggle" "tagline tagline tagline tagline"; }
+  /* status under the switcher, so the header's middle stays free for the December sleigh */
+  .site-header { grid-template-columns: 1fr auto auto; grid-template-areas: "brand nav toggle" "tagline status status"; }
+  .status { justify-self: end; }
   .switcher { margin-top: 0; }
+  .switcher a { padding: 0 22px; font-size: 1rem; }
 }
 
 /* Results head: heading, then "date · count · active filters" and Clear filters */

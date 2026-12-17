@@ -42,8 +42,10 @@
 
 /* Santa's sleigh and reindeer: in the header's empty middle on wide screens only, glides in once then rests */
 .xmas-sleigh { display: none; }
-@media (min-width: 70em) {
-  .xmas-sleigh { display: block; position: absolute; top: 4px; left: 41%; width: 370px; height: auto; pointer-events: none; overflow: visible; }
+/* Placed from the right, clear of the switcher and theme toggle (~520px), and shrunk so its left end stays past the
+   tagline (~400px): it never covers text at any width it shows. */
+@media (min-width: 80em) {
+  .xmas-sleigh { display: block; position: absolute; top: 4px; right: 540px; width: min(370px, calc(100% - 940px)); height: auto; pointer-events: none; overflow: visible; }
 }
 /* Santa's sleigh in full colour. Muted enough to sit in the header, away from the table's badges. */
 .xmas-sleigh {
