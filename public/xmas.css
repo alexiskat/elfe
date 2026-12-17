@@ -1,6 +1,6 @@
 /* Christmas layer: decorative only, loaded after app.css from 1 Dec to 6 Jan (src/render/xmas.ts). */
-:root { --xmas-berry: #B4485C; --xmas-ice: #BFDBFE; --xmas-white: #F1F5F9; --xmas-silver: #94A3B8; }
-:root[data-theme="light"] { --xmas-ice: #3B82F6; --xmas-white: #CBD5E1; --xmas-silver: #64748B; }
+:root { --xmas-berry: #B4485C; --xmas-white: #F1F5F9; --xmas-silver: #94A3B8; }
+:root[data-theme="light"] { --xmas-white: #CBD5E1; --xmas-silver: #64748B; }
 
 /* Brand dot becomes a bauble in the primary blue */
 .brand::after { content: none; }
@@ -10,15 +10,8 @@
 .xmas-bauble__hook { fill: none; stroke: var(--xmas-silver); stroke-width: 0.9; stroke-linecap: round; }
 .xmas-bauble__shine { fill: #fff; fill-opacity: .6; }
 
-/* Fairy lights hanging from the header's bottom border, in the gap above the filters */
-.site-header { position: relative; margin-bottom: var(--space-lg); }
-.xmas-lights { position: absolute; left: 0; top: calc(100% - 1px); width: 100%; height: 22px; pointer-events: none; overflow: visible; }
-.xmas-lights__wire { fill: none; stroke: var(--color-control); stroke-width: 1; }
-.xmas-bulb rect { fill: var(--color-control); }
-.xmas-bulb ellipse { fill: currentColor; }
-.xmas-bulb--a { color: var(--xmas-ice); }
-.xmas-bulb--b { color: var(--xmas-white); }
-.xmas-bulb--c { color: var(--color-primary); }
+/* The sleigh is placed against the header */
+.site-header { position: relative; }
 
 /* Snow: fixed behind all content (cards are opaque, so it only shows in the margins) */
 .xmas-snow { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; color: var(--xmas-white); }
@@ -31,13 +24,9 @@
   /* each layer drifts down exactly one pattern tile, so the loop is seamless */
   .xmas-snow__layer--near { animation: xmas-fall-near 26s linear infinite; }
   .xmas-snow__layer--far { animation: xmas-fall-far 34s linear infinite; }
-  .xmas-bulb ellipse, .xmas-bulb circle { animation: xmas-twinkle 3.2s ease-in-out infinite; }
-  .xmas-bulb--b ellipse, .xmas-bulb--b circle { animation-delay: -1.1s; }
-  .xmas-bulb--c ellipse, .xmas-bulb--c circle { animation-delay: -2.2s; }
 }
 @keyframes xmas-fall-near { to { transform: translateY(260px); } }
 @keyframes xmas-fall-far { to { transform: translateY(180px); } }
-@keyframes xmas-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .xmas-snow { display: none; } }
 
 /* Santa's sleigh and reindeer: in the header's empty middle on wide screens only, glides in once then rests */
