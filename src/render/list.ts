@@ -2,7 +2,7 @@ import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { CHIP_CATS } from '../filter';
 import { calPath } from '../ics';
-import { formatDay, formatTime } from '../time';
+import { formatDay, formatTime, londonMinutes } from '../time';
 import { venueById } from '../venues';
 import type { Chip, DayData, Slot } from '../types';
 
@@ -10,6 +10,25 @@ export const CHIP_LABEL: Record<Chip, string> = { swim: 'Swim', fitness: 'Fitnes
 export const CHIP_ICON: Record<Chip, Raw> = { swim: raw(icons.waves), fitness: raw(icons.activity), gym: raw(icons.dumbbell), golf: raw(icons.flag), kids: raw(icons.baby) };
 
 const LOW = 3; // "3 spaces left" or fewer shows as a warning badge
+
+// Time of day, split where the Morning/Afternoon/Evening time presets split it (pages.ts). Rows are grouped under these.
+export const NOON = 12, EVENING = 17;
+export type Period = 'morning' | 'afternoon' | 'evening';
+export const periodOf = (mins: number): Period => (mins >= EVENING * 60 ? 'evening' : mins >= NOON * 60 ? 'afternoon' : 'morning');
+const PERIOD_LABEL: Record<Period, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
+
+/** Rows in time order, with a divider before each time of day. app.js puts the dividers back after a re-sort. */
+export function withPeriods<T>(items: T[], mins: (x: T) => number, row: (x: T) => Raw): Raw[] {
+  const out: Raw[] = [];
+  let last: Period | null = null;
+  for (const x of items) {
+    const p = periodOf(mins(x));
+    if (p !== last) out.push(html`<li class="cards__period" data-period="${p}">${PERIOD_LABEL[p]}</li>`);
+    last = p;
+    out.push(row(x));
+  }
+  return out;
+}
 
 export function spacesLabel(s: Slot): Raw {
   if (s.spaces === null) return html`<p class="spaces spaces--drop">Drop in</p>`;
@@ -24,7 +43,7 @@ export function card(s: Slot, kinds: Chip[] = []): Raw {
   const venue = v ? html`<a href="/venues/${v.slug}">${v.name}</a>` : s.venueName;
   const kind = kinds.length > 1 ? kinds.filter((k) => s.cats.includes(CHIP_CATS[k])) : [];
   // data-* feed sorting and the text filter in the browser (public/core.js)
-  return html`<li class="card" data-venue="${s.venueId}"${geo} data-start="${s.start}" data-title="${s.title}" data-venue-name="${v?.name ?? s.venueName}" data-room="${s.room}" data-spaces="${s.spaces ?? -1}"${kind.length ? raw(` data-kind="${kind[0]}"`) : ''}>
+  return html`<li class="card" data-venue="${s.venueId}"${geo} data-start="${s.start}" data-title="${s.title}" data-venue-name="${v?.name ?? s.venueName}" data-room="${s.room}" data-spaces="${s.spaces ?? -1}" data-period="${periodOf(londonMinutes(s.start))}"${kind.length ? raw(` data-kind="${kind[0]}"`) : ''}>
   <div class="card__time"><time datetime="${s.start}">${formatTime(s.start)}</time><span class="until">–<time datetime="${s.end}">${formatTime(s.end)}</time></span></div>
   <div class="card__body">
     <h3 class="card__title">${kind.map((k) => html`<span class="kind kind--${k}">${CHIP_ICON[k]}${CHIP_LABEL[k]}</span>`)}${s.title}</h3>
@@ -33,7 +52,7 @@ export function card(s: Slot, kinds: Chip[] = []): Raw {
   </div>
   <div class="card__actions">
     ${s.book ? html`<a class="btn-book" href="${s.book}" target="_blank" rel="noopener">Book ${raw(icons.external)}</a>` : ''}
-    <a class="link-details" href="${s.details}" target="_blank" rel="noopener">Details</a>
+    <a class="btn-outline" href="${s.details}" target="_blank" rel="noopener">Details</a>
     <a class="btn-cal" href="${calPath(s)}" aria-label="Add ${s.title} at ${formatTime(s.start)} to your calendar" title="Add to calendar">${raw(icons.calendar)}</a>
   </div>
 </li>`;
@@ -41,12 +60,12 @@ export function card(s: Slot, kinds: Chip[] = []): Raw {
 
 // Column headings for the computer (departure-board) view; a "Sort" row on phones.
 // Plain text until app.js turns each data-sort span into a sort button.
-const TABLE_HEAD = raw('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue</span><span data-sort="room">Room</span><span data-sort="spaces">Spaces</span><span class="cards__actions-head">Actions</span></li>');
+const TABLE_HEAD = raw('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Activity</span><span data-sort="venue">Venue &amp; room</span><span data-sort="spaces">Spaces</span><span class="cards__actions-head">Actions</span></li>');
 
 /** One day's rows. Also served alone at /_frag/day/{date}, for days the browser loads itself. */
 export const daySection = (date: string, slots: Slot[], heading: boolean, kinds: Chip[] = []): Raw => html`<section class="day" data-date="${date}">
 ${heading ? html`<h2>${formatDay(date)}</h2>` : html`<h2 class="visually-hidden">${formatDay(date)}</h2>`}
-<ul class="cards">${TABLE_HEAD}${slots.map((s) => card(s, kinds))}</ul>
+<ul class="cards">${TABLE_HEAD}${withPeriods(slots, (s) => londonMinutes(s.start), (s) => card(s, kinds))}</ul>
 </section>`;
 
 export function staleBanner(days: DayData[]): Raw {
@@ -65,7 +84,7 @@ export function freshness(days: Pick<DayData, 'fetchedAt'>[], now: Date): string
 }
 
 /** Type-to-filter box above results. Hidden until app.js wires it up. */
-export const quickFilter = (placeholder = 'Filter these results, e.g. aqua or leith'): Raw => html`<div class="quickfilter" hidden>
+export const quickFilter = (placeholder = 'Filter sessions, venues, activities…'): Raw => html`<div class="quickfilter" hidden>
   <label class="visually-hidden" for="qf">Filter these results</label>
   ${raw(icons.search)}
   <input id="qf" type="search" placeholder="${placeholder}" autocomplete="off" enterkeyhint="search">

@@ -1,7 +1,7 @@
 // Lessons & coaching filters: what the visitor asked to see on /lessons, parsed from the URL.
 // Classes repeat weekly for a term, so there are weekdays but no dates. The page opens on today's weekday.
 import { SPORTS, type Age, type Lesson } from './coaching';
-import { formatDay, londonDate } from './time';
+import { addDays, formatDay, londonDate } from './time';
 import { hour, list } from './view';
 
 export const AGES: Age[] = ['under5', 'junior', 'adult'];
@@ -103,6 +103,20 @@ export const TERMS: [start: string, end: string][] = [
 
 const termRange = ([s, e]: [string, string]) =>
   `${formatDay(s)}${s.slice(0, 4) !== e.slice(0, 4) ? ` ${s.slice(0, 4)}` : ''} – ${formatDay(e)} ${e.slice(0, 4)}`;
+
+/**
+ * For a calendar: a class's next date on or after `today` that falls in a known term, and that term's last day
+ * (the weekly repeat stops there). null when no term is known, so no open-ended repeat is ever offered.
+ */
+export function nextRun(day: number, today: string): { date: string; until: string } | null {
+  for (const [start, end] of TERMS) {
+    if (end < today) continue;
+    const from = start > today ? start : today;
+    const date = addDays(from, (day - new Date(from + 'T00:00:00Z').getUTCDay() + 7) % 7);
+    if (date <= end) return { date, until: end };
+  }
+  return null;
+}
 
 /** "This term: … Next term: …" for a London date (YYYY-MM-DD); either part left out when unknown. */
 export function termLine(today: string): string {

@@ -9,7 +9,7 @@ const dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'sho
 export const londonDate = (now: Date): string => ymd.format(now);
 
 // Date arithmetic on plain calendar dates, done in UTC so DST never shifts the day.
-const addDays = (date: string, n: number): string => {
+export const addDays = (date: string, n: number): string => {
   const t = new Date(date + 'T00:00:00Z');
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);

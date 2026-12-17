@@ -1,4 +1,5 @@
 // One session as an iCalendar (RFC 5545) file: opens in Apple Calendar, Google Calendar and Outlook.
+import { aboutUrl, BOOK_URL, type Lesson } from './coaching';
 import { londonDate } from './time';
 import type { Slot, Venue } from './types';
 
@@ -61,4 +62,51 @@ export function ics(s: Slot, venue: Venue | undefined, now: Date): string {
     'END:VCALENDAR',
   ];
   return lines.map((l) => fold(safe(l))).join('\r\n') + '\r\n';
+}
+
+// Lessons: a class repeats weekly through the term, so its calendar event does too, in Edinburgh local time.
+// Built from the class's public fields only (name, venue, times): no teacher data exists on a Lesson.
+const TZ = 'Europe/London';
+const VTIMEZONE = [
+  'BEGIN:VTIMEZONE', `TZID:${TZ}`,
+  'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'TZNAME:BST', 'DTSTART:19700329T010000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+  'BEGIN:STANDARD', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0000', 'TZNAME:GMT', 'DTSTART:19701025T020000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+  'END:VTIMEZONE',
+];
+export interface Run { date: string; until: string } // lessons.ts nextRun: first date, last day of term
+const local = (date: string, hhmm: string) => `${date.replace(/-/g, '')}T${hhmm.replace(':', '')}00`; // 20261217T091500
+const weekly = (r: Run) => `RRULE:FREQ=WEEKLY;UNTIL=${r.until.replace(/-/g, '')}T235959Z`;
+const lessonPlace = (l: Lesson, venue?: Venue) => [l.venue, venue?.address, venue?.postcode].filter(Boolean).join(', ');
+const lessonAbout = (l: Lesson) => `Weekly until the end of term.\nBook or join the waiting list: ${BOOK_URL}\nAbout these classes: ${aboutUrl(l)}\nAdded from elfe.cc.`;
+
+/** "/cal/lesson/7207.ics"; "/google" instead of ".ics" opens Google Calendar. */
+export const lessonCalPath = (l: Lesson): string => `/cal/lesson/${l.id}.ics`;
+
+export function lessonGoogleUrl(l: Lesson, r: Run, venue?: Venue): string {
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: l.name, dates: `${local(r.date, l.start)}/${local(r.date, l.end)}`, ctz: TZ, recur: weekly(r), details: lessonAbout(l), location: lessonPlace(l, venue) });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+
+export function lessonIcs(l: Lesson, r: Run, venue: Venue | undefined, now: Date): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//elfe.cc//lessons//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...VTIMEZONE,
+    'BEGIN:VEVENT',
+    `UID:lesson-${l.id}-${r.date.replace(/-/g, '')}@elfe.cc`,
+    `DTSTAMP:${stamp(now.toISOString())}`,
+    `DTSTART;TZID=${TZ}:${local(r.date, l.start)}`,
+    `DTEND;TZID=${TZ}:${local(r.date, l.end)}`,
+    weekly(r),
+    `SUMMARY:${text(l.name)}`,
+    `LOCATION:${text(lessonPlace(l, venue))}`,
+    `DESCRIPTION:${text(lessonAbout(l))}`,
+    `URL:${aboutUrl(l)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return lines.map((x) => fold(safe(x))).join('\r\n') + '\r\n';
 }

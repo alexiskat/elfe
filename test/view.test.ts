@@ -10,7 +10,7 @@ const rcp = venueBySlug('royal-commonwealth-pool')!;
 
 describe('parseView', () => {
   it('/ is today + swimming', () => {
-    expect(view('/')).toEqual({ days: ['2026-12-16'], what: ['swim'], kids: false, from: null, to: null, venues: [] });
+    expect(view('/')).toEqual({ days: ['2026-12-16'], what: ['swim'], kids: false, from: null, to: null, venues: [], spaces: false });
   });
   it('the indexed paths set days and activity', () => {
     expect(view('/today')).toMatchObject({ days: ['2026-12-16'], what: [] });
@@ -25,7 +25,7 @@ describe('parseView', () => {
   });
   it('a venue path is that venue, the whole week, everything (golf courses: golf)', () => {
     const week = ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22'];
-    expect(view('/venues/royal-commonwealth-pool')).toEqual({ days: week, what: [], kids: false, from: null, to: null, venues: [rcp] });
+    expect(view('/venues/royal-commonwealth-pool')).toEqual({ days: week, what: [], kids: false, from: null, to: null, venues: [rcp], spaces: false });
     expect(view('/venues/royal-commonwealth-pool/swim')).toMatchObject({ what: ['swim'], venues: [rcp] });
     expect(view('/venues/royal-commonwealth-pool/kids')).toMatchObject({ what: [], kids: true });
     expect(view('/venues/braid-hills-golf-course')).toMatchObject({ what: ['golf'], venues: [venueBySlug('braid-hills-golf-course')] });
@@ -36,7 +36,7 @@ describe('parseView', () => {
   });
   it('reads your example: Mon, Wed, Fri kids swimming after 12:00', () => {
     expect(view('/', 'days=mon,wed,fri&what=swim&who=kids&from=12')).toEqual({
-      days: ['2026-12-16', '2026-12-18', '2026-12-21'], what: ['swim'], kids: true, from: 12, to: null, venues: [],
+      days: ['2026-12-16', '2026-12-18', '2026-12-21'], what: ['swim'], kids: true, from: 12, to: null, venues: [], spaces: false,
     });
   });
   it('reads a plain form submit (repeated params and the empty hidden fields)', () => {
@@ -92,6 +92,18 @@ describe('matchSlot', () => {
   it('venues are any-of', () => {
     expect(matchSlot(s(), v('venue=royal-commonwealth-pool'))).toBe(true);
     expect(matchSlot(s({ venueId: 1 }), v('venue=royal-commonwealth-pool'))).toBe(false);
+  });
+  it('Has spaces hides full sessions only: drop-ins (no count) stay', () => {
+    expect(view('/', 'spaces=1').spaces).toBe(true);
+    expect(view('/', 'spaces=yes').spaces).toBe(false);
+    expect(matchSlot(s({ spaces: 0 }), v('spaces=1'))).toBe(false);
+    expect(matchSlot(s({ spaces: 1 }), v('spaces=1'))).toBe(true);
+    expect(matchSlot(s({ spaces: null }), v('spaces=1'))).toBe(true); // drop in
+    expect(matchSlot(s({ spaces: 0 }), v(''))).toBe(true);
+  });
+  it('Has spaces goes in the URL', () => {
+    expect(viewQuery(view('/', 'spaces=1'), wed)).toBe('spaces=1');
+    expect(viewPath(view('/venues/royal-commonwealth-pool', 'spaces=1'), wed)).toBe('/venues/royal-commonwealth-pool?spaces=1');
   });
 });
 

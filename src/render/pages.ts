@@ -7,10 +7,10 @@ import { fetchPlan, MAIN_VENUES, matchSlot, viewPath, viewQuery, WHATS, type Vie
 import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
-import { CHIP_ICON, CHIP_LABEL, daySection, freshness, quickFilter, staleBanner } from './list';
+import { CHIP_ICON, CHIP_LABEL, daySection, EVENING, freshness, NOON, quickFilter, staleBanner } from './list';
 
 const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions', golf: 'Golf tee times' };
-const PRESETS = { morning: [null, 12], afternoon: [12, 17], evening: [17, null] } as const;
+const PRESETS = { morning: [null, NOON], afternoon: [NOON, EVENING], evening: [EVENING, null] } as const; // also the rows' time-of-day dividers
 const pad = (h: number) => String(h).padStart(2, '0') + ':00';
 const href = (v: View, now: Date) => { const q = viewQuery(v, now); return q ? `/?${q}` : '/'; };
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -48,6 +48,7 @@ function tags(v: View): Raw[] {
   if (v.kids) out.push('Kids');
   if (v.from !== null || v.to !== null) out.push(timeLabel(v));
   if (v.venues.length) out.push(venueLabel(v));
+  if (v.spaces) out.push('Has spaces');
   // type tags take their row colour (app.css .kind--*)
   return [...v.what.map((w) => html`<span class="tag tag--kind kind--${w}">${CHIP_LABEL[w]}</span>`), ...out.map((t) => html`<span class="tag">${t}</span>`)];
 }
@@ -67,10 +68,22 @@ export const timeDropdown = (v: Pick<View, 'from' | 'to'>): Raw => html`<details
   </div>
 </details>`;
 
-/** Save filters (app.js reveals it). Shared with the lessons page, which saves under its own key. */
+/** Save view (app.js reveals it). Shared with the lessons page, which saves under its own key. */
 export const savedBox = (): Raw => html`<div class="saved" data-saved hidden>
-  <button type="button" class="chip" data-save title="elfe opens with these filters next time. The day always starts at today.">${raw(icons.bookmark)}${raw(icons.bookmarkCheck)}<span data-save-label>Save filters</span></button>
-  <button type="button" class="link-details" data-forget hidden>Reset saved</button>
+  <button type="button" class="chip" data-save title="elfe opens with these filters next time. The day always starts at today.">${raw(icons.bookmark)}${raw(icons.bookmarkCheck)}<span data-save-label>Save view</span></button>
+  <button type="button" class="link-details" data-forget aria-label="Reset saved view" hidden>Reset</button>
+</div>`;
+
+/** "Has spaces" as a switch: hides full sessions; drop-ins and unknown counts stay. Shared with the lessons page. */
+export const spacesSwitch = (checked: boolean): Raw => html`<label class="switch"><input type="checkbox" role="switch" name="spaces" value="1"${checked ? raw(' checked') : ''}><span class="switch__track" aria-hidden="true"></span>Has spaces</label>`;
+
+/** The third filter row: dropdowns, Has spaces, the text filter, then Save view on the right. */
+export const filterBar = (p: { dropdowns: Raw[]; spaces: boolean; placeholder?: string; noun: string }): Raw => html`<div class="filterbar">
+${p.dropdowns}
+${spacesSwitch(p.spaces)}
+${quickFilter(p.placeholder)}
+${savedBox()}
+<noscript><button class="btn-book" type="submit">Show ${p.noun}</button></noscript>
 </div>`;
 
 /** The filter form. A plain GET form to "/", so it works without JS; app.js makes it live. */
@@ -81,7 +94,7 @@ function filters(v: View, now: Date): Raw {
   return html`<form class="filters" action="/" method="get" data-filters>
 <input type="hidden" name="days" value=""><input type="hidden" name="what" value="">
 <fieldset class="pills pills--days"><legend class="visually-hidden">Days</legend>
-${weekDays(now).map((d) => html`<label class="chip chip--check"><input type="checkbox" name="days" value="${d.key}"${weekend.includes(d.date) ? raw(' data-weekend') : ''}${on(v.days.includes(d.date))}><span>${d.label}</span></label>`)}
+${weekDays(now).map((d, i) => html`<label class="chip chip--check"><input type="checkbox" name="days" value="${d.key}"${weekend.includes(d.date) ? raw(' data-weekend') : ''}${on(v.days.includes(d.date))}><span>${i ? d.label : html`Today<span class="chip__date"> (${formatDay(d.date).replace(/ \w+$/, '')})</span>`}</span></label>`)}
 <a class="chip chip--shortcut" href="${href({ ...v, days: weekend }, now)}" data-weekend-link${current(same(v.days, weekend))}>Weekend</a>
 </fieldset>
 <fieldset class="pills"><legend class="visually-hidden">Activity</legend>
@@ -89,18 +102,13 @@ ${WHATS.map((w) => html`<label class="chip chip--check"><input type="checkbox" n
 <label class="chip chip--check"><input type="checkbox" name="who" value="kids"${on(v.kids)}><span>${CHIP_ICON.kids}Kids</span></label>
 <a class="chip" href="${href({ ...v, what: [], kids: false }, now)}" data-all${current(!v.what.length && !v.kids)}>All</a>
 </fieldset>
-<div class="filterbar">
-${timeDropdown(v)}
-<details class="dropdown">
+${filterBar({ spaces: v.spaces, noun: 'sessions', dropdowns: [timeDropdown(v), html`<details class="dropdown">
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v)}</span>${raw(icons.chevron)}</summary>
   <div class="dropdown__panel">
     <button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
     <div class="venue-options">${venues.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${x.golf ? ' data-golf' : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}</div>
   </div>
-</details>
-${savedBox()}
-<noscript><button class="btn-book" type="submit">Show sessions</button></noscript>
-</div>
+</details>`] })}
 </form>`;
 }
 
@@ -199,7 +207,6 @@ export function homePage(p: { view: View; days: DayData[]; now: Date; path: stri
     status: freshness(p.days, p.now),
     body: html`${p.venue ? venueCard(p.venue) : ''}
 ${filters(p.view, p.now)}
-${quickFilter()}
 <p class="visually-hidden" aria-live="polite" data-announce></p>
 ${resultsArea(p)}`,
   });

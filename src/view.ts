@@ -14,13 +14,14 @@ export interface View {
   from: number | null; // hour, inclusive
   to: number | null;   // hour, exclusive
   venues: Venue[];     // empty = all venues
+  spaces: boolean;     // Has spaces: hide full sessions (drop-ins and unknown counts stay)
 }
 
 const isWindow = (s: string): s is WindowName => s === 'today' || s === 'tomorrow' || s === 'weekend';
 export const list = (q: URLSearchParams, name: string) => q.getAll(name).flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean);
 export const hour = (v: string | null) => (v !== null && /^\d{1,2}$/.test(v) && +v <= 23 ? +v : null);
 
-export const defaultView = (now: Date): View => ({ days: [weekDays(now)[0].date], what: ['swim'], kids: false, from: null, to: null, venues: [] });
+export const defaultView = (now: Date): View => ({ days: [weekDays(now)[0].date], what: ['swim'], kids: false, from: null, to: null, venues: [], spaces: false });
 
 /** null when the path is not a timetable page (a window, a venue, or either with a chip). */
 export function parseView(pathname: string, q: URLSearchParams, now: Date): View | null {
@@ -57,6 +58,7 @@ export function parseView(pathname: string, q: URLSearchParams, now: Date): View
   if (q.has('who')) v.kids = q.get('who') === 'kids';
   if (q.has('from')) v.from = hour(q.get('from'));
   if (q.has('to')) v.to = hour(q.get('to'));
+  if (q.has('spaces')) v.spaces = q.get('spaces') === '1';
   if (q.has('venue')) v.venues = [...new Set(list(q, 'venue').map(venueBySlug).filter((x): x is Venue => !!x))]; // once each: at most 23 venues, so the upstream call budget holds
   return v;
 }
@@ -72,6 +74,7 @@ export function viewQuery(v: View, now: Date, base: View = defaultView(now)): st
   if (v.from !== null) out.push(`from=${v.from}`);
   if (v.to !== null) out.push(`to=${v.to}`);
   if (!same(v.venues, base.venues)) out.push('venue=' + v.venues.map((x) => x.slug).join(','));
+  if (v.spaces) out.push('spaces=1');
   return out.join('&');
 }
 
@@ -95,6 +98,7 @@ export function matchSlot(s: Slot, v: View): boolean {
   if (v.from !== null && mins < v.from * 60) return false;
   if (v.to !== null && mins >= v.to * 60) return false;
   if (v.venues.length && !v.venues.some((x) => x.postId === s.venueId)) return false;
+  if (v.spaces && s.spaces === 0) return false;
   return true;
 }
 
