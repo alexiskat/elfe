@@ -106,7 +106,7 @@ ${filterBar({ spaces: v.spaces, noun: 'sessions', dropdowns: [timeDropdown(v), h
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v)}</span>${raw(icons.chevron)}</summary>
   <div class="dropdown__panel">
     <button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
-    <div class="venue-options">${byArea(venues, (x) => x.slug).map(([area, xs]) => html`<p class="venue-group">${area}</p>${xs.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${x.golf ? ' data-golf' : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}`)}</div>
+    <div class="venue-options">${byArea(venues, (x) => x.slug).map(([area, xs]) => html`<p class="venue-area">${area}</p>${xs.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${x.golf ? ' data-golf' : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}`)}</div>
   </div>
 </details>`] })}
 </form>`;

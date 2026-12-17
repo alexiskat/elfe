@@ -131,8 +131,8 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .venue-options { display: grid; max-height: 18rem; overflow: auto; padding-right: var(--space-sm); }
 .venue-options label { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--tap); cursor: pointer; }
 .venue-options input { width: 20px; height: 20px; flex: none; accent-color: var(--color-primary); }
-.venue-group { margin: var(--space-sm) 0 2px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted-foreground); }
-.venue-group:first-child { margin-top: 0; }
+.venue-area { margin: var(--space-sm) 0 2px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted-foreground); }
+.venue-area:first-child { margin-top: 0; }
 .venue-options .km { margin-left: auto; padding-left: var(--space-sm); color: var(--color-muted-foreground); font-size: 0.8125rem; }
 [data-near-me] { justify-self: start; }
 [data-near-me][hidden] { display: none; }
@@ -342,6 +342,8 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .bus b, .bus__more summary { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: 6px; font: 600 0.75rem/1.2 var(--font-mono); color: var(--color-foreground); }
 .bus__more { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .bus__more summary { list-style: none; cursor: pointer; border-style: dashed; color: var(--color-muted-foreground); }
+.bus__more summary { position: relative; }
+.bus__more summary::after { content: ""; position: absolute; inset: -6px -8px -14px; } /* ~42px tall to tap, reaching down more than up: the venue link sits above */
 .bus__more summary::-webkit-details-marker { display: none; }
 .bus__more summary:hover { color: var(--color-foreground); }
 .bus__more[open] summary { display: none; } /* opened: the rest of the routes take its place */

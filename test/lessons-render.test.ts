@@ -153,7 +153,7 @@ describe('rows', () => {
   it('groups the venue dropdown by area, lessons-only centres included', () => {
     const w = page(ALL);
     const opts = w.slice(w.indexOf('data-venue-label'), w.indexOf('</details>', w.indexOf('data-venue-label'))); // not the levels list
-    const groups = [...opts.matchAll(/<p class="venue-group">([^<]+)<\/p>/g)].map((m) => m[1]);
+    const groups = [...opts.matchAll(/<p class="venue-area">([^<]+)<\/p>/g)].map((m) => m[1]);
     expect(groups.length).toBeGreaterThan(1);
     expect(groups).not.toContain('Other'); // every centre in the fixture has an area
     expect(opts.indexOf('Portobello &amp; East')).toBeLessThan(opts.indexOf('value="tumbles-at-portobello"') >>> 0);

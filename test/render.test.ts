@@ -38,7 +38,7 @@ describe('cards', () => {
   });
   it('groups the venue dropdown by area', () => {
     const opts = swimToday.slice(swimToday.indexOf('class="venue-options"'));
-    expect(opts).toMatch(/^class="venue-options"><p class="venue-group">Leith &amp; North<\/p><label><input type="checkbox" name="venue" value="ainslie-park-leisure-centre"/);
+    expect(opts).toMatch(/^class="venue-options"><p class="venue-area">Leith &amp; North<\/p><label><input type="checkbox" name="venue" value="ainslie-park-leisure-centre"/);
     expect(opts.indexOf('Portobello &amp; East')).toBeLessThan(opts.indexOf('value="portobello-swim-centre"'));
   });
   it('server-renders every matching session, no script needed', () => {
