@@ -94,7 +94,6 @@ document.addEventListener('click', (e) => {
 /* Sorting (column headings) and the text filter. Rows are filtered on the server; these only reorder and narrow. */
 let view = readSort(location.search);
 let syncSaved = () => {}; // set up with the filter form, below
-const SORT_LABEL = { time: 'time', title: 'activity', venue: 'venue', room: 'room', spaces: 'spaces' };
 
 function upgradeHeads(root = document) {
   for (const span of $$('.cards__head span[data-sort]', root)) {
@@ -109,7 +108,7 @@ function upgradeHeads(root = document) {
     const on = b.dataset.sort === view.sort;
     b.setAttribute('aria-pressed', String(on));
     b.dataset.dir = on ? view.dir : '';
-    b.setAttribute('aria-label', `Sort by ${SORT_LABEL[b.dataset.sort]}, ${on && view.dir === 'asc' ? 'descending' : 'ascending'}`);
+    b.setAttribute('aria-label', `Sort by ${b.textContent.toLowerCase()}, ${on && view.dir === 'asc' ? 'descending' : 'ascending'}`);
   }
 }
 
@@ -179,7 +178,7 @@ async function fillPending(t) {
   const n = $$('#results li.card').length;
   const count = $('[data-count]');
   if (count?.textContent === '…') count.textContent = String(n);
-  if (!n && !$('#results .day')) $('#results')?.insertAdjacentHTML('beforeend', EMPTY);
+  if (!n && !$('#results .day, #results .empty')) $('#results')?.insertAdjacentHTML('beforeend', EMPTY);
   apply();
 }
 
@@ -189,17 +188,28 @@ fillPending(token);
 
 /* The filter form: every change swaps in server-rendered results without a page load. */
 const form = $('[data-filters]');
+// Lessons on a phone: the sports scroll sideways, so bring the chosen one into view.
+const sports = $('.pills--sports'), sport = sports && $('input:checked', sports)?.closest('label'); // the first ticked
+if (sports && sport) sports.scrollLeft = sport.offsetLeft - sports.offsetLeft - 16;
 if (form) {
   const boxes = (name) => $$(`input[name="${name}"]`, form);
 
   // Keep the shortcut pills honest, and never leave zero days ticked (the server would show today anyway).
-  const syncPills = () => {
+  // Lessons: one to three sports; at three the rest are disabled and a hint says why.
+  const MAX_SPORTS = 3; // src/lessons.ts
+  const syncPills = (changed) => {
     const days = boxes('days').filter((i) => i.type === 'checkbox');
-    if (!days.some((i) => i.checked)) days[0].checked = true;
-    const weekend = days.every((i) => i.checked === i.hasAttribute('data-weekend'));
-    $('[data-weekend-link]', form).toggleAttribute('aria-current', weekend);
+    if (!days.some((i) => i.checked)) (days.find((i) => i.hasAttribute('data-today')) ?? days[0]).checked = true;
+    $('[data-weekend-link]', form)?.toggleAttribute('aria-current', days.every((i) => i.checked === i.hasAttribute('data-weekend')));
+    $('[data-every-day]', form)?.toggleAttribute('aria-current', days.every((i) => i.checked));
     const all = !boxes('what').some((i) => i.checked) && !boxes('who').some((i) => i.checked);
-    $('[data-all]', form).toggleAttribute('aria-current', all);
+    $('[data-all]', form)?.toggleAttribute('aria-current', all);
+    const sports = boxes('sport');
+    if (!sports.length) return;
+    if (!sports.some((i) => i.checked)) (changed?.name === 'sport' ? changed : sports[0]).checked = true;
+    const full = sports.filter((i) => i.checked).length >= MAX_SPORTS;
+    for (const i of sports) i.disabled = full && !i.checked;
+    $('[data-sport-limit]', form).hidden = !full;
   };
 
   async function refresh() {
@@ -207,7 +217,7 @@ if (form) {
     const results = $('#results');
     results?.setAttribute('aria-busy', 'true');
     try {
-      const r = await fetch('/_frag/results?' + new URLSearchParams(new FormData(form)));
+      const r = await fetch(`${form.dataset.frag ?? '/_frag/results'}?${new URLSearchParams(new FormData(form))}`);
       if (!r.ok) throw new Error(String(r.status));
       const html = await r.text();
       if (t !== token) return;
@@ -219,8 +229,10 @@ if (form) {
       return;
     }
     const res = $('#results');
-    $('[data-time-label]', form).textContent = res.dataset.timeLabel;
-    $('[data-venue-label]', form).textContent = res.dataset.venueLabel;
+    for (const k of ['time', 'venue', 'level']) { const el = $(`[data-${k}-label]`, form); if (el) el.textContent = res.dataset[`${k}Label`]; }
+    // Lessons: a new sport brings its own levels (only then, so a ticked level keeps focus).
+    const levels = $('#results-area template[data-levels]'), panel = $('[data-levels]', form);
+    if (levels && panel && levels.dataset.sport !== panel.dataset.sport) { panel.replaceChildren(levels.content.cloneNode(true)); panel.dataset.sport = levels.dataset.sport; }
     document.title = `${$('#results-area h1').textContent} | elfe`;
     const status = $('[data-status]');
     if (status) status.textContent = res.dataset.updated;
@@ -230,17 +242,17 @@ if (form) {
     syncSaved();
     const said = $('[data-announce]'); // outside #results-area, so screen readers hear each filter change
     const n = $('#results-area [data-count]')?.textContent;
-    if (said) said.textContent = `${$('#results-area h1').textContent}. ${n && n !== '…' ? `${n} sessions.` : 'Loading.'}`;
+    if (said) said.textContent = `${$('#results-area h1').textContent}. ${n && n !== '…' ? `${n} ${form.dataset.noun ?? 'sessions'}.` : 'Loading.'}`;
     fillPending(t);
   }
 
   let timer;
-  const schedule = () => { syncPills(); clearTimeout(timer); timer = setTimeout(refresh, 150); };
+  const schedule = (changed) => { syncPills(changed); clearTimeout(timer); timer = setTimeout(refresh, 150); };
 
   form.addEventListener('change', (e) => {
     const t = e.target;
     if (t.type === 'checkbox' && t.checked && ['days', 'what', 'who'].includes(t.name)) hit('filter', `${t.name}:${t.value}`);
-    schedule();
+    schedule(t);
   });
   form.addEventListener('submit', (e) => { e.preventDefault(); refresh(); });
   form.addEventListener('click', (e) => {
@@ -249,6 +261,10 @@ if (form) {
       e.preventDefault();
       hit('filter', 'weekend');
       for (const i of boxes('days')) if (i.type === 'checkbox') i.checked = i.hasAttribute('data-weekend');
+      schedule();
+    } else if (t.closest('[data-every-day]')) {
+      e.preventDefault();
+      for (const i of boxes('days')) i.checked = true;
       schedule();
     } else if (t.closest('[data-all]')) {
       e.preventDefault();
@@ -291,11 +307,12 @@ if (form) {
         ({ coords }) => {
           near.removeAttribute('aria-busy');
           const me = { lat: coords.latitude, lng: coords.longitude };
-          const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), golf: 'golf' in i.dataset, d: km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) }));
+          // a lessons centre without a position goes last, with no distance
+          const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), golf: 'golf' in i.dataset, d: i.dataset.lat ? km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) : Infinity }));
           rows.sort((a, b) => a.d - b.d).forEach(({ i, label, d }) => {
             let tag = $('.km', label);
             if (!tag) { tag = document.createElement('span'); tag.className = 'km'; label.append(tag); }
-            tag.textContent = `${d.toFixed(1)} km`;
+            tag.textContent = d < Infinity ? `${d.toFixed(1)} km` : '';
             label.parentElement.append(label);
             i.checked = false;
           });
@@ -310,15 +327,16 @@ if (form) {
 }
 
 /* Save filters: activity, kids, time, venues and the text filter, kept on this device (localStorage, no cookie).
-   The day is never saved. The boot script in layout.ts opens the front page with them on the next visit. */
+   The day is never saved. The boot script in layout.ts opens the front page with them on the next visit.
+   /lessons saves sports, levels, time, venues and Has spaces under its own key (the form's data-saved-key). */
 (() => {
   const box = $('[data-saved]');
   if (!form || !box) return;
-  const KEY = 'elfe.saved';
+  const KEY = form.dataset.savedKey ?? 'elfe.saved'; // each page saves its own (lessons: elfe.saved.lessons)
   const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   try { localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test'); } catch { return; } // private mode, storage off: no button
   const save = $('[data-save]', box), label = $('[data-save-label]', box), forget = $('[data-forget]', box);
-  const current = () => savedQuery([...new FormData(form)], view.q);
+  const current = () => savedQuery([...new FormData(form)], view.q, form.dataset.savedAlways);
   const say = (text) => { const s = $('[data-announce]'); if (s) s.textContent = text; };
   syncSaved = () => {
     const saved = read();

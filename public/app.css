@@ -12,6 +12,7 @@
   --color-card: #111A2E; --color-muted: #16213A; --color-muted-foreground: #94A3B8;
   --color-border: #243150; --color-control: #5B6E91; --color-ring: #93C5FD; /* control: ≥3:1 edges */
   --color-swim: #22D3EE; --color-fitness: #F472B6; --color-gym: #A78BFA; --color-golf: #A3E635; /* row types; clear of the spaces colours */
+  --sport-swimming: #22D3EE; --sport-diving: #38BDF8; --sport-football: #2DD4BF; --sport-tennis: #A3E635; --sport-netball: #DCE35B; --sport-basketball: #FB923C; --sport-badminton: #60A5FA; --sport-judo: #818CF8; --sport-athletics: #A78BFA; --sport-dance: #C084FC; --sport-trampoline: #E879F9; --sport-gymnastics: #F472B6; --sport-multi-activity: #94A3B8; /* lessons: one per sport, clear of the spaces colours; always shown with icon + name */
   --font-heading: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --font-body: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --space-xs: 4px; --space-sm: 8px; --space-md: 16px; --space-lg: 24px; --space-xl: 32px; --space-2xl: 48px;
@@ -26,6 +27,7 @@
   --color-card: #FFFFFF; --color-muted: #F1F5FD; --color-muted-foreground: #475569;
   --color-border: #D5E1F7; --color-control: #7B8CAD; --color-ring: #2563EB;
   --color-swim: #0E7490; --color-fitness: #BE185D; --color-gym: #6D28D9; --color-golf: #4D7C0F; /* ≥4.5:1 on white */
+  --sport-swimming: #0E7490; --sport-diving: #0369A1; --sport-football: #0F766E; --sport-tennis: #4D7C0F; --sport-netball: #6B6F0E; --sport-basketball: #C2410C; --sport-badminton: #1D4ED8; --sport-judo: #4338CA; --sport-athletics: #6D28D9; --sport-dance: #7E22CE; --sport-trampoline: #A21CAF; --sport-gymnastics: #BE185D; --sport-multi-activity: #475569; /* ≥4.5:1 on white */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -43,7 +45,7 @@ a { color: var(--color-primary); }
 
 /* Header: brand and tagline left; data freshness and theme toggle right */
 .site-header {
-  display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "brand status toggle" "tagline tagline tagline";
+  display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "brand status toggle" "tagline tagline tagline" "nav nav nav";
   align-items: center; gap: 2px var(--space-md); padding: var(--space-lg) 0 var(--space-md); margin-bottom: var(--space-md);
   border-bottom: 1px solid var(--color-border);
 }
@@ -62,6 +64,12 @@ a { color: var(--color-primary); }
 .theme-toggle .icon:last-child, :root[data-theme="light"] .theme-toggle .icon:first-child { display: none; }
 :root[data-theme="light"] .theme-toggle .icon:last-child { display: block; }
 .page-title { font-size: 1.375rem; margin: 0; }
+/* Sections: the timetable and lessons. Text links, the current one underlined. */
+.site-nav { grid-area: nav; display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
+.site-nav a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--color-muted-foreground); font-weight: 700; text-decoration: none; }
+.site-nav a:hover { color: var(--color-foreground); }
+.site-nav a[aria-current] { color: var(--color-foreground); text-decoration: underline 2px var(--color-primary); text-underline-offset: 6px; }
+.lessons-link { display: inline-flex; align-items: center; min-height: var(--tap); font-size: 0.875rem; font-weight: 700; }
 
 /* Save filters (app.js): right of the time and venue dropdowns. A filled bookmark once these exact filters are saved. */
 .saved { display: flex; align-items: center; gap: var(--space-sm); margin-left: auto; }
@@ -112,6 +120,12 @@ a { color: var(--color-primary); }
   .pills--days .chip { padding: 0 var(--space-sm); }
   .dropdown { position: static; }
   .dropdown__panel { left: 0; right: 0; width: auto; min-width: 0; max-width: none; }
+  /* Lessons: 13 sports in one row that scrolls sideways, not five rows of chips */
+  .pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--space-md)); padding: 2px var(--space-md) 4px; scroll-padding-inline: var(--space-md); }
+  .pills--sports::-webkit-scrollbar { display: none; }
+}
+@media (min-width: 48em) {
+  .site-header { grid-template-areas: "brand status toggle" "tagline nav nav"; }
 }
 
 /* Results head: heading, then "date · count · active filters" and Clear filters */
@@ -151,12 +165,33 @@ a { color: var(--color-primary); }
 .kind--gym, .card[data-kind="gym"], .chip--check:has(input[value="gym"]) { --kind: var(--color-gym); }
 .kind--golf, .card[data-kind="golf"], .chip--check:has(input[value="golf"]) { --kind: var(--color-golf); }
 .card[data-kind] { box-shadow: inset 4px 0 0 var(--kind); }
+/* Lessons: each sport has its own colour, like the timetable's four types; a sport added later falls back to muted */
+.kind--sport { --kind: var(--color-muted-foreground); min-width: 0; }
+.card[data-kind="swimming"], .kind[data-sport="swimming"], .chip--check:has(input[name="sport"][value="swimming"]) { --kind: var(--sport-swimming); }
+.card[data-kind="diving"], .kind[data-sport="diving"], .chip--check:has(input[name="sport"][value="diving"]) { --kind: var(--sport-diving); }
+.card[data-kind="football"], .kind[data-sport="football"], .chip--check:has(input[name="sport"][value="football"]) { --kind: var(--sport-football); }
+.card[data-kind="tennis"], .kind[data-sport="tennis"], .chip--check:has(input[name="sport"][value="tennis"]) { --kind: var(--sport-tennis); }
+.card[data-kind="netball"], .kind[data-sport="netball"], .chip--check:has(input[name="sport"][value="netball"]) { --kind: var(--sport-netball); }
+.card[data-kind="basketball"], .kind[data-sport="basketball"], .chip--check:has(input[name="sport"][value="basketball"]) { --kind: var(--sport-basketball); }
+.card[data-kind="badminton"], .kind[data-sport="badminton"], .chip--check:has(input[name="sport"][value="badminton"]) { --kind: var(--sport-badminton); }
+.card[data-kind="judo"], .kind[data-sport="judo"], .chip--check:has(input[name="sport"][value="judo"]) { --kind: var(--sport-judo); }
+.card[data-kind="athletics"], .kind[data-sport="athletics"], .chip--check:has(input[name="sport"][value="athletics"]) { --kind: var(--sport-athletics); }
+.card[data-kind="dance"], .kind[data-sport="dance"], .chip--check:has(input[name="sport"][value="dance"]) { --kind: var(--sport-dance); }
+.card[data-kind="trampoline"], .kind[data-sport="trampoline"], .chip--check:has(input[name="sport"][value="trampoline"]) { --kind: var(--sport-trampoline); }
+.card[data-kind="gymnastics"], .kind[data-sport="gymnastics"], .chip--check:has(input[name="sport"][value="gymnastics"]) { --kind: var(--sport-gymnastics); }
+.card[data-kind="multi-activity"], .kind[data-sport="multi-activity"], .chip--check:has(input[name="sport"][value="multi-activity"]) { --kind: var(--sport-multi-activity); }
+.chip--check:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+.chip--check input:disabled { cursor: not-allowed; }
+.hint { margin: 0; color: var(--color-muted-foreground); font-size: 0.8125rem; }
+.hint[hidden] { display: none; }
+.levels__sport { display: flex; align-items: center; gap: 6px; margin: var(--space-sm) 0 0; color: var(--color-muted-foreground); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.levels__sport:first-child { margin-top: 0; }
 .tag--kind { border-color: color-mix(in srgb, var(--kind) 45%, transparent); background: color-mix(in srgb, var(--kind) 12%, transparent); color: var(--kind); font-weight: 700; }
-.chip--check:has(input[name="what"]:checked) { background: var(--kind); border-color: var(--kind); } /* selected type = its row colour; on-primary text clears 4.5:1 on all four */
+.chip--check:has(input[name="what"]:checked), .chip--check:has(input[name="sport"]:checked) { background: var(--kind); border-color: var(--kind); } /* selected type = its row colour; on-primary text clears 4.5:1 on all four */
 .card__meta { margin: 2px 0 0; color: var(--color-muted-foreground); font-size: 0.875rem; }
 .card__meta a { color: inherit; text-decoration-color: var(--color-border); text-underline-offset: 3px; }
 /* Spaces as status badges: the words carry the meaning, colour backs it up */
-.spaces { display: inline-flex; width: fit-content; margin: var(--space-xs) 0 0; padding: 1px 10px; border-radius: 999px; font-weight: 700; font-size: 0.8125rem; }
+.spaces { display: inline-flex; width: fit-content; white-space: nowrap; margin: var(--space-xs) 0 0; padding: 1px 10px; border-radius: 999px; font-weight: 700; font-size: 0.8125rem; }
 .spaces--ok { color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 14%, transparent); }
 .spaces--low { color: var(--color-low); background: color-mix(in srgb, var(--color-low) 14%, transparent); }
 .spaces--full { color: var(--color-full); background: color-mix(in srgb, var(--color-full) 14%, transparent); }
@@ -241,6 +276,7 @@ a { color: var(--color-primary); }
     border-top: 0; padding-block: 10px; background: var(--color-muted);
     color: var(--color-muted-foreground); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
   }
+  .cards--lessons { grid-template-columns: 12.5ch minmax(14rem, 2fr) minmax(12rem, 1.5fr) minmax(8rem, 1fr) max-content max-content; }
   .cards__actions-head { text-align: right; }
   .card:nth-child(odd) { background: color-mix(in srgb, var(--color-muted) 55%, var(--color-card)); }
   .card__time, .card__actions { grid-area: auto; } /* drop the phone layout's named areas */

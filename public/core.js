@@ -20,16 +20,15 @@ export function sortQuery(s) {
 }
 
 /**
- * Save filters: the filter form's entries plus the text filter → the query the front page opens with next time.
+ * Save filters: the filter form's entries plus the text filter → the query the page opens with next time.
  * Days are left out on purpose: a saved view always starts at today. Same filters, same string.
+ * `always` is written even when empty: on the timetable, no activity ticked means every one, not the Swim default.
  */
-export function savedQuery(entries, q) {
+export function savedQuery(entries, q, always = 'what') {
   const vals = (name) => entries.filter(([n, v]) => n === name && v).map(([, v]) => v);
   const p = new URLSearchParams();
-  p.set('what', vals('what').join(',')); // always present: empty means every activity, not the Swim default
-  if (vals('who').includes('kids')) p.set('who', 'kids');
-  for (const name of ['from', 'to']) if (vals(name).length) p.set(name, vals(name)[0]);
-  if (vals('venue').length) p.set('venue', vals('venue').join(','));
+  p.set(always, vals(always).join(','));
+  for (const name of new Set(entries.map(([n]) => n))) if (name !== always && name !== 'days' && vals(name).length) p.set(name, vals(name).join(','));
   if (q) p.set('q', q);
   return p.toString().replace(/%2C/g, ','); // readable /?what=fitness,gym, as the server writes it
 }

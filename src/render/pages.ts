@@ -31,7 +31,7 @@ export function heading(v: View, now: Date): string {
   return `${noun}${kids} ${when(v, now)}${at}`;
 }
 
-export function timeLabel(v: View): string {
+export function timeLabel(v: Pick<View, 'from' | 'to'>): string {
   for (const [name, [from, to]] of Object.entries(PRESETS)) if (v.from === from && v.to === to) return name[0].toUpperCase() + name.slice(1);
   if (v.from !== null && v.to !== null) return `${pad(v.from)}–${pad(v.to)}`;
   if (v.from !== null) return `From ${pad(v.from)}`;
@@ -58,6 +58,21 @@ function hourSelect(name: 'from' | 'to', value: number | null): Raw {
   return html`<select name="${name}" id="f-${name}"><option value=""${sel(value === null)}>Any time</option>${HOURS.map((h) => html`<option value="${h}"${sel(value === h)}>${pad(h)}</option>`)}</select>`;
 }
 
+/** Time presets and from/until hours. Shared with the lessons page. */
+export const timeDropdown = (v: Pick<View, 'from' | 'to'>): Raw => html`<details class="dropdown">
+  <summary class="chip">${raw(icons.clock)}<span data-time-label>${timeLabel(v)}</span>${raw(icons.chevron)}</summary>
+  <div class="dropdown__panel">
+    <div class="pills">${Object.keys(PRESETS).map((p) => html`<button type="button" class="chip" data-preset="${p}">${p[0].toUpperCase() + p.slice(1)}</button>`)}</div>
+    <div class="time-range"><label for="f-from">From</label>${hourSelect('from', v.from)}<label for="f-to">Until</label>${hourSelect('to', v.to)}</div>
+  </div>
+</details>`;
+
+/** Save filters (app.js reveals it). Shared with the lessons page, which saves under its own key. */
+export const savedBox = (): Raw => html`<div class="saved" data-saved hidden>
+  <button type="button" class="chip" data-save title="elfe opens with these filters next time. The day always starts at today.">${raw(icons.bookmark)}${raw(icons.bookmarkCheck)}<span data-save-label>Save filters</span></button>
+  <button type="button" class="link-details" data-forget hidden>Reset saved</button>
+</div>`;
+
 /** The filter form. A plain GET form to "/", so it works without JS; app.js makes it live. */
 function filters(v: View, now: Date): Raw {
   const on = (b: boolean) => (b ? raw(' checked') : '');
@@ -75,13 +90,7 @@ ${WHATS.map((w) => html`<label class="chip chip--check"><input type="checkbox" n
 <a class="chip" href="${href({ ...v, what: [], kids: false }, now)}" data-all${current(!v.what.length && !v.kids)}>All</a>
 </fieldset>
 <div class="filterbar">
-<details class="dropdown">
-  <summary class="chip">${raw(icons.clock)}<span data-time-label>${timeLabel(v)}</span>${raw(icons.chevron)}</summary>
-  <div class="dropdown__panel">
-    <div class="pills">${Object.keys(PRESETS).map((p) => html`<button type="button" class="chip" data-preset="${p}">${p[0].toUpperCase() + p.slice(1)}</button>`)}</div>
-    <div class="time-range"><label for="f-from">From</label>${hourSelect('from', v.from)}<label for="f-to">Until</label>${hourSelect('to', v.to)}</div>
-  </div>
-</details>
+${timeDropdown(v)}
 <details class="dropdown">
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v)}</span>${raw(icons.chevron)}</summary>
   <div class="dropdown__panel">
@@ -89,10 +98,7 @@ ${WHATS.map((w) => html`<label class="chip chip--check"><input type="checkbox" n
     <div class="venue-options">${venues.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${x.golf ? ' data-golf' : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}</div>
   </div>
 </details>
-<div class="saved" data-saved hidden>
-  <button type="button" class="chip" data-save title="elfe opens with these filters next time. The day always starts at today.">${raw(icons.bookmark)}${raw(icons.bookmarkCheck)}<span data-save-label>Save filters</span></button>
-  <button type="button" class="link-details" data-forget hidden>Reset saved</button>
-</div>
+${savedBox()}
 <noscript><button class="btn-book" type="submit">Show sessions</button></noscript>
 </div>
 </form>`;
@@ -136,6 +142,7 @@ export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw 
 <div class="results-head">
   <h1 class="page-title">${heading(v, now)}</h1>
   <div class="summary-row"><p class="summary"><span>${dates}</span> · <span data-count>${pending.length ? '…' : total}</span> ${total === 1 && !pending.length ? 'session' : 'sessions'} · ${tags(v)}</p>${q ? html`<a class="link-details" href="/" data-clear>Clear filters</a>` : ''}</div>
+  ${v.what.includes('swim') || v.kids ? html`<a class="lessons-link" href="/lessons">Looking for swimming lessons? →</a>` : ''}
 </div>
 ${down ? '' : staleBanner(p.days)}
 <div id="results" data-query="${q}" data-path="${viewPath(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v)}" data-updated="${freshness(p.days, now)}">

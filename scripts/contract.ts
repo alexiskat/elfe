@@ -1,4 +1,4 @@
-// The parts of Edinburgh Leisure's timetable API that src/data.ts and src/normalise.ts rely on.
+// The parts of Edinburgh Leisure's timetable API (src/data.ts, src/normalise.ts) and coaching API (src/coaching.ts) we rely on.
 // Each function returns human-readable problems; [] means the response still fits. Used by scripts/smoke.ts.
 
 type Obj = Record<string, unknown>;
@@ -44,4 +44,33 @@ export function initialProblems(body: unknown): string[] {
   const slots = days.flatMap((d) => (Array.isArray(d.slots) ? d.slots : []));
   if (!slots.length) out.push('table: no sessions in any day');
   return uniq([...out, ...slotsProblems(slots)]);
+}
+
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const minutes = (x: unknown) => isNum(x) && x >= 0 && x <= 24 * 60;
+
+function classProblems(c: unknown, centres: Obj, groups: Obj): string[] {
+  if (!isObj(c)) return ['class: not an object'];
+  const out: string[] = [];
+  for (const k of ['id', 'ce', 'cg', 'sz', 'av']) if (!isNum(c[k])) out.push(`class.${k}: missing or not a number`);
+  if (typeof c.name !== 'string' || !c.name.trim()) out.push('class.name: missing');
+  if (!(Number.isInteger(c.d) && (c.d as number) >= 0 && (c.d as number) <= 6)) out.push('class.d: not a weekday 0-6');
+  for (const k of ['s', 'e']) if (!minutes(c[k])) out.push(`class.${k}: not minutes after midnight`);
+  if (!Array.isArray(c.l) || !c.l.every(isNum)) out.push('class.l: not a list of node ids');
+  for (const k of ['lt', 'ln']) if (c[k] !== null && !isNum(c[k])) out.push(`class.${k}: not a number or null`);
+  if (isNum(c.ce) && typeof centres[c.ce] !== 'string') out.push('class.ce: not in centres');
+  if (isNum(c.cg) && typeof groups[c.cg] !== 'string') out.push('class.cg: not in courseGroups');
+  return out;
+}
+
+/** Course Pro GET /api/booking/all-classes → { centres, courseGroups, nodes, classes[] }, used by src/coaching.ts. */
+export function coachingProblems(body: unknown): string[] {
+  if (!isObj(body)) return ['body: not an object'];
+  const out: string[] = [];
+  for (const k of ['centres', 'courseGroups', 'nodes']) if (!isObj(body[k])) out.push(`${k}: not an object`);
+  if (isObj(body.nodes) && !Object.values(body.nodes).every(isNum)) out.push('nodes: values are not node ids');
+  if (!Array.isArray(body.classes)) return [...out, 'classes: not an array'];
+  if (!body.classes.length) out.push('classes: empty');
+  const centres = isObj(body.centres) ? body.centres : {}, groups = isObj(body.courseGroups) ? body.courseGroups : {};
+  return uniq([...out, ...body.classes.flatMap((c) => classProblems(c, centres, groups))]);
 }

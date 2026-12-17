@@ -1,6 +1,9 @@
 // Free plan: 50 subrequests per request, and Cache API match/put count towards the same quota as fetch.
-import { it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker from '../src/worker';
+import { getLessons } from '../src/coaching';
+import type { Deps } from '../src/data';
+import coaching from './fixtures/coaching.json';
 import type { Env } from '../src/types';
 
 const LIMIT = 50;
@@ -35,6 +38,61 @@ it.each([
   `/?${ALL_DAYS}&what=swim,golf&venue=royal-commonwealth-pool,braid-hills-golf-course`,
   '/venues/royal-commonwealth-pool', '/venues/braid-hills-golf-course',
   '/_frag/day/2026-12-20?what=swim,golf', '/_frag/day/2026-12-20?what=all',
+  '/lessons', `/lessons?sport=swimming,gymnastics,tennis&${ALL_DAYS}&spaces=1`, '/_frag/lessons?sport=tennis',
 ])('a cold %s stays within the free-plan budget', async (path) => {
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
+});
+
+describe('getLessons', () => {
+  const deps = (): Deps => ({ fetch: globalThis.fetch, cache: (caches as unknown as { default: Cache }).default, now: () => new Date(), venueIds: [] });
+  const upstream = (res: () => Response) => vi.stubGlobal('fetch', vi.fn(async () => { calls++; return res(); }));
+  beforeEach(() => upstream(() => new Response(JSON.stringify(coaching))));
+
+  it('costs at most 3 subrequests cold and 1 warm', async () => {
+    expect((await getLessons(deps()))?.lessons.length).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(3);
+    calls = 0;
+    expect((await getLessons(deps()))?.stale).toBe(false);
+    expect(calls).toBe(0); // held parsed in this isolate for the fresh 5 minutes
+  });
+
+  it('serves the cached copy, marked stale, when their system fails', async () => {
+    const first = await getLessons(deps());
+    vi.setSystemTime(new Date('2026-12-16T13:00:00Z')); // past the 5-minute freshness
+    upstream(() => new Response('Service Unavailable', { status: 503 }));
+    calls = 0;
+    const again = await getLessons(deps());
+    expect(again).toMatchObject({ stale: true, lessons: first!.lessons });
+    expect(calls).toBe(3); // cache read, the failed fetch, the failure note
+    calls = 0;
+    const third = await getLessons(deps()); // within the minute: no new request to their system
+    expect(third).toMatchObject({ stale: true, lessons: first!.lessons });
+    expect(calls).toBe(1);
+    vi.setSystemTime(new Date('2026-12-16T13:01:30Z')); // a minute and a half later: tries again
+    calls = 0;
+    await getLessons(deps());
+    expect(calls).toBe(3);
+  });
+
+  it('remembers a failure for a minute even with nothing cached, then gives up null', async () => {
+    upstream(() => new Response('Service Unavailable', { status: 503 }));
+    expect(await getLessons(deps())).toBeNull();
+    calls = 0;
+    expect(await getLessons(deps())).toBeNull();
+    expect(calls).toBe(1); // cache read only
+  });
+
+  it('an empty but valid list (a term break) is fresh data, not an outage', async () => {
+    upstream(() => new Response(JSON.stringify({ ...coaching, classes: [] })));
+    expect(await getLessons(deps())).toMatchObject({ lessons: [], stale: false });
+    vi.setSystemTime(new Date('2026-12-16T12:02:00Z')); // within the 5 minutes, in another isolate: from the cache, no new request
+    calls = 0;
+    expect(await getLessons({ ...deps(), cache: { match: (k: string) => (caches as unknown as { default: Cache }).default.match(k), put: () => Promise.resolve() } as unknown as Cache })).toMatchObject({ lessons: [], stale: false });
+    expect(calls).toBe(1);
+  });
+
+  it('a reshaped answer (no classes list) is still an outage', async () => {
+    upstream(() => new Response(JSON.stringify({ error: 'maintenance' })));
+    expect(await getLessons(deps())).toBeNull();
+  });
 });

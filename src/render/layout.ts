@@ -12,14 +12,17 @@ const ldScript = (o: object) => raw(`<script type="application/ld+json">${JSON.s
 // Dark is the default. A saved "light" choice is applied before the stylesheet loads, so there's no flash.
 const THEME_BOOT = raw(`<script>try{if(localStorage.getItem('elfe.theme')==='light'){document.documentElement.dataset.theme='light';document.querySelector('meta[name=theme-color]').content='#F0F9FF'}}catch(e){}</script>`);
 
-// Saved filters (app.js "Save filters"): arriving at the bare front page from outside elfe opens it with them instead.
-// Links inside elfe (Clear filters, the logo) still reach the defaults. Exported for test/render.test.ts.
-export const SAVED_BOOT_JS = `try{var s=localStorage.getItem('elfe.saved');if(s&&location.pathname==='/'&&!location.search&&!(document.referrer&&document.referrer.indexOf(location.origin+'/')===0))location.replace('/?'+s)}catch(e){}`;
+// Saved filters (app.js "Save filters"): arriving at the bare front page, or bare /lessons, from outside elfe opens it
+// with that page's own saved filters instead. Links inside elfe (Clear filters, the logo) still reach the defaults.
+// Exported for test/render.test.ts.
+export const SAVED_BOOT_JS = `try{var p=location.pathname,k={'/':'elfe.saved','/lessons':'elfe.saved.lessons'}[p],s=k&&localStorage.getItem(k);if(s&&!location.search&&!(document.referrer&&document.referrer.indexOf(location.origin+'/')===0))location.replace(p+'?'+s)}catch(e){}`;
 const SAVED_BOOT = raw(`<script>${SAVED_BOOT_JS}</script>`);
 
 export function layout(p: LayoutProps): string {
   const xmas = isChristmas(londonDate(new Date()));
   const x = (r: Raw) => (xmas ? r : '');
+  const cur = (b: boolean) => (b ? raw(' aria-current="page"') : '');
+  const timetable = !['/lessons', '/venues', '/about', '/404'].includes(p.path);
   return '<!doctype html>' + html`<html lang="en-GB" data-theme="dark">
 <head>
 <meta charset="utf-8">
@@ -56,13 +59,14 @@ ${x(XMAS_SNOW)}
   ${p.status ? html`<p class="status" data-status>${p.status}</p>` : ''}
   <button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>${raw(icons.sun)}${raw(icons.moon)}</button>
   <p class="tagline">Edinburgh Leisure's timetable, minus the suffering.</p>
+  <nav class="site-nav" aria-label="Sections"><a href="/"${cur(timetable)}>Timetable</a><a href="/lessons"${cur(p.path === '/lessons')}>Lessons &amp; coaching</a></nav>
   ${x(XMAS_HEADER)}
 </header>
 <main id="main">
 ${p.body}
 </main>
 <footer class="site-footer">
-  <p>Times and spaces come from Edinburgh Leisure's public timetable. Book on their site. elfe isn't affiliated with Edinburgh Leisure. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
+  <p>${p.path === '/lessons' ? "Classes and spaces come from Edinburgh Leisure's coaching booking system." : "Times and spaces come from Edinburgh Leisure's public timetable."} Book on their site. elfe isn't affiliated with Edinburgh Leisure. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
   ${x(XMAS_SNOWMAN)}
 </footer>
 </div>

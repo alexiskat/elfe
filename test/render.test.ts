@@ -300,10 +300,10 @@ describe('every venue down and nothing cached', () => {
 });
 
 describe('saved filters', () => {
-  const run = (o: { saved?: string | null; path?: string; search?: string; referrer?: string }) => {
+  const run = (o: { saved?: string | null; key?: string; path?: string; search?: string; referrer?: string }) => {
     let to = '';
     const loc = { pathname: o.path ?? '/', search: o.search ?? '', origin: 'https://elfe.cc', replace: (u: string) => { to = u; } };
-    new Function('localStorage', 'location', 'document', SAVED_BOOT_JS)({ getItem: () => o.saved ?? null }, loc, { referrer: o.referrer ?? '' });
+    new Function('localStorage', 'location', 'document', SAVED_BOOT_JS)({ getItem: (k: string) => (k === (o.key ?? 'elfe.saved') ? o.saved ?? null : null) }, loc, { referrer: o.referrer ?? '' });
     return to;
   };
   it('opens the bare front page with the saved filters when arriving from elsewhere', () => {
@@ -315,6 +315,13 @@ describe('saved filters', () => {
     expect(run({ saved: 'what=gym', search: '?what=swim' })).toBe('');
     expect(run({ saved: 'what=gym', path: '/venues/leith-victoria-swim-centre' })).toBe('');
     expect(run({ saved: 'what=gym', referrer: 'https://elfe.cc/?what=swim' })).toBe('');
+  });
+  it('/lessons opens with its own save, never the timetable\'s, under the same rules', () => {
+    expect(run({ saved: 'sport=tennis&level=tennis-red-1', key: 'elfe.saved.lessons', path: '/lessons' })).toBe('/lessons?sport=tennis&level=tennis-red-1');
+    expect(run({ saved: 'what=gym', path: '/lessons' })).toBe('');
+    expect(run({ saved: 'sport=tennis', key: 'elfe.saved.lessons' })).toBe(''); // and / never opens with the lessons save
+    expect(run({ saved: 'sport=tennis', key: 'elfe.saved.lessons', path: '/lessons', search: '?days=sat' })).toBe('');
+    expect(run({ saved: 'sport=tennis', key: 'elfe.saved.lessons', path: '/lessons', referrer: 'https://elfe.cc/' })).toBe('');
   });
   it('the page has the boot script and a Save filters control that app.js reveals', () => {
     const p = page();

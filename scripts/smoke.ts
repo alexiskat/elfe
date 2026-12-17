@@ -1,18 +1,32 @@
 // Live check of elfe.cc and of the upstream API fields we depend on. Exit 1 with a report on any problem.
 // Run: node scripts/smoke.ts   (CI: .github/workflows/smoke.yml, and after each deploy)
-import { dateProblems, initialProblems } from './contract.ts';
+import { coachingProblems, dateProblems, initialProblems } from './contract.ts';
 
 const SITE = 'https://elfe.cc';
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
+const COACHING = 'https://edinburghleisure.coursepro.co.uk/api/booking/all-classes'; // src/coaching.ts
 const RCP = 3272; // Royal Commonwealth Pool: open every day but Christmas
 const UA = { 'user-agent': 'elfe.cc smoke check (unofficial timetable viewer)' };
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); // YYYY-MM-DD
 
-const get = (url: string, redirect: RequestRedirect = 'follow') => fetch(url, { headers: UA, redirect, signal: AbortSignal.timeout(20_000) });
+const get = (url: string, redirect: 'follow' | 'manual' = 'follow') => fetch(url, { headers: UA, redirect, signal: AbortSignal.timeout(20_000) });
 async function json(url: string): Promise<unknown> {
   const res = await get(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+/**
+ * /lessons opens on today's Swimming lessons: dozens of classes on any weekday (other sports can have none on a day,
+ * so only the default view is checked). Rows are the <li class="card"> that src/render/lessons.ts writes.
+ */
+export function lessonsProblems(status: number, html: string): string[] {
+  if (status !== 200) return [`HTTP ${status}`];
+  const problems: string[] = [];
+  if (!/Lessons (&amp;|&) coaching/.test(html)) problems.push('no "Lessons & coaching" link'); // escaped or literal
+  // a break between terms lists no classes at all: that's their data, not a fault
+  if (html.split('<li class="card"').length - 1 < 1 && !html.includes('empty--break')) problems.push(html.includes('empty--down') ? 'their coaching system is down (no classes, nothing cached)' : 'no class rows');
+  return problems;
 }
 
 const checks: Record<string, () => Promise<string[]>> = {
@@ -27,6 +41,10 @@ const checks: Record<string, () => Promise<string[]>> = {
     const cards = (await res.text()).split('<li class="card"').length - 1;
     return res.status !== 200 ? [`HTTP ${res.status}`] : cards ? [] : ['no session cards'];
   },
+  'elfe.cc lessons page has classes': async () => {
+    const res = await get(`${SITE}/lessons`);
+    return lessonsProblems(res.status, await res.text());
+  },
   'www.elfe.cc → elfe.cc': async () => {
     const res = await get('https://www.elfe.cc/x?y=1', 'manual');
     const loc = res.headers.get('location');
@@ -34,12 +52,18 @@ const checks: Record<string, () => Promise<string[]>> = {
   },
   'upstream /timetable/date': async () => dateProblems(await json(`${API}/date?post_id=${RCP}&date=${today}`)),
   'upstream /timetable/initial': async () => initialProblems(await json(`${API}/initial?post_id=${RCP}&load_by_venue=false`)),
+  'upstream coaching /all-classes': async () => {
+    await new Promise((r) => setTimeout(r, 3000)); // their firewalls throttle quick requests
+    return coachingProblems(await json(COACHING));
+  },
 };
 
-let failed = false;
-for (const [name, check] of Object.entries(checks)) {
-  const problems = await check().catch((e: Error) => [String(e.message ?? e)]);
-  failed ||= problems.length > 0;
-  console.log(problems.length ? `FAIL ${name}\n${problems.map((p) => `  - ${p}`).join('\n')}` : `ok   ${name}`);
+if ((import.meta as { main?: boolean }).main) { // test/smoke.test.ts imports lessonsProblems without running the checks
+  let failed = false;
+  for (const [name, check] of Object.entries(checks)) {
+    const problems = await check().catch((e: Error) => [String(e.message ?? e)]);
+    failed ||= problems.length > 0;
+    console.log(problems.length ? `FAIL ${name}\n${problems.map((p) => `  - ${p}`).join('\n')}` : `ok   ${name}`);
+  }
+  process.exit(failed ? 1 : 0);
 }
-process.exit(failed ? 1 : 0);

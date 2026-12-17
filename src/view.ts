@@ -17,8 +17,8 @@ export interface View {
 }
 
 const isWindow = (s: string): s is WindowName => s === 'today' || s === 'tomorrow' || s === 'weekend';
-const list = (q: URLSearchParams, name: string) => q.getAll(name).flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean);
-const hour = (v: string | null) => (v !== null && /^\d{1,2}$/.test(v) && +v <= 23 ? +v : null);
+export const list = (q: URLSearchParams, name: string) => q.getAll(name).flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean);
+export const hour = (v: string | null) => (v !== null && /^\d{1,2}$/.test(v) && +v <= 23 ? +v : null);
 
 export const defaultView = (now: Date): View => ({ days: [weekDays(now)[0].date], what: ['swim'], kids: false, from: null, to: null, venues: [] });
 
