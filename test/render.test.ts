@@ -34,7 +34,7 @@ describe('cards', () => {
   const swimToday = page();
   it('lists the venue\'s first 5 bus routes after the room, then a +N that opens to the rest', () => {
     // Royal Commonwealth Pool: 15 routes
-    expect(swimToday).toContain('<span class="bus"><span class="visually-hidden">Buses </span><b>2</b><b>3</b><b>5</b><b>7</b><b>8</b><details class="bus__more"><summary><span class="visually-hidden">Show </span>+10<span class="visually-hidden"> more</span></summary><b>14</b><b>18</b><b>29</b><b>30</b><b>31</b><b>33</b><b>37</b><b>47</b><b>47B</b><b>49</b></details></span></div>');
+    expect(swimToday).toContain('<span class="bus"><span class="visually-hidden">Buses </span><b>2</b><b>3</b><b>5</b><b>7</b><b>8</b><details class="bus__more"><summary><span class="bus__n"><span class="visually-hidden">Show </span>+10<span class="visually-hidden"> more</span></span></summary><b>14</b><b>18</b><b>29</b><b>30</b><b>31</b><b>33</b><b>37</b><b>47</b><b>47B</b><b>49</b></details></span></div>');
   });
   it('groups the venue dropdown by area', () => {
     const opts = swimToday.slice(swimToday.indexOf('class="venue-options"'));

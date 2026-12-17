@@ -346,7 +346,8 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .bus__more summary::after { content: ""; position: absolute; inset: -6px -8px -14px; } /* ~42px tall to tap, reaching down more than up: the venue link sits above */
 .bus__more summary::-webkit-details-marker { display: none; }
 .bus__more summary:hover { color: var(--color-foreground); }
-.bus__more[open] summary { display: none; } /* opened: the rest of the routes take its place */
+.bus__more[open] > summary .bus__n { display: none; } /* opened: the button stays (keeps keyboard focus) as "−" */
+.bus__more[open] > summary::before { content: "−"; }
 
 /* Edinburgh's skyline (Arthur's Seat to the Castle) across the top of every page, behind the header and the day chips.
    public/skyline.svg: drawn by Gemini as a black silhouette, traced to one path with potrace. Dusk, faint so text on it reads.

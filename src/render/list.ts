@@ -36,12 +36,12 @@ export function spacesLabel(s: Slot): Raw {
   return html`<p class="spaces spaces--${s.spaces <= LOW ? 'low' : 'ok'}">${s.spaces} ${s.spaces === 1 ? 'space' : 'spaces'} left</p>`;
 }
 
-/** A venue's bus routes: the first 5, then "+N", which opens to the rest (tap, click or keyboard). Nothing for a venue without any. */
+/** A venue's bus routes: the first 5, then "+N", which opens to the rest and becomes "−" to close (tap, click or keyboard). Nothing for a venue without any. */
 export function busPills(slug: string | null | undefined): Raw | '' {
   const r = slug ? BUS[slug] : undefined;
   if (!r) return '';
   const pill = (n: string) => html`<b>${n}</b>`;
-  const more = r.length > 5 ? html`<details class="bus__more"><summary><span class="visually-hidden">Show </span>+${r.length - 5}<span class="visually-hidden"> more</span></summary>${r.slice(5).map(pill)}</details>` : '';
+  const more = r.length > 5 ? html`<details class="bus__more"><summary><span class="bus__n"><span class="visually-hidden">Show </span>+${r.length - 5}<span class="visually-hidden"> more</span></span></summary>${r.slice(5).map(pill)}</details>` : '';
   return html`<span class="bus"><span class="visually-hidden">Buses </span>${r.slice(0, 5).map(pill)}${more}</span>`;
 }
 
