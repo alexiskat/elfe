@@ -135,6 +135,10 @@ export function termLine(today: string): string {
   return [current && `This term: ${termRange(current)}.`, next && `Next term: ${termRange(next)}.`].filter(Boolean).join(' ');
 }
 
-/** A class's calendar series as of `now`: from its next session not yet over, to the end of that term. */
-export const lessonRun = (l: Pick<Lesson, 'day' | 'end'>, now: Date) =>
-  nextRun(l.day, londonDate(now), londonMinutes(now.toISOString()) >= +l.end.slice(0, 2) * 60 + +l.end.slice(3));
+/** Edinburgh's date and minutes past midnight, worked out once per page rather than once per row. */
+export interface LondonClock { today: string; mins: number }
+export const londonClock = (now: Date): LondonClock => ({ today: londonDate(now), mins: londonMinutes(now.toISOString()) });
+
+/** A class's calendar series as of `clock`: from its next session not yet over, to the end of that term. */
+export const lessonRun = (l: Pick<Lesson, 'day' | 'end'>, clock: LondonClock) =>
+  nextRun(l.day, clock.today, clock.mins >= +l.end.slice(0, 2) * 60 + +l.end.slice(3));

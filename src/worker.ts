@@ -5,7 +5,7 @@ import { parseHit, recordHit } from './hits';
 import { googleUrl, ics, lessonGoogleUrl, lessonIcs, outlookUrl } from './ics';
 import { daySection } from './render/list';
 import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from './render/pages';
-import { lessonRun, parseLessonView } from './lessons';
+import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults } from './render/lessons';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
@@ -124,7 +124,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     m = pathname.match(/^\/cal\/lesson\/(\d+)(\.ics|\/google)$/);
     if (m) {
       const lesson = (await getLessons(deps))?.lessons.find((l) => l.id === +m![1]);
-      const run = lesson && lessonRun(lesson, now);
+      const run = lesson && lessonRun(lesson, londonClock(now));
       if (!lesson || !run) return html(notFoundPage(), 404);
       const venue = lesson.venueSlug ? venueBySlug(lesson.venueSlug) : undefined;
       if (m[2] === '/google') return Response.redirect(lessonGoogleUrl(lesson, run, venue), 302);
