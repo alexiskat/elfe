@@ -1,7 +1,7 @@
 // Lessons & coaching filters: what the visitor asked to see on /lessons, parsed from the URL.
 // Classes repeat weekly for a term, so there are weekdays but no dates. The page opens on today's weekday.
 import { SPORTS, type Age, type Lesson } from './coaching';
-import { addDays, formatDay, londonDate } from './time';
+import { addDays, formatDay, londonDate, londonMinutes } from './time';
 import { hour, list } from './view';
 
 export const AGES: Age[] = ['under5', 'junior', 'adult'];
@@ -117,10 +117,11 @@ const termRange = ([s, e]: [string, string]) =>
  * For a calendar: a class's next date on or after `today` that falls in a known term, and that term's last day
  * (the weekly repeat stops there). null when no term is known, so no open-ended repeat is ever offered.
  */
-export function nextRun(day: number, today: string): { date: string; until: string } | null {
+export function nextRun(day: number, today: string, endedToday = false): { date: string; until: string } | null {
+  const first = endedToday ? addDays(today, 1) : today; // today's class is over: the series starts next week
   for (const [start, end] of TERMS) {
-    if (end < today) continue;
-    const from = start > today ? start : today;
+    if (end < first) continue;
+    const from = start > first ? start : first;
     const date = addDays(from, (day - new Date(from + 'T00:00:00Z').getUTCDay() + 7) % 7);
     if (date <= end) return { date, until: end };
   }
@@ -133,3 +134,7 @@ export function termLine(today: string): string {
   const next = TERMS.find(([s]) => s > today);
   return [current && `This term: ${termRange(current)}.`, next && `Next term: ${termRange(next)}.`].filter(Boolean).join(' ');
 }
+
+/** A class's calendar series as of `now`: from its next session not yet over, to the end of that term. */
+export const lessonRun = (l: Pick<Lesson, 'day' | 'end'>, now: Date) =>
+  nextRun(l.day, londonDate(now), londonMinutes(now.toISOString()) >= +l.end.slice(0, 2) * 60 + +l.end.slice(3));

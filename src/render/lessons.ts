@@ -4,7 +4,7 @@ import { html, raw, type Raw } from '../html';
 import { lessonCalPath } from '../ics';
 import { icons } from '../icons';
 import {
-  AGES, DAY_KEYS, lessonPath, lessonQuery, levelSlug, MAX_SPORTS, MON_FIRST, nextRun, pruneLevels, selectLessons, termLine, todayDay, venueKey, type LessonView,
+  AGES, DAY_KEYS, lessonPath, lessonQuery, levelSlug, MAX_SPORTS, MON_FIRST, lessonRun, pruneLevels, selectLessons, termLine, todayDay, venueKey, type LessonView,
 } from '../lessons';
 import { londonDate } from '../time';
 import { layout } from './layout';
@@ -110,9 +110,9 @@ export function lessonSpaces(n: number | null): Raw {
 
 /**
  * One class, in the timetable's card markup (so sorting, the text filter and the desktop board work as they do there).
- * `tag`: name its sport. `today` (London date): offer a calendar entry when the class has a date left in a known term.
+ * `tag`: name its sport. `now`: offer a calendar entry when the class has a session left in a known term.
  */
-export function lessonCard(l: Lesson, tag = false, today?: string): Raw {
+export function lessonCard(l: Lesson, tag = false, now?: Date): Raw {
   const [h, m] = l.start.split(':').map(Number);
   const full = l.spaces !== null && l.spaces <= 0;
   const venue = l.venueSlug ? html`<a href="/venues/${l.venueSlug}">${l.venue}</a>` : l.venue;
@@ -130,7 +130,7 @@ export function lessonCard(l: Lesson, tag = false, today?: string): Raw {
       ? html`<a class="btn-outline btn-waitlist" href="${BOOK_URL}" target="_blank" rel="noopener">${raw(icons.clock)}Join waitlist</a>`
       : html`<a class="btn-book" href="${BOOK_URL}" target="_blank" rel="noopener">Book ${raw(icons.external)}</a>`}
     <a class="btn-outline" href="${aboutUrl(l)}" target="_blank" rel="noopener" aria-label="Details: about ${sportLabel(l.sport)} classes">Details</a>
-    ${today && nextRun(l.day, today) ? html`<a class="btn-cal" href="${lessonCalPath(l)}" data-kinds="google,ics" aria-label="Add ${l.name}, ${DAY_NAME[l.day]}s at ${l.start}, to your calendar" title="Add to calendar (weekly, to the end of term)">${raw(icons.calendar)}</a>` : ''}
+    ${now && lessonRun(l, now) ? html`<a class="btn-cal" href="${lessonCalPath(l)}" data-kinds="google,ics" aria-label="Add ${l.name}, ${DAY_NAME[l.day]}s at ${l.start}, to your calendar" title="Add to calendar (weekly, to the end of term)">${raw(icons.calendar)}</a>` : ''}
   </div>
 </li>`;
 }
@@ -176,7 +176,7 @@ ${data?.stale ? html`<p class="banner" role="status">Couldn't reach Edinburgh Le
 <div id="results" data-path="${lessonPath(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v, lessons)}" data-level-label="${levelLabel(v, lessons)}" data-updated="${data ? freshness([data], now) : ''}">
 ${MON_FIRST.map((d) => rows.filter((l) => l.day === d)).filter((ls) => ls.length).map((ls) => html`<section class="day">
 <h2>${DAY_NAME[ls[0].day]}</h2>
-<ul class="cards cards--lessons">${HEAD}${withPeriods(ls, (l) => +l.start.slice(0, 2) * 60 + +l.start.slice(3), (l) => lessonCard(l, v.sports.length > 1, londonDate(now)))}</ul>
+<ul class="cards cards--lessons">${HEAD}${withPeriods(ls, (l) => +l.start.slice(0, 2) * 60 + +l.start.slice(3), (l) => lessonCard(l, v.sports.length > 1, now))}</ul>
 </section>`)}
 ${!data ? downState() : !lessons.length ? breakState() : shown.length ? '' : empty}
 </div>

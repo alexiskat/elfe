@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
-import { coachingProblems, dateProblems, initialProblems } from '../scripts/contract';
+import { coachingProblems, dateProblems, initialProblems, KNOWN_SPORTS } from '../scripts/contract';
+import { SPORTS } from '../src/coaching';
 import coaching from './fixtures/coaching.json';
 import date from './fixtures/date-rcp.json';
 import initial from './fixtures/initial-rcp.json';
@@ -59,7 +60,6 @@ it('flags an 8-day table that is missing or empty', () => {
 it('flags a coaching payload without its lookup tables or classes', () => {
   expect(coachingProblems('<html>')).toEqual(['body: not an object']);
   expect(coachingProblems({})).toEqual(['centres: not an object', 'courseGroups: not an object', 'nodes: not an object', 'classes: not an array']);
-  expect(coachingProblems({ ...clone(coaching), classes: [] })).toEqual(['classes: empty']);
 });
 
 it('flags renamed or reshaped coaching class fields, once per field', () => {
@@ -76,4 +76,18 @@ it('flags coaching classes whose centre or sport is not in the lookup tables', (
   c.classes[0].ce = 9999;
   c.courseGroups = {};
   expect(coachingProblems(c)).toEqual(['class.ce: not in centres', 'class.cg: not in courseGroups']);
+});
+
+it('coaching: a sport elfe has no chip for is flagged, so it gets added instead of silently hidden', () => {
+  const c = coaching as { courseGroups: Record<string, string>; classes: Record<string, unknown>[] };
+  const body = { ...c, courseGroups: { ...c.courseGroups, 99: 'Rugby' }, classes: [...c.classes, { ...c.classes[0], id: 1, cg: 99 }] };
+  expect(coachingProblems(body)).toEqual(['new sport "Rugby": it\'s hidden on /lessons until it\'s added to SPORTS in src/coaching.ts (and KNOWN_SPORTS here)']);
+});
+
+it('coaching: an empty class list (a break between terms) is not a problem', () => {
+  expect(coachingProblems({ ...(coaching as object), classes: [] })).toEqual([]);
+});
+
+it("the live check's sport list matches SPORTS", () => {
+  expect(KNOWN_SPORTS).toEqual(SPORTS.map((s) => s.group));
 });
