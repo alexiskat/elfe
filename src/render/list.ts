@@ -3,7 +3,7 @@ import { icons } from '../icons';
 import { CHIP_CATS } from '../filter';
 import { calPath } from '../ics';
 import { formatDay, formatTime, londonMinutes } from '../time';
-import { venueById } from '../venues';
+import { BUS, venueById } from '../venues';
 import type { Chip, DayData, Slot } from '../types';
 
 export const CHIP_LABEL: Record<Chip, string> = { swim: 'Swim', fitness: 'Fitness', gym: 'Gym', golf: 'Golf', kids: 'Kids' };
@@ -36,6 +36,13 @@ export function spacesLabel(s: Slot): Raw {
   return html`<p class="spaces spaces--${s.spaces <= LOW ? 'low' : 'ok'}">${s.spaces} ${s.spaces === 1 ? 'space' : 'spaces'} left</p>`;
 }
 
+/** A venue's bus routes: the first 5, then "+N" (the title lists them all). Nothing for a venue without any. */
+export function busPills(slug: string | null | undefined): Raw | '' {
+  const r = slug ? BUS[slug] : undefined;
+  if (!r) return '';
+  return html`<span class="bus" title="Buses: ${r.join(', ')}"><span class="visually-hidden">Buses </span>${r.slice(0, 5).map((n) => html`<b>${n}</b>`)}${r.length > 5 ? html`<b class="bus__more">+${r.length - 5}</b>` : ''}</span>`;
+}
+
 /** `kinds`: the types on screen; when there are several, each row names its own. */
 export function card(s: Slot, kinds: Chip[] = []): Raw {
   const v = venueById(s.venueId);
@@ -47,7 +54,7 @@ export function card(s: Slot, kinds: Chip[] = []): Raw {
   <div class="card__time"><time datetime="${s.start}">${formatTime(s.start)}</time><span class="until">–<time datetime="${s.end}">${formatTime(s.end)}</time></span></div>
   <div class="card__body">
     <h3 class="card__title">${kind.map((k) => html`<span class="kind kind--${k}">${CHIP_ICON[k]}${CHIP_LABEL[k]}</span>`)}${s.title}</h3>
-    <p class="card__meta"><span class="card__venue">${venue}<span class="dist"></span></span>${s.room ? html`<span class="sep"> · </span>` : ''}<span class="card__room">${s.room}</span></p>
+    <p class="card__meta"><span class="card__venue">${venue}<span class="dist"></span></span>${s.room ? html`<span class="sep"> · </span>` : ''}<span class="card__room">${s.room}</span>${busPills(v?.slug)}</p>
     ${spacesLabel(s)}
   </div>
   <div class="card__actions">

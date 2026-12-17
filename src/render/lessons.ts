@@ -7,8 +7,9 @@ import {
   AGES, DAY_KEYS, lessonPath, lessonQuery, levelSlug, MAX_SPORTS, MON_FIRST, lessonRun, londonClock, pruneLevels, selectLessons, termLine, todayDay, venueKey, type LessonView, type LondonClock,
 } from '../lessons';
 import { londonDate } from '../time';
+import { byArea } from '../venues';
 import { layout } from './layout';
-import { freshness, periodOf, withPeriods } from './list';
+import { busPills, freshness, periodOf, withPeriods } from './list';
 import { filterBar, timeDropdown, timeLabel } from './pages';
 
 export type LessonsResult = (LessonsData & { stale: boolean }) | null;
@@ -96,7 +97,7 @@ ${filterBar({ spaces: v.spaces, noun: 'classes', placeholder: 'Filter classes, v
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v, lessons)}</span>${raw(icons.chevron)}</summary>
   <div class="dropdown__panel">
     <button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
-    <div class="venue-options">${venueOptions(lessons).map((x) => html`<label><input type="checkbox" name="venue" value="${x.key}"${x.lat !== null && x.lng !== null ? raw(` data-lat="${x.lat}" data-lng="${x.lng}"`) : ''}${on(v.venues.includes(x.key))}><span>${x.name}</span></label>`)}</div>
+    <div class="venue-options">${byArea(venueOptions(lessons), (x) => x.key).map(([area, xs]) => html`<p class="venue-group">${area}</p>${xs.map((x) => html`<label><input type="checkbox" name="venue" value="${x.key}"${x.lat !== null && x.lng !== null ? raw(` data-lat="${x.lat}" data-lng="${x.lng}"`) : ''}${on(v.venues.includes(x.key))}><span>${x.name}</span></label>`)}`)}</div>
   </div>
 </details>`] })}
 </form>`;
@@ -122,7 +123,7 @@ export function lessonCard(l: Lesson, tag = false, clock?: LondonClock): Raw {
   <div class="card__time"><time datetime="${l.start}">${l.start}</time><span class="until">–<time datetime="${l.end}">${l.end}</time></span></div>
   <div class="card__body">
     <h3 class="card__title">${tag ? html`<span class="kind kind--sport" data-sport="${l.sport}">${sportIcon(l.sport)}${sportLabel(l.sport)}</span>` : ''}${l.name}</h3>
-    <p class="card__meta"><span class="card__venue">${venue}</span><span class="sep"> · </span><span class="card__room">${AGE_LABEL[l.age]}${l.asn ? html` · <abbr title="For children with additional support needs">ASN</abbr>` : ''}</span></p>
+    <p class="card__meta"><span class="card__venue">${venue}</span><span class="sep"> · </span><span class="card__room">${AGE_LABEL[l.age]}${l.asn ? html` · <abbr title="For children with additional support needs">ASN</abbr>` : ''}</span>${busPills(l.venueSlug)}</p>
     ${lessonSpaces(l.spaces)}
   </div>
   <div class="card__actions">
@@ -167,7 +168,7 @@ export function lessonsResults(p: { view: LessonView; data: LessonsResult; now: 
     ...(v.spaces ? ['Has spaces'] : []),
   ];
   const week = v.days.length < 7 ? html` or <a href="${lessonPath({ ...v, days: ALL_DAYS }, now)}">see every day</a>` : '';
-  const empty = html`<div class="empty"><p>No classes match. The coaches are having a cuppa.</p><p>Try another day or a wider time${week}.</p></div>`;
+  const empty = html`<div class="empty"><p>Nae classes match. The coaches are having a cuppa.</p><p>Try another day or a wider time${week}.</p></div>`;
   return html`<div id="results-area">
 <div class="results-head">
   <h1 class="page-title">${lessonHeading(v, lessons)}</h1>

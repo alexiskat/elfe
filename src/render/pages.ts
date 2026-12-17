@@ -2,7 +2,7 @@ import { selectSlots } from '../filter';
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { formatDay, weekDays, windowDates } from '../time';
-import { venues } from '../venues';
+import { byArea, venues } from '../venues';
 import { fetchPlan, MAIN_VENUES, matchSlot, viewPath, viewQuery, WHATS, type View, type What } from '../view';
 import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
@@ -106,7 +106,7 @@ ${filterBar({ spaces: v.spaces, noun: 'sessions', dropdowns: [timeDropdown(v), h
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v)}</span>${raw(icons.chevron)}</summary>
   <div class="dropdown__panel">
     <button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
-    <div class="venue-options">${venues.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${x.golf ? ' data-golf' : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}</div>
+    <div class="venue-options">${byArea(venues, (x) => x.slug).map(([area, xs]) => html`<p class="venue-group">${area}</p>${xs.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${x.golf ? ' data-golf' : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}`)}</div>
   </div>
 </details>`] })}
 </form>`;
@@ -129,7 +129,7 @@ function emptyState(v: View, now: Date): Raw {
   if (same(v.days, [week[0].date])) {
     return html`<div class="empty"><p>Nothing left today. Even the pool's gone home.</p><a class="chip" href="${href({ ...v, days: [week[1].date] }, now)}">See tomorrow →</a></div>`;
   }
-  return html`<div class="empty"><p>Nothing matches. Even the lifeguards are bored.</p><p>Try another day, a wider time, or <a href="/today">everything today</a>.</p></div>`;
+  return html`<div class="empty"><p>Nae sessions match. Even the lifeguards are scunnered.</p><p>Try another day, a wider time, or <a href="/today">everything today</a>.</p></div>`;
 }
 
 /**

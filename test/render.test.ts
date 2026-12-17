@@ -32,6 +32,15 @@ const jsonLd = (p: string) => [...p.matchAll(/<script type="application\/ld\+jso
 
 describe('cards', () => {
   const swimToday = page();
+  it('lists the venue\'s first 5 bus routes after the room, then how many more', () => {
+    // Royal Commonwealth Pool: 15 routes
+    expect(swimToday).toContain('<span class="bus" title="Buses: 2, 3, 5, 7, 8, 14, 18, 29, 30, 31, 33, 37, 47, 47B, 49"><span class="visually-hidden">Buses </span><b>2</b><b>3</b><b>5</b><b>7</b><b>8</b><b class="bus__more">+10</b></span></p>');
+  });
+  it('groups the venue dropdown by area', () => {
+    const opts = swimToday.slice(swimToday.indexOf('class="venue-options"'));
+    expect(opts).toMatch(/^class="venue-options"><p class="venue-group">Leith &amp; North<\/p><label><input type="checkbox" name="venue" value="ainslie-park-leisure-centre"/);
+    expect(opts.indexOf('Portobello &amp; East')).toBeLessThan(opts.indexOf('value="portobello-swim-centre"'));
+  });
   it('server-renders every matching session, no script needed', () => {
     const pool = all.filter((s) => s.cats.includes('pool'));
     expect(count(swimToday, '<li class="card"')).toBe(pool.length);

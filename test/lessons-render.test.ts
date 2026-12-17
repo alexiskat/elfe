@@ -184,7 +184,7 @@ describe('states', () => {
   });
   it('nothing matches: says so and offers every day', () => {
     const e = results('sport=netball&days=mon');
-    expect(e).toContain('No classes match');
+    expect(e).toContain('Nae classes match');
     expect(e).toContain('<a href="/lessons?sport=netball&amp;days=mon,tue,wed,thu,fri,sat,sun">see every day</a>');
     expect(results(`from=23&${ALL}`)).not.toContain('see every day');
   });
