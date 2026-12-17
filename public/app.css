@@ -51,7 +51,6 @@ a { color: var(--color-primary); }
 .site-header {
   display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "brand status toggle" "tagline tagline tagline" "nav nav nav";
   align-items: center; gap: 2px var(--space-md); padding: var(--space-md) 0 var(--space-sm); margin-bottom: var(--space-sm);
-  border-bottom: 1px solid var(--color-border);
 }
 .brand { grid-area: brand; justify-self: start; display: inline-flex; align-items: center; min-height: var(--tap); font-family: var(--font-mono); font-weight: 800; font-size: 1.75rem; color: var(--color-foreground); text-decoration: none; letter-spacing: -0.01em; }
 .brand::after { content: "."; color: var(--color-primary); }
@@ -105,7 +104,7 @@ a { color: var(--color-primary); }
 .pills { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 /* Lessons: 13 sports in one row that scrolls sideways (thin scrollbar on computers), padded so focus rings aren't clipped */
 fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 5px 5px 8px; margin: -5px -5px -3px; }
-.filterbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding-top: var(--space-sm); border-top: 1px solid var(--color-border); }
+.filterbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding-top: var(--space-sm); }
 .filterbar .quickfilter { flex: 1 1 16rem; min-width: 0; margin: 0; }
 
 /* Has spaces: a switch (a native checkbox with role="switch"), the whole label is the 44px target */
