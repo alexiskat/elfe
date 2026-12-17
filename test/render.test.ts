@@ -368,6 +368,6 @@ describe('saved filters', () => {
   it('the page has the boot script and a Save filters control that app.js reveals', () => {
     const p = page();
     expect(p).toContain(SAVED_BOOT_JS);
-    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*<button type="button" class="chip" data-save[^>]*>[\s\S]*Save view[\s\S]*data-forget aria-label="Reset saved view" hidden>Reset</);
+    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*<button type="button" class="chip" data-save[^>]*>[\s\S]*Save view[\s\S]*data-forget aria-label="Reset filters and forget the saved view" hidden>Reset</);
   });
 });
