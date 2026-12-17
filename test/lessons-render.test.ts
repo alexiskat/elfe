@@ -1,6 +1,6 @@
 import { it, expect, describe, vi, beforeEach, afterEach } from 'vitest';
 import { BOOK_URL, COACHING, normaliseLessons, SPORTS, type Lesson } from '../src/coaching';
-import { nextRun, parseLessonView } from '../src/lessons';
+import { lessonRun, londonClock, nextRun, parseLessonView } from '../src/lessons';
 import { lessonGoogleUrl, lessonIcs } from '../src/ics';
 import { lessonCard, lessonSpaces, lessonsPage, lessonsResults, MAX_ROWS, sportIcon, type LessonsResult } from '../src/render/lessons';
 import { icons } from '../src/icons';
@@ -131,8 +131,8 @@ describe('rows', () => {
   });
   it('a calendar button when the class has a date left this term or next; none past the known terms', () => {
     const l = mk({ id: 7207, name: 'Swim Skills 1+', day: 2, start: '15:30' });
-    expect(String(lessonCard(l, false, '2026-12-17'))).toContain('<a class="btn-cal" href="/cal/lesson/7207.ics" data-kinds="google,ics" aria-label="Add Swim Skills 1+, Tuesdays at 15:30, to your calendar"');
-    expect(String(lessonCard(l, false, '2027-07-01'))).not.toContain('btn-cal');
+    expect(String(lessonCard(l, false, londonClock(new Date('2026-12-17T12:00:00Z'))))).toContain('<a class="btn-cal" href="/cal/lesson/7207.ics" data-kinds="google,ics" aria-label="Add Swim Skills 1+, Tuesdays at 15:30, to your calendar"');
+    expect(String(lessonCard(l, false, londonClock(new Date('2027-07-01T12:00:00Z'))))).not.toContain('btn-cal');
     expect(String(lessonCard(l))).not.toContain('btn-cal');
   });
   it('rows sit under Morning / Afternoon / Evening dividers', () => {
@@ -197,6 +197,13 @@ describe('lesson calendar: weekly to the end of term', () => {
     expect(nextRun(0, '2026-12-17')).toEqual({ date: '2026-12-20', until: '2026-12-20' }); // Sunday: the last day of term
     expect(nextRun(1, '2026-10-13')).toEqual({ date: '2026-10-19', until: '2026-12-20' }); // the half-term break
     expect(nextRun(1, '2027-06-28')).toBeNull(); // past the known terms: no open-ended repeat
+  });
+  it("a class that's already over today starts next week, so the series never begins in the past", () => {
+    expect(nextRun(4, '2026-12-17', true)).toEqual({ date: '2027-01-07', until: '2027-04-04' }); // this term has no Thursday left
+    const at = (iso: string) => londonClock(new Date(iso)); // 2026-12-17 is a Thursday; London is on GMT in December
+    expect(lessonRun({ day: 4, end: '09:50' }, at('2026-12-17T12:00:00Z'))?.date).toBe('2027-01-07');
+    expect(lessonRun({ day: 4, end: '18:00' }, at('2026-12-17T12:00:00Z'))?.date).toBe('2026-12-17');
+    expect(lessonRun({ day: 4, end: '12:00' }, at('2026-12-17T12:00:00Z'))?.date).toBe('2027-01-07'); // ends exactly now
   });
   const l = mk({ id: 7207, name: 'Swim Skills 1+', day: 2, start: '15:30', end: '16:00' });
   const run = { date: '2027-01-05', until: '2027-04-04' };
@@ -270,7 +277,18 @@ describe('worker routes', () => {
     expect(g.status).toBe(302);
     expect(g.headers.get('location')).toMatch(/^https:\/\/calendar\.google\.com\/calendar\/render\?.*recur=RRULE/);
     expect((await get('/cal/lesson/999999999.ics')).status).toBe(404);
+    expect((await get('/cal/lesson/999999999/google')).status).toBe(404);
     expect((await get('/cal/lesson/abc.ics')).status).toBe(404);
+    expect((await get(`/cal/lesson/${l.id}/outlook`)).status).toBe(404); // Outlook links can't repeat: not offered
+  });
+  it("/cal/lesson: a class already over today starts next week; one with no term left is a 404", async () => {
+    vi.setSystemTime(new Date('2026-12-17T23:00:00Z')); // Thursday night: every Thursday class is over
+    const over = data.lessons.find((x) => x.day === 4)!;
+    expect(over).toBeDefined();
+    expect(await (await get(`/cal/lesson/${over.id}.ics`)).text()).toContain(`DTSTART;TZID=Europe/London:20270107T${over.start.replace(':', '')}00`);
+    vi.setSystemTime(new Date('2027-07-01T12:00:00Z')); // after the last known term
+    expect((await get(`/cal/lesson/${over.id}.ics`)).status).toBe(404);
+    expect((await get(`/cal/lesson/${over.id}/google`)).status).toBe(404);
   });
   it('their system down and nothing cached: still a page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 503 })));

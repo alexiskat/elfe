@@ -64,13 +64,18 @@ function classProblems(c: unknown, centres: Obj, groups: Obj): string[] {
 }
 
 /** Course Pro GET /api/booking/all-classes → { centres, courseGroups, nodes, classes[] }, used by src/coaching.ts. */
+/** The sport groups elfe has a chip for: SPORTS in src/coaching.ts (a test keeps the two in step; node can't import src here). */
+export const KNOWN_SPORTS = ['Swimming', 'Gymnastics', 'Tennis', 'Diving', 'Athletics', 'Football', 'Trampoline', 'Basketball', 'Multi Activity', 'Badminton', 'Dance', 'Judo', 'Netball'];
+
 export function coachingProblems(body: unknown): string[] {
   if (!isObj(body)) return ['body: not an object'];
   const out: string[] = [];
   for (const k of ['centres', 'courseGroups', 'nodes']) if (!isObj(body[k])) out.push(`${k}: not an object`);
   if (isObj(body.nodes) && !Object.values(body.nodes).every(isNum)) out.push('nodes: values are not node ids');
   if (!Array.isArray(body.classes)) return [...out, 'classes: not an array'];
-  if (!body.classes.length) out.push('classes: empty');
+  // no 'classes: empty' problem: between terms they can list none, and /lessons says so
   const centres = isObj(body.centres) ? body.centres : {}, groups = isObj(body.courseGroups) ? body.courseGroups : {};
-  return uniq([...out, ...body.classes.flatMap((c) => classProblems(c, centres, groups))]);
+  const used = uniq(body.classes.flatMap((c) => (isObj(c) && typeof groups[String(c.cg)] === 'string' ? [String(groups[String(c.cg)]).trim()] : [])));
+  const fresh = used.filter((g) => !KNOWN_SPORTS.includes(g)).map((g) => `new sport "${g}": it's hidden on /lessons until it's added to SPORTS in src/coaching.ts (and KNOWN_SPORTS here)`);
+  return uniq([...out, ...fresh, ...body.classes.flatMap((c) => classProblems(c, centres, groups))]);
 }
