@@ -1,0 +1,48 @@
+# Monthly: the Lothian bus routes shown under each venue (src/bus.json) still match bustimes.org.
+# A change opens (or refreshes) one issue labelled "bus"; the next green run closes it.
+name: bus
+on:
+  schedule:
+    - cron: "41 7 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: { group: bus, cancel-in-progress: false }
+
+jobs:
+  bus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "Bus routes near venues have changed"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - id: check
+        run: node scripts/bus.ts > out.txt 2>&1
+      - if: always()
+        run: cat out.txt
+      - name: Open or refresh the issue
+        if: failure() && steps.check.outcome == 'failure'
+        run: |
+          gh label create bus --color 1D76DB --description "Monthly bus route check" 2>/dev/null || true
+          # Output indented as a code block: no fence for upstream text to break out of.
+          body="$(printf 'Last failed %s: %s\n\n%s\n\nCloses itself on the next green run. Fix: update the venue in src/bus.json (check the stop on bustimes.org first). If the run failed with an error rather than a list, the bustimes.org API may have changed: see scripts/bus.ts.' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$RUN_URL" "$(sed 's/^/    /' out.txt)")"
+          n="$(gh issue list --label bus --state open --json number --jq '.[0].number')"
+          if [ -n "$n" ]; then gh issue edit "$n" --body "$body"; else gh issue create --title "$TITLE" --label bus --body "$body"; fi
+      - name: Close the issue once green
+        if: success()
+        run: |
+          for n in $(gh issue list --label bus --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Green again: $RUN_URL"
+          done
