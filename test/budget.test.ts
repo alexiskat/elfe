@@ -38,6 +38,7 @@ it.each([
   `/?${ALL_DAYS}&what=swim,golf&venue=royal-commonwealth-pool,braid-hills-golf-course`,
   '/venues/royal-commonwealth-pool', '/venues/braid-hills-golf-course',
   '/_frag/day/2026-12-20?what=swim,golf', '/_frag/day/2026-12-20?what=all',
+  '/lessons', `/lessons?sport=swimming,gymnastics,tennis&${ALL_DAYS}&spaces=1`, '/_frag/lessons?sport=tennis',
 ])('a cold %s stays within the free-plan budget', async (path) => {
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
 });
@@ -52,7 +53,7 @@ describe('getLessons', () => {
     expect(calls).toBeLessThanOrEqual(3);
     calls = 0;
     expect((await getLessons(deps()))?.stale).toBe(false);
-    expect(calls).toBe(1);
+    expect(calls).toBe(0); // held parsed in this isolate for the fresh 5 minutes
   });
 
   it('serves the cached copy, marked stale, when their system fails', async () => {

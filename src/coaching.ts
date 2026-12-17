@@ -96,20 +96,25 @@ export function normaliseLessons(raw: Record<string, unknown>, fetchedAt: string
 
 /**
  * Every coaching class: from the cache when under 5 minutes old, else one request to their system.
- * Costs at most 3 subrequests (cache read, fetch, cache write). If their system fails, the last good
+ * Costs at most 3 subrequests (cache read, fetch, cache write), none while this isolate holds a fresh copy. If their system fails, the last good
  * copy (up to a day old) is served with stale: true; null when there's nothing at all. A failure is
  * remembered for a minute, so an outage doesn't make every visitor wait for the timeout.
  */
+const parsed = new WeakMap<Cache, LessonsData>(); // the last fresh list, parsed, per isolate: skips re-reading ~340 KB of JSON each request
+
 export async function getLessons(deps: Deps): Promise<(LessonsData & { stale: boolean }) | null> {
-  const cached = await readCache<LessonsData & { failedAt?: string }>(deps.cache, KEY);
   const now = deps.now();
+  const mem = parsed.get(deps.cache);
+  if (mem && now.getTime() - Date.parse(mem.fetchedAt) < FRESH_MS) return { ...mem, stale: false };
+  const cached = await readCache<LessonsData & { failedAt?: string }>(deps.cache, KEY);
   const last = cached?.lessons.length ? { fetchedAt: cached.fetchedAt, lessons: cached.lessons } : null;
-  if (last && now.getTime() - Date.parse(last.fetchedAt) < FRESH_MS) return { ...last, stale: false };
+  if (last && now.getTime() - Date.parse(last.fetchedAt) < FRESH_MS) { parsed.set(deps.cache, last); return { ...last, stale: false }; }
   if (cached?.failedAt && now.getTime() - Date.parse(cached.failedAt) < RETRY_MS) return last && { ...last, stale: true };
   const raw = await getJson(deps, API);
   const fresh = raw ? normaliseLessons(raw, now.toISOString()) : null;
   if (fresh && fresh.lessons.length) {
     await writeCache(deps.cache, KEY, fresh, KEEP_S);
+    parsed.set(deps.cache, fresh);
     return { ...fresh, stale: false };
   }
   // keep the last good copy only until it's a day old, counted from when it was fetched
