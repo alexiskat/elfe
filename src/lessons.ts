@@ -8,6 +8,7 @@ export const AGES: Age[] = ['under5', 'junior', 'adult'];
 export const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const; // index = Lesson.day
 export const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
 export const MAX_SPORTS = 3;
+const MAX_LIST = 40; // levels or venues per URL: more than any real pick (Swimming has ~20 levels), so a crafted URL can't burn CPU
 
 export interface LessonView {
   sports: string[];  // SPORTS slugs, 1 to MAX_SPORTS, in SPORTS order
@@ -28,7 +29,12 @@ export const defaultLessonView = (now: Date): LessonView =>
 
 const slug = (s: string) => s.toLowerCase().replace(/\+/g, ' plus ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** "Swim Skills 1+" → "swim-skills-1-plus" (kept apart from "Swim Skills 1"). */
-export const levelSlug = (name: string) => slug(name);
+const slugs = new Map<string, string>(); // ~120 class names, reused across requests in this isolate
+export const levelSlug = (name: string) => {
+  let s = slugs.get(name);
+  if (s === undefined) { if (slugs.size > 5000) slugs.clear(); slugs.set(name, (s = slug(name))); }
+  return s;
+};
 /** elfe's venue slug, or one made from their centre name for the two that aren't elfe venues. */
 export const venueKey = (l: Pick<Lesson, 'venue' | 'venueSlug'>) => l.venueSlug ?? slug(l.venue);
 
@@ -41,8 +47,8 @@ export function parseLessonView(q: URLSearchParams, now: Date): LessonView {
   const known = SPORTS.map((s) => s.slug).filter((s) => sports.includes(s)).slice(0, MAX_SPORTS);
   if (known.length) v.sports = known;
   v.ages = AGES.filter((a) => list(q, 'age').includes(a));
-  v.levels = uniq(list(q, 'level').filter((x) => SLUG.test(x)));
-  v.venues = uniq(list(q, 'venue').filter((x) => SLUG.test(x)));
+  v.levels = uniq(list(q, 'level').filter((x) => SLUG.test(x))).slice(0, MAX_LIST);
+  v.venues = uniq(list(q, 'venue').filter((x) => SLUG.test(x))).slice(0, MAX_LIST);
   const days = MON_FIRST.filter((d) => list(q, 'days').includes(DAY_KEYS[d]));
   if (days.length) v.days = days;
   v.from = hour(q.get('from'));
@@ -68,8 +74,11 @@ export function lessonQuery(v: LessonView, now: Date): string {
 export const lessonPath = (v: LessonView, now: Date) => { const q = lessonQuery(v, now); return q ? `/lessons?${q}` : '/lessons'; };
 
 /** Drop picked levels that belong to none of the ticked sports (left over from a sport since unticked). */
-export const pruneLevels = (v: LessonView, lessons: Lesson[]): LessonView =>
-  lessons.length ? { ...v, levels: v.levels.filter((s) => lessons.some((l) => v.sports.includes(l.sport) && levelSlug(l.name) === s)) } : v;
+export function pruneLevels(v: LessonView, lessons: Lesson[]): LessonView {
+  if (!lessons.length || !v.levels.length) return v;
+  const offered = new Set(lessons.filter((l) => v.sports.includes(l.sport)).map((l) => levelSlug(l.name))); // one slug per class, not per class × level
+  return { ...v, levels: v.levels.filter((s) => offered.has(s)) };
+}
 
 /**
  * `levelSports`: the sports that have a picked level. A sport with none shows all its classes, so ticking

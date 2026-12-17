@@ -38,6 +38,7 @@ it.each([
   `/?${ALL_DAYS}&what=swim,golf&venue=royal-commonwealth-pool,braid-hills-golf-course`,
   '/venues/royal-commonwealth-pool', '/venues/braid-hills-golf-course',
   '/_frag/day/2026-12-20?what=swim,golf', '/_frag/day/2026-12-20?what=all',
+  '/lessons', `/lessons?sport=swimming,gymnastics,tennis&${ALL_DAYS}&spaces=1`, '/_frag/lessons?sport=tennis',
 ])('a cold %s stays within the free-plan budget', async (path) => {
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
 });
@@ -52,7 +53,7 @@ describe('getLessons', () => {
     expect(calls).toBeLessThanOrEqual(3);
     calls = 0;
     expect((await getLessons(deps()))?.stale).toBe(false);
-    expect(calls).toBe(1);
+    expect(calls).toBe(0); // held parsed in this isolate for the fresh 5 minutes
   });
 
   it('serves the cached copy, marked stale, when their system fails', async () => {
@@ -62,6 +63,22 @@ describe('getLessons', () => {
     calls = 0;
     const again = await getLessons(deps());
     expect(again).toMatchObject({ stale: true, lessons: first!.lessons });
-    expect(calls).toBe(2); // cache read + the failed fetch, no write
+    expect(calls).toBe(3); // cache read, the failed fetch, the failure note
+    calls = 0;
+    const third = await getLessons(deps()); // within the minute: no new request to their system
+    expect(third).toMatchObject({ stale: true, lessons: first!.lessons });
+    expect(calls).toBe(1);
+    vi.setSystemTime(new Date('2026-12-16T13:01:30Z')); // a minute and a half later: tries again
+    calls = 0;
+    await getLessons(deps());
+    expect(calls).toBe(3);
+  });
+
+  it('remembers a failure for a minute even with nothing cached, then gives up null', async () => {
+    upstream(() => new Response('Service Unavailable', { status: 503 }));
+    expect(await getLessons(deps())).toBeNull();
+    calls = 0;
+    expect(await getLessons(deps())).toBeNull();
+    expect(calls).toBe(1); // cache read only
   });
 });

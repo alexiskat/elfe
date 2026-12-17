@@ -46,7 +46,7 @@ describe('normaliseLessons', () => {
   });
 
   it('skips malformed classes instead of failing', () => {
-    const bad = normaliseLessons({ centres: { 1: 'X' }, courseGroups: { 1: 'Swimming' }, classes: [{ id: 'a' }, { id: 1, name: 'Ok', ce: 1, cg: 1, d: 9, s: 600, e: 630 }, null, { id: 2, name: 'Ok', ce: 1, cg: 1, d: 1, s: 600, e: 630, sz: 8, av: 2 }] }, 'x');
+    const bad = normaliseLessons({ centres: { 1: 'X' }, courseGroups: { 1: 'Swimming' }, classes: [{ id: 'a' }, { id: 1, name: 'Ok', ce: 1, cg: 1, d: 9, s: 600, e: 630 }, null, { id: 2, name: 'Ok', ce: 1, cg: 1, d: 1, s: 600, e: 630, sz: 8, av: 2 }, { id: 3, name: 'Ok', ce: 1, cg: 1, d: 1, s: 90.5, e: 120 }, { id: 4, name: 'Ok', ce: 1, cg: 1, d: 1, s: 600, e: 600 }] }, 'x'); // fractional and zero-length times are skipped
     expect(bad.lessons.map((l) => l.id)).toEqual([2]);
     expect(normaliseLessons({}, 'x').lessons).toEqual([]);
   });
