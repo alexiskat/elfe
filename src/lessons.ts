@@ -29,7 +29,12 @@ export const defaultLessonView = (now: Date): LessonView =>
 
 const slug = (s: string) => s.toLowerCase().replace(/\+/g, ' plus ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** "Swim Skills 1+" → "swim-skills-1-plus" (kept apart from "Swim Skills 1"). */
-export const levelSlug = (name: string) => slug(name);
+const slugs = new Map<string, string>(); // ~120 class names, reused across requests in this isolate
+export const levelSlug = (name: string) => {
+  let s = slugs.get(name);
+  if (s === undefined) { if (slugs.size > 5000) slugs.clear(); slugs.set(name, (s = slug(name))); }
+  return s;
+};
 /** elfe's venue slug, or one made from their centre name for the two that aren't elfe venues. */
 export const venueKey = (l: Pick<Lesson, 'venue' | 'venueSlug'>) => l.venueSlug ?? slug(l.venue);
 

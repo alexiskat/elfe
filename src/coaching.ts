@@ -79,7 +79,7 @@ export function normaliseLessons(raw: Record<string, unknown>, fetchedAt: string
     if (!c || typeof c !== 'object') continue;
     const id = num(c.id), day = num(c.d), s = num(c.s), e = num(c.e), size = num(c.sz), av = num(c.av);
     const name = str(c.name).trim(), venue = str(centres[String(c.ce)]).trim(), group = str(groups[String(c.cg)]);
-    if (id === null || day === null || day < 0 || day > 6 || s === null || e === null || s < 0 || e > 24 * 60 || !name || !venue || !group) continue;
+    if (id === null || day === null || day < 0 || day > 6 || s === null || e === null || !Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e <= s || e > 24 * 60 || !name || !venue || !group) continue;
     const level = Array.isArray(c.l) ? paths.get(c.l[0]) : undefined;
     const lat = num(c.lt), lng = num(c.ln);
     lessons.push({
