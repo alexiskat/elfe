@@ -338,7 +338,8 @@ if (form) {
 }
 
 /* Save filters: activity, kids, time, venues and the text filter, kept on this device (localStorage, no cookie).
-   The day is never saved. The boot script in layout.ts opens the front page with them on the next visit.
+   The day is never saved. The boot script in layout.ts opens the front page with them on the next visit. Reset forgets them
+   and reloads the page with its usual filters.
    /lessons saves sports, levels, time, venues and Has spaces under its own key (the form's data-saved-key). */
 (() => {
   const box = $('[data-saved]');
@@ -362,12 +363,11 @@ if (form) {
     syncSaved();
     say('View saved. elfe will open with these filters next time, starting at today.');
   });
+  // Reset: forget the saved view and go back to the page's usual filters (venues, time and the rest cleared too)
   forget.addEventListener('click', () => {
     try { localStorage.removeItem(KEY); } catch {}
     hit('filter', 'reset-saved');
-    syncSaved();
-    save.focus(); // the Reset button just hid itself
-    say('Saved view reset. elfe will open with its usual filters.');
+    location.assign(form.getAttribute('action'));
   });
   box.hidden = false;
   syncSaved();

@@ -71,7 +71,7 @@ export const timeDropdown = (v: Pick<View, 'from' | 'to'>): Raw => html`<details
 /** Save view (app.js reveals it). Shared with the lessons page, which saves under its own key. */
 export const savedBox = (): Raw => html`<div class="saved" data-saved hidden>
   <button type="button" class="chip" data-save title="elfe opens with these filters next time. The day always starts at today.">${raw(icons.bookmark)}${raw(icons.bookmarkCheck)}<span data-save-label>Save view</span></button>
-  <button type="button" class="link-details" data-forget aria-label="Reset saved view" hidden>Reset</button>
+  <button type="button" class="link-details" data-forget aria-label="Reset filters and forget the saved view" hidden>Reset</button>
 </div>`;
 
 /** "Has spaces" as a switch: hides full sessions; drop-ins and unknown counts stay. Shared with the lessons page. */

@@ -72,7 +72,7 @@ describe('lessons page', () => {
   });
   it('has the Save view control, saving under its own key', () => {
     expect(p).toContain('data-saved-key="elfe.saved.lessons" data-saved-always="sport"');
-    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*Save view[\s\S]*data-forget aria-label="Reset saved view" hidden>Reset</);
+    expect(p).toMatch(/<div class="saved" data-saved hidden>[\s\S]*Save view[\s\S]*data-forget aria-label="Reset filters and forget the saved view" hidden>Reset</);
   });
   it('days come first, then sports, then one filter bar with Has spaces as a switch', () => {
     const form = p.slice(p.indexOf('<form'), p.indexOf('</form>'));
