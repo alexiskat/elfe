@@ -135,6 +135,8 @@ export function lessonCard(l: Lesson, tag = false): Raw {
 
 const HEAD = raw('<li class="cards__head"><span data-sort="time">Time</span><span data-sort="title">Class</span><span data-sort="venue">Venue</span><span data-sort="room">Age</span><span data-sort="spaces">Spaces</span><span class="cards__actions-head">Actions</span></li>');
 
+const breakState = (): Raw => html`<div class="empty empty--break" role="status"><p>Edinburgh Leisure isn't listing any coaching classes right now, usually a break between terms.</p><p><a class="chip" href="${COACHING}">See their coaching page →</a> for when the next term opens.</p></div>`;
+
 const downState = (): Raw => html`<div class="empty empty--down" role="status"><p>Edinburgh Leisure's class booking system isn't answering. Probably doing lengths.</p><p><a class="chip" href="${COACHING}">See their coaching page →</a> or check back in a few minutes.</p></div>`;
 
 /** Rows per page: a 3-sport, all-week view would otherwise be ~1,300 rows and 2.3 MB of HTML. */
@@ -174,7 +176,7 @@ ${MON_FIRST.map((d) => rows.filter((l) => l.day === d)).filter((ls) => ls.length
 <h2>${DAY_NAME[ls[0].day]}</h2>
 <ul class="cards cards--lessons">${HEAD}${ls.map((l) => lessonCard(l, v.sports.length > 1))}</ul>
 </section>`)}
-${!data ? downState() : shown.length ? '' : empty}
+${!data ? downState() : !lessons.length ? breakState() : shown.length ? '' : empty}
 </div>
 <template data-levels data-sport="${v.sports.join()}">${levelPanel(v, lessons)}</template>
 </div>`;

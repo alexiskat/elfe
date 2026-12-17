@@ -15,7 +15,9 @@ describe('smoke: /lessons', () => {
   });
   it('fails with no rows, and says when their system is down', () => {
     expect(lessonsProblems(200, render(null))).toEqual(['their coaching system is down (no classes, nothing cached)']);
-    expect(lessonsProblems(200, render({ fetchedAt: now.toISOString(), lessons: [], stale: false }))).toEqual(['no class rows']);
+    expect(lessonsProblems(200, render({ fetchedAt: now.toISOString(), lessons: [], stale: false }))).toEqual([]); // a term break isn't a fault
+    const notToday = normaliseLessons(fixture, now.toISOString()).lessons.filter((l) => l.day !== 2); // classes listed, none on the day shown
+    expect(lessonsProblems(200, render({ fetchedAt: now.toISOString(), lessons: notToday, stale: false }))).toEqual(['no class rows']);
   });
   it('fails on an error status', () => {
     expect(lessonsProblems(503, '')).toEqual(['HTTP 503']);
