@@ -22,10 +22,44 @@ describe('times', () => {
   });
 });
 
-describe('exclusions', () => {
-  it('drops Pool Closed', () => {
-    expect(normaliseSlot(raw({ activityGroupName: 'Pool Closed' }))).toBeNull();
+describe('closures', () => {
+  // A drop-in closure row as their API sends it (active_in_time, capacity -1).
+  const shut = (o: Record<string, unknown>) => raw({ data_source: 'active_in_time', capacity: '-1', availability: '-1', slot_reference: null, activity_name: '', ...o });
+  it('keeps them as closed, with no spaces and no Book button', () => {
+    const s = normaliseSlot(shut({ title: 'Pool Closed', activityGroupName: 'Pool Closed' }))!;
+    expect(s).toMatchObject({ title: 'Pool Closed', closed: true, spaces: 0, capacity: null });
+    expect(s.book).toBeUndefined();
   });
+  it('takes the reason from activity_name when the title has none', () => {
+    expect(normaliseSlot(shut({ title: 'Pool Closed', activityGroupName: 'Pool Closed', activity_name: 'Closure - Holiday' }))!.title).toBe('Closure - Holiday');
+    expect(normaliseSlot(shut({ title: 'Pool Closed', activityGroupName: 'Pool Closed', activity_name: 'Pool Closed - Staff Training' }))!.title).toBe('Pool Closed - Staff Training');
+  });
+  it('spots closures in the title or group, never activity_name alone', () => {
+    expect(normaliseSlot(shut({ title: 'Closure &#8211; Holiday', activityGroupName: 'Closure - Holiday' }))!).toMatchObject({ title: 'Closure – Holiday', closed: true });
+    expect(normaliseSlot(shut({ title: 'All Pools Closed', activityGroupName: 'All Pools Closed' }))!.closed).toBe(true);
+    // their label can contradict the title: the title wins
+    expect(normaliseSlot(shut({ title: 'Sauna (Closed)', activityGroupName: 'Sauna (Closed)', activity_name: 'Sauna Open' }))!).toMatchObject({ title: 'Sauna (Closed)', closed: true });
+    expect(normaliseSlot(shut({ title: 'Casual Swimming', activityGroupName: 'Casual Swimming', activity_name: 'Pool Closed' }))!.closed).toBeUndefined();
+  });
+  it('an open session is not closed', () => {
+    expect(normaliseSlot(base)!.closed).toBeUndefined();
+  });
+  it('a word after closed/closure means a real session, not a closure', () => {
+    expect(normaliseSlot(shut({ title: 'Lane swim (Closed group)', activityGroupName: 'Lane swim (Closed group)' }))!.closed).toBeUndefined();
+    expect(normaliseSlot(shut({ title: 'Closure Prep', activityGroupName: 'Closure Prep' }))!.closed).toBeUndefined();
+  });
+  it('a bookable session is never a closure, whatever its title', () => {
+    const s = normaliseSlot(raw({ title: 'Pool Closed', activityGroupName: 'Pool Closed', capacity: '20', availability: '5' }))!;
+    expect(s.closed).toBeUndefined();
+    expect(s.spaces).toBe(5);
+  });
+  it('an all-pools closure with no category counts as pool, so the Swim filter shows it', () => {
+    expect(normaliseSlot(shut({ title: 'All Pools Closed', activityGroupName: 'All Pools Closed', category: [] }))!.cats).toEqual(['pool']);
+    expect(normaliseSlot(shut({ title: 'Sauna (Closed)', activityGroupName: 'Sauna (Closed)', category: [] }))!.cats).toEqual([]); // saunas have no chip, open or shut
+  });
+});
+
+describe('exclusions', () => {
   it('keeps golf tee times, named by their holes', () => {
     const s = normaliseSlot(raw({ title: 'Golf', activity_name: '18 Hole Thu 08:50', category: [{ slug: 'golf' }] }))!;
     expect(s.cats).toEqual(['golf']);

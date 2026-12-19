@@ -248,6 +248,7 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
   border-radius: 10px; color: var(--color-foreground); background: var(--color-card);
 }
 .btn-cal .icon { width: 18px; height: 18px; }
+.btn-cal--none { visibility: hidden; } /* a closure has no calendar button: keep its place so Details lines up; hidden = not clickable */
 .btn-cal[aria-expanded="true"] { border-color: var(--color-primary); color: var(--color-primary); }
 .cal-menu {
   position: absolute; z-index: 10; display: grid; min-width: 16rem; padding: 6px;

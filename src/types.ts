@@ -4,10 +4,11 @@ export interface Venue { postId: number; code: string; name: string; slug: strin
 export interface Slot {
   id: string; title: string; group: string; venueId: number; venueName: string; room: string;
   start: string; end: string;          // ISO UTC, e.g. "2027-07-01T13:00:00.000Z"
-  spaces: number | null;               // null = drop in, 0 = full
+  spaces: number | null;               // null = drop in, 0 = full or closed
   capacity: number | null;
   cats: string[];                      // category slugs
   book?: string; details: string; instructor?: string;
+  closed?: true;                       // a closure (pool, sauna, holiday): shown so people don't set off for nothing
   tag?: string;                        // "Women only", "Men only" or "Adults only", when the title doesn't say so
 }
 export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[] }
