@@ -43,6 +43,12 @@ function golfTitle(cats: string[], activity: unknown): string | null {
   return m ? `${m[1]}-hole tee time` : null;
 }
 
+// The title can hide a restriction their staff label states: "Swimming" is activity_name "Women Ad Only Swim 15:30".
+const WOMEN = /\b(women|ladies)\b/i;
+function womenOnly(title: string, activity: unknown): string | undefined {
+  return typeof activity === 'string' && WOMEN.test(activity) && !WOMEN.test(title) ? 'Women only' : undefined;
+}
+
 export function normaliseSlot(raw: RawSlot): Slot | null {
   const group = decode(raw.activityGroupName);
   if (group.startsWith('Pool Closed')) return null;
@@ -67,10 +73,11 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
   // Drop-in (active_in_time) post ids mostly 404 upstream (e.g. ?p=6376), so those link to the venue's page.
   const toVenue = source === 'active_in_time' || DEAD_POSTS.has(String(raw.post_id));
   const details = (toVenue && venueById(Number(raw.venuePostId))?.url) || post;
+  const title = golfTitle(cats, raw.activity_name) ?? decode(raw.title);
   const instructor = typeof raw.activity_instructor === 'string' ? decode(raw.activity_instructor) : '';
   return {
     id: String(raw.id),
-    title: golfTitle(cats, raw.activity_name) ?? decode(raw.title),
+    title,
     group,
     venueId: Number(raw.venuePostId),
     venueName: decode(raw.venue_name),
@@ -83,5 +90,6 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
     book,
     details,
     instructor: instructor || undefined,
+    tag: womenOnly(title, raw.activity_name),
   };
 }

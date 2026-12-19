@@ -8,6 +8,7 @@ export interface Slot {
   capacity: number | null;
   cats: string[];                      // category slugs
   book?: string; details: string; instructor?: string;
+  tag?: string;                        // e.g. "Women only", when the title doesn't say so
 }
 export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[] }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received

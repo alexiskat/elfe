@@ -192,6 +192,7 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
   background: color-mix(in srgb, var(--kind) 12%, transparent); color: var(--kind); font-size: 0.75rem; font-weight: 700;
 }
 .kind svg { width: 14px; height: 14px; }
+.card__title .tag { display: inline-block; margin-left: 6px; vertical-align: middle; font-weight: 600; white-space: nowrap; } /* "Women only": neutral, as type and spaces colours mean something */
 .kind--swim, .card[data-kind="swim"], .chip--check:has(input[value="swim"]) { --kind: var(--color-swim); }
 .kind--fitness, .card[data-kind="fitness"], .chip--check:has(input[value="fitness"]) { --kind: var(--color-fitness); }
 .kind--gym, .card[data-kind="gym"], .chip--check:has(input[value="gym"]) { --kind: var(--color-gym); }

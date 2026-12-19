@@ -52,10 +52,10 @@ export function card(s: Slot, kinds: Chip[] = []): Raw {
   const venue = v ? html`<a href="/venues/${v.slug}">${v.name}</a>` : s.venueName;
   const kind = kinds.length > 1 ? kinds.filter((k) => s.cats.includes(CHIP_CATS[k])) : [];
   // data-* feed sorting and the text filter in the browser (public/core.js)
-  return html`<li class="card" data-venue="${s.venueId}"${geo} data-start="${s.start}" data-title="${s.title}" data-venue-name="${v?.name ?? s.venueName}" data-room="${s.room}" data-spaces="${s.spaces ?? -1}" data-period="${periodOf(londonMinutes(s.start))}"${kind.length ? raw(` data-kind="${kind[0]}"`) : ''}>
+  return html`<li class="card" data-venue="${s.venueId}"${geo} data-start="${s.start}" data-title="${s.title}" data-venue-name="${v?.name ?? s.venueName}" data-room="${s.room}" data-spaces="${s.spaces ?? -1}" data-period="${periodOf(londonMinutes(s.start))}"${s.tag ? html` data-tag="${s.tag}"` : ''}${kind.length ? raw(` data-kind="${kind[0]}"`) : ''}>
   <div class="card__time"><time datetime="${s.start}">${formatTime(s.start)}</time><span class="until">–<time datetime="${s.end}">${formatTime(s.end)}</time></span></div>
   <div class="card__body">
-    <h3 class="card__title">${kind.map((k) => html`<span class="kind kind--${k}">${CHIP_ICON[k]}${CHIP_LABEL[k]}</span>`)}${s.title}</h3>
+    <h3 class="card__title">${kind.map((k) => html`<span class="kind kind--${k}">${CHIP_ICON[k]}${CHIP_LABEL[k]}</span>`)}${s.title}${s.tag ? html` <span class="tag">${s.tag}</span>` : ''}</h3>
     <div class="card__meta"><span class="card__venue">${venue}<span class="dist"></span></span>${s.room ? html`<span class="sep"> · </span>` : ''}<span class="card__room">${s.room}</span>${busPills(v?.slug)}</div>
     ${spacesLabel(s)}
   </div>
