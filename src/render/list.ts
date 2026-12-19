@@ -31,6 +31,7 @@ export function withPeriods<T>(items: T[], mins: (x: T) => number, row: (x: T) =
 }
 
 export function spacesLabel(s: Slot): Raw {
+  if (s.closed) return html`<p class="spaces spaces--full">Closed</p>`;
   if (s.spaces === null) return html`<p class="spaces spaces--drop">Drop in</p>`;
   if (s.spaces === 0) return html`<p class="spaces spaces--full">Full</p>`;
   return html`<p class="spaces spaces--${s.spaces <= LOW ? 'low' : 'ok'}">${s.spaces} ${s.spaces === 1 ? 'space' : 'spaces'} left</p>`;
@@ -62,7 +63,7 @@ export function card(s: Slot, kinds: Chip[] = []): Raw {
   <div class="card__actions">
     ${s.book ? html`<a class="btn-book" href="${s.book}" target="_blank" rel="noopener">Book ${raw(icons.external)}</a>` : ''}
     <a class="btn-outline" href="${s.details}" target="_blank" rel="noopener">Details</a>
-    <a class="btn-cal" href="${calPath(s)}" aria-label="Add ${s.title} at ${formatTime(s.start)} to your calendar" title="Add to calendar">${raw(icons.calendar)}</a>
+    ${s.closed ? raw('<span class="btn-cal btn-cal--none" aria-hidden="true"></span>') : html`<a class="btn-cal" href="${calPath(s)}" aria-label="Add ${s.title} at ${formatTime(s.start)} to your calendar" title="Add to calendar">${raw(icons.calendar)}</a>`}
   </div>
 </li>`;
 }

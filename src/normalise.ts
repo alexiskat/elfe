@@ -58,15 +58,18 @@ function restriction(title: string, activity: unknown): string | undefined {
   return hit && !hit[0].test(title) ? hit[1] : undefined;
 }
 
+// "Pool Closed", "Closure – Holiday", "Sauna (Closed)": judged on title or group, as activity_name can say "Sauna Open" on a closed sauna.
+const CLOSED = /\bclos(ed|ure)\b/i;
+
 export function normaliseSlot(raw: RawSlot): Slot | null {
   const group = decode(raw.activityGroupName);
-  if (group.startsWith('Pool Closed')) return null;
+  const closed = CLOSED.test(group) || CLOSED.test(decode(raw.title));
   const cats = ((raw.category as { slug: string }[] | undefined) ?? []).map((c) => c.slug);
 
   const source = String(raw.data_source);
   const toIso = source === 'gladstone' ? utcIso : londonLocalToUtcIso;
   const dropIn = String(raw.capacity) === '-1';
-  const spaces = dropIn ? null : Math.max(0, Number(raw.availability) || 0);
+  const spaces = closed ? 0 : dropIn ? null : Math.max(0, Number(raw.availability) || 0); // closed = no room: no Book, hidden by Has spaces
 
   let book: string | undefined;
   if (spaces !== 0 && source === 'gladstone') {
@@ -82,7 +85,9 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
   // Drop-in (active_in_time) post ids mostly 404 upstream (e.g. ?p=6376), so those link to the venue's page.
   const toVenue = source === 'active_in_time' || DEAD_POSTS.has(String(raw.post_id));
   const details = (toVenue && venueById(Number(raw.venuePostId))?.url) || post;
-  const title = golfTitle(cats, raw.activity_name) ?? decode(raw.title);
+  const label = decode(raw.activity_name);
+  // A closure's label often gives the reason the title doesn't: "Pool Closed" is "Closure - Holiday".
+  const title = golfTitle(cats, raw.activity_name) ?? (closed && CLOSED.test(label) ? label : decode(raw.title));
   const instructor = typeof raw.activity_instructor === 'string' ? decode(raw.activity_instructor) : '';
   return {
     id: String(raw.id),
@@ -94,11 +99,12 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
     start: toIso(String(raw.start_time)),
     end: toIso(String(raw.end_time)),
     spaces,
-    capacity: dropIn ? null : Number(raw.capacity) || null,
+    capacity: dropIn || closed ? null : Number(raw.capacity) || null,
     cats,
     book,
     details,
     instructor: instructor || undefined,
-    tag: restriction(title, raw.activity_name),
+    tag: closed ? undefined : restriction(title, raw.activity_name),
+    closed: closed || undefined,
   };
 }

@@ -81,6 +81,15 @@ describe('cards', () => {
     expect(p).toContain('<p class="spaces spaces--full">Full</p>');
     expect(p).toContain('<p class="spaces spaces--drop">Drop in</p>');
   });
+  it('a closure shows Closed, no Book or calendar button, and sorts as no spaces', () => {
+    const p = page('/today', '', [day([mk({ id: 'c', title: 'Closure - Holiday', closed: true, spaces: 0, capacity: null, book: undefined })])]).split('id="results"')[1];
+    expect(p).toContain('<p class="spaces spaces--full">Closed</p>');
+    expect(p).toContain('data-spaces="0"');
+    expect(p).not.toContain('<a class="btn-cal"');
+    expect(p).toContain('<span class="btn-cal btn-cal--none" aria-hidden="true"></span>'); // keeps Details in line with other rows
+    expect(p).not.toContain('class="btn-book"');
+    expect(p).toContain('class="btn-outline"'); // Details: the venue page, where they explain the closure
+  });
   it('every card can be added to a calendar', () => {
     const p = page('/today', '', [day([mk({ id: '77', title: 'Aqua Fit' })])]);
     expect(p).toMatch(/<a class="btn-cal" href="\/cal\/2026-12-16\/3272\/77\.ics" aria-label="Add Aqua Fit at \d\d:\d\d to your calendar" title="Add to calendar"><svg/);
