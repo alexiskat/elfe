@@ -59,8 +59,9 @@ function restriction(title: string, activity: unknown): string | undefined {
 }
 
 // "Pool Closed", "Closure – Holiday", "Sauna (Closed)": judged on title or group, as activity_name can say "Sauna Open" on a closed sauna.
-// No word may follow ("Closed group", "Closure Prep" are sessions), and only drop-in slots count: a bookable session is never a closure.
-const CLOSED = /\bclos(ed|ure)\b(?!\s+[a-z])/i;
+// No other word may follow ("Closed group", "Closure Prep" are sessions) but "for", "due" and "until" may ("Pool closed for maintenance").
+// Only drop-in slots count: a bookable session is never a closure.
+const CLOSED = /\bclos(ed|ure)\b(?!\s+(?!(?:for|due|until)\b)[a-z])/i;
 
 export function normaliseSlot(raw: RawSlot): Slot | null {
   const group = decode(raw.activityGroupName);

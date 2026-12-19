@@ -149,6 +149,16 @@ it('the .ics opens in place (Safari and iPhone go straight to Calendar)', async 
   expect((await get(`/cal/2026-12-16/3272/${id}.ics`)).headers.get('content-disposition')).toMatch(/^inline; filename="elfe-[\w-]+\.ics"$/);
 });
 
+it('/cal 404s for a closure: there is nothing to go to', async () => {
+  const base = dateFixture.slots.find((s: any) => s.data_source === 'gladstone')!;
+  const closure = { ...base, id: '999001', title: 'Pool Closed', activityGroupName: 'Pool Closed', activity_name: '', data_source: 'active_in_time',
+    capacity: '-1', availability: '-1', slot_reference: null, venuePostId: '3272', start_time: '2026-12-16 15:00:00', end_time: '2026-12-16 18:00:00' };
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...dateFixture, slots: [...dateFixture.slots, closure] }))));
+  for (const end of ['.ics', '/google', '/outlook', '/office']) expect((await get(`/cal/2026-12-16/3272/999001${end}`)).status).toBe(404);
+  const open = String(dateFixture.slots.find((s: any) => s.category?.some((c: any) => c.slug === 'pool'))!.id);
+  expect((await get(`/cal/2026-12-16/3272/${open}.ics`)).status).toBe(200); // the same day's sessions still work
+});
+
 it('/cal 404s for unknown sessions, venues or bad input', async () => {
   expect((await get('/cal/2026-12-16/3272/nope.ics')).status).toBe(404);
   expect((await get('/cal/2026-12-16/1/123.ics')).status).toBe(404);
