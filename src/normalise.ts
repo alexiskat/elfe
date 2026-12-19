@@ -44,9 +44,18 @@ function golfTitle(cats: string[], activity: unknown): string | null {
 }
 
 // The title can hide a restriction their staff label states: "Swimming" is activity_name "Women Ad Only Swim 15:30".
-const WOMEN = /\b(women|ladies)\b/i;
-function womenOnly(title: string, activity: unknown): string | undefined {
-  return typeof activity === 'string' && WOMEN.test(activity) && !WOMEN.test(title) ? 'Women only' : undefined;
+// First match wins, so "Women Ad Only" is "Women only". Men and adults need "only": "Adult Beg 1" is a level, not a rule.
+const RESTRICTIONS: [RegExp, string][] = [
+  [/\b(women|ladies)\b/i, 'Women only'],
+  [/\b(men|male)'?s? only\b/i, 'Men only'],
+  [/\b(adults?|ad) only\b/i, 'Adults only'],
+];
+function restriction(title: string, activity: unknown): string | undefined {
+  if (typeof activity !== 'string') return undefined;
+  const hits = RESTRICTIONS.filter(([re]) => re.test(activity));
+  if (hits.some(([, t]) => t === 'Women only') && hits.some(([, t]) => t === 'Men only')) return undefined; // "Women and Men Only": no single rule
+  const hit = hits[0];
+  return hit && !hit[0].test(title) ? hit[1] : undefined;
 }
 
 export function normaliseSlot(raw: RawSlot): Slot | null {
@@ -90,6 +99,6 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
     book,
     details,
     instructor: instructor || undefined,
-    tag: womenOnly(title, raw.activity_name),
+    tag: restriction(title, raw.activity_name),
   };
 }

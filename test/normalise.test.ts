@@ -96,13 +96,36 @@ describe('spaces and links', () => {
   });
 });
 
-describe('women-only tag', () => {
+describe('restriction tag', () => {
   it('reads it from activity_name when the title hides it', () => {
     expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women Ad Only Swim 15:30' }))!.tag).toBe('Women only');
     expect(normaliseSlot(raw({ title: 'Gym Class', activity_name: 'Ladies Who Lift' }))!.tag).toBe('Women only');
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Men Only Swim 18:00' }))!.tag).toBe('Men only');
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: "Mens Only Swim" }))!.tag).toBe('Men only');
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Adults Only Swim' }))!.tag).toBe('Adults only');
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Ad Only Swim 07:00' }))!.tag).toBe('Adults only');
+  });
+  it('ignores case', () => {
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'MEN ONLY SWIM' }))!.tag).toBe('Men only');
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'adults only swim' }))!.tag).toBe('Adults only');
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'LADIES swim' }))!.tag).toBe('Women only');
+  });
+  it('women wins over adults, and "men" inside "women" is not men', () => {
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women Ad Only Swim 15:30' }))!.tag).toBe('Women only');
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women Only Swim' }))!.tag).toBe('Women only');
+  });
+  it('a label naming both women and men gets no tag', () => {
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women and Men Only Swim' }))!.tag).toBeUndefined();
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Ladies & Mens Only' }))!.tag).toBeUndefined();
+  });
+  it('a bare "Adult" or "Men" is a level or name, not a rule', () => {
+    expect(normaliseSlot(raw({ title: 'Tennis Classes', activity_name: 'Adult Beg 1' }))!.tag).toBeUndefined();
+    expect(normaliseSlot(raw({ title: 'Social Sports', activity_name: 'Adult Badminton' }))!.tag).toBeUndefined();
+    expect(normaliseSlot(raw({ title: 'Yoga', activity_name: 'Mens Health Yoga' }))!.tag).toBeUndefined();
   });
   it('skips it when the title already says so, or nothing does', () => {
     expect(normaliseSlot(raw({ title: 'Sauna &#8211; Women Only', activity_name: 'Women Sauna' }))!.tag).toBeUndefined();
+    expect(normaliseSlot(raw({ title: 'Lane Swimming (Adults Only)', activity_name: 'Adults Only Lanes' }))!.tag).toBeUndefined();
     expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Family Fun Swim' }))!.tag).toBeUndefined();
     expect(normaliseSlot(raw({ title: 'Swimming', activity_name: undefined }))!.tag).toBeUndefined();
   });
