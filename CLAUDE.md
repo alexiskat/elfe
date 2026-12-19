@@ -28,6 +28,7 @@ node scripts/bus.ts           # bus routes near each venue vs bustimes.org (~30 
 ## Workflow
 
 - Pushing to `main` deploys to production (`ci.yml`). Work on a branch and open a PR to `main`.
+- Check `gh pr view <n> --json state` before pushing more commits to a PR: once merged, they need a new branch from `main` and a new PR. GitHub deletes merged branches itself.
 - Rebuild the social preview after changing `scripts/og-image.html`: the Chrome command in that file's first comment writes `public/og.png`.
 
 ## Gotchas
@@ -35,11 +36,12 @@ node scripts/bus.ts           # bus routes near each venue vs bustimes.org (~30 
 - **Upstream rate limit:** Edinburgh Leisure's firewall answers 403 after ~10 quick requests. Space requests ≥3s; a 403 is throttling, not a missing page.
 - **Details links:** `active_in_time` (drop-in) post ids mostly 404 upstream, so `src/normalise.ts` links those, and ids in `DEAD_POSTS`, to the venue page. A `links` issue from the weekly check means: add the id to `DEAD_POSTS`.
 - **Times:** `gladstone` slot times are UTC, `active_in_time` are London local (`normalise.ts`).
+- **Restriction tags:** some titles hide who a session is for ("Swimming" = `activity_name` "Women Ad Only Swim 15:30"). `restriction()` in `normalise.ts` reads `activity_name` into "Women only" / "Men only" / "Adults only" (women first; men and adults need "only", since "Adult Beg 1" is a level; both women and men → no tag; no tag if the title already says it). `activity_name` is a staff label, sometimes wrong: keyword-match it, never show it.
 - **Free-plan budget:** ≤50 subrequests (fetch + Cache API) per request; `test/budget.test.ts` enforces it.
 - **Data cache:** day data is cached 10 min (1 min if a venue is stale), `src/data.ts`. A `normalise.ts` change can take that long to show, locally and live.
 - **Escaping:** the `html` tag escapes interpolated values (`'` → `&#39;`) but not literal template text. Tests must match what's actually emitted.
 - **Scripts imported by tests** (e.g. `scripts/links.ts`) guard their run code with `import.meta.main` (Node ≥24.2).
-- **Colours:** type colours (`--color-swim/fitness/gym/golf`) must stay distinct from the spaces badges (`--color-ok/low/full`). Light-theme values need ≥4.5:1 on white.
+- **Colours:** type colours (`--color-swim/fitness/gym/golf`) and the restriction badge (`--color-restrict`, blue) must stay distinct from the spaces badges (`--color-ok/low/full`). `--color-restrict` equals `--sport-badminton` on purpose: sport colours only show on /lessons, where the badge never renders. No orange badges: in light theme it's next to `--color-low`. Light-theme values need ≥4.5:1 on white.
 - **Lessons:** coaching classes come from Course Pro (`src/coaching.ts`), not the timetable API. Day 0 = Sunday; times are minutes after midnight, local. `spaces: null` = no class size set, so full/not full is unknown.
 - **Teachers:** Course Pro sends teacher names and ids; never store, cache, log or show them (the repo is public too).
 - **Bus routes and areas** are hand-kept: routes in `src/bus.json`, areas in `AREAS` (`src/venues.ts`). A `bus` issue from the monthly check means: update that venue in `src/bus.json`. A new venue needs an area (`test/venues.test.ts` fails otherwise).
