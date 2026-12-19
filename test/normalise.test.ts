@@ -114,6 +114,10 @@ describe('restriction tag', () => {
     expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women Ad Only Swim 15:30' }))!.tag).toBe('Women only');
     expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women Only Swim' }))!.tag).toBe('Women only');
   });
+  it('a label naming both women and men gets no tag', () => {
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women and Men Only Swim' }))!.tag).toBeUndefined();
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Ladies & Mens Only' }))!.tag).toBeUndefined();
+  });
   it('a bare "Adult" or "Men" is a level or name, not a rule', () => {
     expect(normaliseSlot(raw({ title: 'Tennis Classes', activity_name: 'Adult Beg 1' }))!.tag).toBeUndefined();
     expect(normaliseSlot(raw({ title: 'Social Sports', activity_name: 'Adult Badminton' }))!.tag).toBeUndefined();

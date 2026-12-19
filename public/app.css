@@ -193,7 +193,8 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 }
 .kind svg { width: 14px; height: 14px; }
 .card__title .tag { display: inline-block; margin-left: 6px; vertical-align: middle; font-weight: 600; white-space: nowrap; }
-/* "Women only" etc.: blue, the one hue the types, spaces and links don't use; ≥5.2:1 on its tint in both themes */
+/* "Women only" etc.: blue, clear of the timetable's types, spaces and links. Same as --sport-badminton, which is fine:
+   sport colours are only on /lessons, where this badge never shows. ≥5.2:1 on its tint in both themes */
 .tag--restrict { border-color: color-mix(in srgb, var(--color-restrict) 45%, transparent); background: color-mix(in srgb, var(--color-restrict) 12%, transparent); color: var(--color-restrict); }
 .kind--swim, .card[data-kind="swim"], .chip--check:has(input[value="swim"]) { --kind: var(--color-swim); }
 .kind--fitness, .card[data-kind="fitness"], .chip--check:has(input[value="fitness"]) { --kind: var(--color-fitness); }

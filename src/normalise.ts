@@ -51,7 +51,10 @@ const RESTRICTIONS: [RegExp, string][] = [
   [/\b(adults?|ad) only\b/i, 'Adults only'],
 ];
 function restriction(title: string, activity: unknown): string | undefined {
-  const hit = typeof activity === 'string' ? RESTRICTIONS.find(([re]) => re.test(activity)) : undefined;
+  if (typeof activity !== 'string') return undefined;
+  const hits = RESTRICTIONS.filter(([re]) => re.test(activity));
+  if (hits.some(([, t]) => t === 'Women only') && hits.some(([, t]) => t === 'Men only')) return undefined; // "Women and Men Only": no single rule
+  const hit = hits[0];
   return hit && !hit[0].test(title) ? hit[1] : undefined;
 }
 
