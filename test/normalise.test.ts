@@ -44,6 +44,12 @@ describe('closures', () => {
   it('an open session is not closed', () => {
     expect(normaliseSlot(base)!.closed).toBeUndefined();
   });
+  it('"closed for/due to/until …" is still a closure', () => {
+    expect(normaliseSlot(shut({ title: 'Pool closed for maintenance', activityGroupName: 'Pool closed for maintenance' }))!).toMatchObject({ title: 'Pool closed for maintenance', closed: true, spaces: 0 });
+    expect(normaliseSlot(shut({ title: 'Sauna Closed due to repairs', activityGroupName: 'Sauna Closed due to repairs' }))!.closed).toBe(true);
+    expect(normaliseSlot(shut({ title: 'Pool Closed until 14:00', activityGroupName: 'Pool Closed until 14:00' }))!.closed).toBe(true);
+    expect(normaliseSlot(shut({ title: 'Closure for Gala', activityGroupName: 'Closure for Gala' }))!.closed).toBe(true);
+  });
   it('a word after closed/closure means a real session, not a closure', () => {
     expect(normaliseSlot(shut({ title: 'Lane swim (Closed group)', activityGroupName: 'Lane swim (Closed group)' }))!.closed).toBeUndefined();
     expect(normaliseSlot(shut({ title: 'Closure Prep', activityGroupName: 'Closure Prep' }))!.closed).toBeUndefined();

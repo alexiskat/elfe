@@ -142,7 +142,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       const venue = venueById(+m[2]);
       if (!venue || !inHorizon(m[1], now)) return html(notFoundPage(), 404);
       const slot = (await buildDay(m[1], deps, venue.postId)).slots.find((s) => s.id === m![3] && s.venueId === venue.postId);
-      if (!slot) return html(notFoundPage(), 404);
+      if (!slot || slot.closed) return html(notFoundPage(), 404); // a closure has no calendar button: nothing to go to
       if (m[4] === '/google') return Response.redirect(googleUrl(slot, venue), 302);
       if (m[4] === '/outlook') return Response.redirect(outlookUrl(slot, venue, 'personal'), 302);
       if (m[4] === '/office') return Response.redirect(outlookUrl(slot, venue, 'work'), 302);
