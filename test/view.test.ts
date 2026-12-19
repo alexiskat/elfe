@@ -102,6 +102,8 @@ describe('matchSlot', () => {
     expect(matchSlot(s({ spaces: 0 }), v(''))).toBe(true);
     expect(matchSlot(s({ spaces: 0, closed: true }), v('spaces=1'))).toBe(false); // closures go with Has spaces
     expect(matchSlot(s({ spaces: 0, closed: true }), v(''))).toBe(true);
+    expect(matchSlot(s({ spaces: 0, closed: true, cats: ['pool'] }), v('what=swim'))).toBe(true); // closures show under Swim
+    expect(matchSlot(s({ spaces: 0, closed: true, cats: [] }), v('what=swim'))).toBe(false); // …only with a category: see normalise
   });
   it('Has spaces goes in the URL', () => {
     expect(viewQuery(view('/', 'spaces=1'), wed)).toBe('spaces=1');

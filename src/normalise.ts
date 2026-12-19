@@ -59,16 +59,18 @@ function restriction(title: string, activity: unknown): string | undefined {
 }
 
 // "Pool Closed", "Closure – Holiday", "Sauna (Closed)": judged on title or group, as activity_name can say "Sauna Open" on a closed sauna.
-const CLOSED = /\bclos(ed|ure)\b/i;
+// No word may follow ("Closed group", "Closure Prep" are sessions), and only drop-in slots count: a bookable session is never a closure.
+const CLOSED = /\bclos(ed|ure)\b(?!\s+[a-z])/i;
 
 export function normaliseSlot(raw: RawSlot): Slot | null {
   const group = decode(raw.activityGroupName);
-  const closed = CLOSED.test(group) || CLOSED.test(decode(raw.title));
+  const dropIn = String(raw.capacity) === '-1';
+  const closed = dropIn && (CLOSED.test(group) || CLOSED.test(decode(raw.title)));
   const cats = ((raw.category as { slug: string }[] | undefined) ?? []).map((c) => c.slug);
+  if (closed && !cats.length && /\bpools?\b/i.test(group)) cats.push('pool'); // "All Pools Closed" comes uncategorised: show it under Swim
 
   const source = String(raw.data_source);
   const toIso = source === 'gladstone' ? utcIso : londonLocalToUtcIso;
-  const dropIn = String(raw.capacity) === '-1';
   const spaces = closed ? 0 : dropIn ? null : Math.max(0, Number(raw.availability) || 0); // closed = no room: no Book, hidden by Has spaces
 
   let book: string | undefined;

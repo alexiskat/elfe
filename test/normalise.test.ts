@@ -44,6 +44,19 @@ describe('closures', () => {
   it('an open session is not closed', () => {
     expect(normaliseSlot(base)!.closed).toBeUndefined();
   });
+  it('a word after closed/closure means a real session, not a closure', () => {
+    expect(normaliseSlot(shut({ title: 'Lane swim (Closed group)', activityGroupName: 'Lane swim (Closed group)' }))!.closed).toBeUndefined();
+    expect(normaliseSlot(shut({ title: 'Closure Prep', activityGroupName: 'Closure Prep' }))!.closed).toBeUndefined();
+  });
+  it('a bookable session is never a closure, whatever its title', () => {
+    const s = normaliseSlot(raw({ title: 'Pool Closed', activityGroupName: 'Pool Closed', capacity: '20', availability: '5' }))!;
+    expect(s.closed).toBeUndefined();
+    expect(s.spaces).toBe(5);
+  });
+  it('an all-pools closure with no category counts as pool, so the Swim filter shows it', () => {
+    expect(normaliseSlot(shut({ title: 'All Pools Closed', activityGroupName: 'All Pools Closed', category: [] }))!.cats).toEqual(['pool']);
+    expect(normaliseSlot(shut({ title: 'Sauna (Closed)', activityGroupName: 'Sauna (Closed)', category: [] }))!.cats).toEqual([]); // saunas have no chip, open or shut
+  });
 });
 
 describe('exclusions', () => {
