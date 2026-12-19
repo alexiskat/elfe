@@ -60,6 +60,12 @@ describe('cards', () => {
     expect(p).toContain('<span class="card__room"></span>');
     expect(p).not.toContain('class="sep"');
   });
+  it('a tagged card shows a badge after the title and carries the tag for the text filter', () => {
+    const p = page('/today', '', [day([mk({ id: 't', title: 'Swimming', tag: 'Women only' })])]);
+    expect(p).toContain('Swimming <span class="tag">Women only</span></h3>');
+    expect(p).toContain(' data-tag="Women only"');
+    expect(page('/today', '', [day([mk({ id: 'n' })])])).not.toContain('data-tag=');
+  });
   it('an unknown venue shows its name and no coordinates', () => {
     const p = page('/today', '', [day([mk({ id: 'u', venueId: 99999, venueName: 'Somewhere New' })])]);
     expect(p).toContain('Somewhere New');

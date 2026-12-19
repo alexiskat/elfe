@@ -33,11 +33,11 @@ export function savedQuery(entries, q, always = 'what') {
   return p.toString().replace(/%2C/g, ','); // readable /?what=fitness,gym, as the server writes it
 }
 
-/** Does a card (its data-* values) contain the typed text in activity, venue or room? */
+/** Does a card (its data-* values) contain the typed text in activity, venue, room or tag? */
 export function matchesText(c, q) {
   if (!q) return true;
   const t = q.toLowerCase();
-  return [c.title, c.venueName, c.room].some((x) => x.toLowerCase().includes(t));
+  return [c.title, c.venueName, c.room, c.tag ?? ''].some((x) => x.toLowerCase().includes(t));
 }
 
 // Drop in (spaces -1) has no limit, so it counts as the most space.

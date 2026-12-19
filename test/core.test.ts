@@ -24,6 +24,11 @@ it('text filter looks at activity, venue and room, any case', () => {
   expect(matchesText(card(), 'leith')).toBe(false);
 });
 
+it('text filter matches the tag too', () => {
+  expect(matchesText(card({ tag: 'Women only' }), 'women')).toBe(true);
+  expect(matchesText(card(), 'women')).toBe(false);
+});
+
 describe('compareBy', () => {
   const a = card({ start: '2026-12-21T10:00:00.000Z', title: 'Bravo', venueName: 'Zeta', room: 'B', spaces: '2' });
   const b = card({ start: '2026-12-21T09:00:00.000Z', title: 'Alpha', venueName: 'Alpha', room: 'A', spaces: '9' });

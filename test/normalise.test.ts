@@ -96,6 +96,18 @@ describe('spaces and links', () => {
   });
 });
 
+describe('women-only tag', () => {
+  it('reads it from activity_name when the title hides it', () => {
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women Ad Only Swim 15:30' }))!.tag).toBe('Women only');
+    expect(normaliseSlot(raw({ title: 'Gym Class', activity_name: 'Ladies Who Lift' }))!.tag).toBe('Women only');
+  });
+  it('skips it when the title already says so, or nothing does', () => {
+    expect(normaliseSlot(raw({ title: 'Sauna &#8211; Women Only', activity_name: 'Women Sauna' }))!.tag).toBeUndefined();
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Family Fun Swim' }))!.tag).toBeUndefined();
+    expect(normaliseSlot(raw({ title: 'Swimming', activity_name: undefined }))!.tag).toBeUndefined();
+  });
+});
+
 describe('fields', () => {
   it('keeps an unknown venue using venue_name', () => {
     const s = normaliseSlot(raw({ venuePostId: '99999', venue_name: 'New Place' }))!;
