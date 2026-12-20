@@ -34,6 +34,21 @@ it('text filter matches the class under an umbrella title', () => {
   expect(matchesText(card({ title: 'Social Sports' }), 'pickle')).toBe(false);
 });
 
+it('text filter ignores dots and punctuation', () => {
+  const rpm = card({ title: 'Cycling', sub: 'R.P.M.' });
+  expect(matchesText(rpm, 'rpm')).toBe(true);
+  expect(matchesText(rpm, 'R.P.M')).toBe(true);
+  expect(matchesText(card({ title: 'Keep Active', sub: 'Strength & Bal' }), 'strength bal')).toBe(true);
+  expect(matchesText(card({ title: "Tums, Bums and Thighs" }), 'tums bums')).toBe(true);
+  expect(matchesText(card({ title: 'Get Up + Go' }), 'get up go')).toBe(true);
+  expect(matchesText(rpm, 'rpx')).toBe(false);
+});
+
+it('text filter of only punctuation or spaces shows everything', () => {
+  expect(matchesText(card(), '.')).toBe(true);
+  expect(matchesText(card(), '  ')).toBe(true);
+});
+
 describe('compareBy', () => {
   const a = card({ start: '2026-12-21T10:00:00.000Z', title: 'Bravo', venueName: 'Zeta', room: 'B', spaces: '2' });
   const b = card({ start: '2026-12-21T09:00:00.000Z', title: 'Alpha', venueName: 'Alpha', room: 'A', spaces: '9' });
