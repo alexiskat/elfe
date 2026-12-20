@@ -18,3 +18,4 @@ All actions are pinned to commit SHAs (Dependabot keeps them current). Jobs run 
 - PRs opened by `GITHUB_TOKEN` (the venues PR) don't trigger other workflows. Close and reopen the PR to run `ci` and the Claude review on it.
 - The Claude workflows use the job's own `GITHUB_TOKEN`, so comments come from `github-actions[bot]` and no GitHub App is needed. To change the review model, edit `--model` in `claude_args`.
 - Run the live check locally: `node scripts/smoke.ts`.
+- Other providers' daily data (Climbing Hangar sessions, ski courses: `src/providers/`) is filled by the Worker's own cron, 05:00 UTC, not by a workflow. Right after the first deploy with the `daily` table it's empty until that run, so the Hangar shows "may be out of date" and /lessons has no ski courses. To fill it sooner: Cloudflare dashboard → Workers → elfe → Settings → Trigger events → the cron's "Trigger" button, or wait.
