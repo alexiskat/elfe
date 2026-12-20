@@ -35,7 +35,7 @@ export function openRow(date: string, v: View, now: Date): Raw | '' {
   <span class="open__venue"><a href="/venues/${venue.slug}">${venue.name}</a>${h.label ? html` <span class="open__what">${h.label}</span>` : ''}</span>
   <span class="open__hours">${r.length ? show(r) : '–'}</span>
   ${state ? html`<span class="open__state">${state}</span>` : ''}
-  <a class="open__site" href="${h.source}" target="_blank" rel="noopener" aria-label="${venue.name}'s own page">Site${raw(icons.external)}</a>
+  <a class="open__site" href="${h.source}" target="_blank" rel="noopener" aria-label="Site: ${venue.name}'s own page">Site${raw(icons.external)}</a>
 </li>`;
   });
   const checked = list.map((h) => h.checked).sort()[0];

@@ -251,8 +251,8 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .open__what { color: var(--color-muted-foreground); font-weight: 400; }
 .open__hours { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .open__state { font-size: 0.8125rem; font-weight: 700; white-space: nowrap; color: var(--color-ok); }
-.open__item--closed { opacity: .6; }
-.open__item--closed .open__state { color: var(--color-muted-foreground); }
+.open__item--closed .open__hours, .open__item--closed .open__state { color: var(--color-muted-foreground); } /* muted text, not opacity: keeps 4.5:1 */
+.open__item--closed .open__venue { font-weight: 400; }
 .open__site { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-size: 0.8125rem; color: var(--color-muted-foreground); white-space: nowrap; }
 .open__site svg { width: 14px; height: 14px; }
 .open__note { margin: var(--space-xs) 0 0; font-size: 0.8125rem; color: var(--color-muted-foreground); }

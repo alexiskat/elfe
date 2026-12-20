@@ -13,17 +13,17 @@ import { fetchCourses, snowSlots, upcomingCourses } from './snow';
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 
 interface Daily<T> { fetchedAt: string; body: T }
-type Store = { hangar?: Daily<WeeklySession[]>; snowCourses?: Daily<Lesson[]> };
+type Store = { hangar: WeeklySession[]; snowCourses: Lesson[] };
 
-/** Everything the cron stored, in one database read. Empty without a database (tests) or on any error. */
-export async function readDaily(db: D1Database | undefined): Promise<Store> {
-  if (!db) return {};
+/** One source the cron stored, in one database read; only that row is parsed. undefined without a database (tests) or on any error. */
+export async function readDaily<K extends keyof Store>(db: D1Database | undefined, name: K): Promise<Daily<Store[K]> | undefined> {
+  if (!db) return undefined;
   try {
-    const { results } = await db.prepare('SELECT name, fetched_at, body FROM daily').all<{ name: string; fetched_at: string; body: string }>();
-    return Object.fromEntries(results.map((r) => [r.name, { fetchedAt: r.fetched_at, body: JSON.parse(r.body) }]));
+    const r = await db.prepare('SELECT fetched_at, body FROM daily WHERE name = ?1').bind(name).first<{ fetched_at: string; body: string }>();
+    return r ? { fetchedAt: r.fetched_at, body: JSON.parse(r.body) } : undefined;
   } catch (e) {
-    console.warn('elfe: daily provider data unreadable', e);
-    return {};
+    console.warn(`elfe: daily ${name} data unreadable`, e);
+    return undefined;
   }
 }
 
@@ -76,20 +76,20 @@ const stale = (d: Daily<unknown> | undefined, now: Date) => !d || now.getTime() 
  * most 3 fetches/writes for the ski slope, and one database read: OTHERS_COST in view.ts.
  */
 export async function otherDays(dates: string[], deps: Deps): Promise<Map<string, { slots: Slot[]; staleVenues: number[] }>> {
-  const [snow, store] = await Promise.all([snowSlots(deps), readDaily(deps.db)]);
+  const [snow, hangar] = await Promise.all([snowSlots(deps), readDaily(deps.db, 'hangar')]);
   const now = deps.now();
   const staleVenues = [
     ...(snow.stale ? [venueBySlug('midlothian-snowsports-centre')!.postId] : []),
-    ...(deps.db && stale(store.hangar, now) ? [venueBySlug('climbing-hangar-edinburgh')!.postId] : []),
+    ...(deps.db && stale(hangar, now) ? [venueBySlug('climbing-hangar-edinburgh')!.postId] : []),
   ];
   return new Map(dates.map((date) => [date, {
-    slots: [...snow.slots.filter((s) => londonDate(new Date(s.start)) === date), ...hangarSlots(store.hangar?.body ?? [], date)],
+    slots: [...snow.slots.filter((s) => londonDate(new Date(s.start)) === date), ...hangarSlots(hangar?.body ?? [], date)],
     staleVenues,
   }]));
 }
 
 /** Ski and snowboard courses for /lessons, from the daily copy. */
 export async function otherLessons(deps: Deps): Promise<Lesson[]> {
-  const store = await readDaily(deps.db);
-  return upcomingCourses(store.snowCourses?.body ?? [], londonDate(deps.now()));
+  const courses = await readDaily(deps.db, 'snowCourses');
+  return upcomingCourses(courses?.body ?? [], londonDate(deps.now()));
 }

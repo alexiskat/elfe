@@ -66,7 +66,7 @@ export function normaliseSnow(raw: unknown): Slot[] {
       id: String(id), title, group: 'Snowsports', venueId: v.postId, venueName: v.name, room: '',
       start: londonLocalToUtcIso(start.replace('T', ' ').slice(0, 16) + ':00'),
       end: londonLocalToUtcIso(end.replace('T', ' ').slice(0, 16) + ':00'),
-      spaces: spaces === null ? null : Math.max(0, spaces), capacity: cap,
+      spaces: spaces === null ? null : Math.max(0, spaces), capacity: cap, ...(spaces === null ? { ask: true as const } : {}), // no figure: not "Drop in"
       cats: kids ? ['snowsports', 'kids-family'] : ['snowsports'],
       book: spaces === 0 ? undefined : SNOW_BOOK, details: v.url, provider: PROVIDER, // full: no Book, as for Edinburgh Leisure's
     });

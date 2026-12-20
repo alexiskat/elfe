@@ -62,6 +62,9 @@ describe('Midlothian Snowsports timetable', () => {
       cats: ['snowsports'], provider: 'Midlothian Council', venueName: 'Midlothian Snowsports Centre',
     });
     expect(slots[0]).toMatchObject({ spaces: 0, book: undefined }); // full: no Book button
+    expect(slots[0].ask).toBeUndefined();
+    const { AvailableSlots: _, ...noFigure } = timetable.Results[2];
+    expect(normaliseSnow({ Results: [noFigure] })[0]).toMatchObject({ spaces: null, ask: true }); // "Check with venue", not "Drop in"
     expect(slots[2].book).toMatch(/^https:\/\/midlothian\.legendonlineservices\.co\.uk\//);
     expect(JSON.stringify(slots)).not.toMatch(/instructor/i);
   });
@@ -162,8 +165,10 @@ function fakeDb(rows: Record<string, { fetched_at: string; body: string }> = {})
   const reads = { n: 0 };
   const db = {
     prepare: (sql: string) => ({
-      all: async () => { reads.n++; return { results: Object.entries(rows).map(([name, r]) => ({ name, ...r })) }; },
-      bind: (name: string, at: string, body: string) => ({ run: async () => { rows[name] = { fetched_at: at, body }; } }),
+      bind: (name: string, at?: string, body?: string) => ({
+        first: async () => { reads.n++; return rows[name] ?? null; },
+        run: async () => { rows[name] = { fetched_at: at!, body: body! }; },
+      }),
       sql,
     }),
   };
