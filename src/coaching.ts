@@ -1,14 +1,15 @@
 // Lessons & coaching: Edinburgh Leisure's termly coaching classes (swimming lessons, gymnastics, tennis…).
 // They come from their coaching booking system (Course Pro "HomePortal"), not the timetable: one public
 // request lists every class with its weekday, time and spaces. Classes repeat weekly for a term.
-import { getJson, readCache, writeCache, type Deps } from './data';
+import { cached, type Policy } from './cache';
+import { getJson, type Deps } from './data';
 import { venues } from './venues';
 
 const API = 'https://edinburghleisure.coursepro.co.uk/api/booking/all-classes';
 const KEY = 'https://elfe.cc/_coaching';
 const FRESH_MS = 5 * 60_000; // spaces change as people enrol
-const RETRY_MS = 60_000;     // after a failure, wait this long before asking their system again
-const KEEP_S = 24 * 3600;     // serve the last good copy for a day if their system is down
+// after a failure: ask their system again after a minute, and serve the last good copy for up to a day
+const POLICY: Policy<LessonsData> = { freshMs: FRESH_MS, retryMs: 60_000, keepS: 24 * 3600 };
 
 export const COACHING = 'https://www.edinburghleisure.co.uk/coaching-activities/';
 export const BOOK_URL = 'https://edinburghleisure.courseprogress.co.uk/login'; // where their own "Book a Coaching Class" goes
@@ -119,21 +120,12 @@ export async function getLessons(deps: Deps): Promise<(LessonsData & { stale: bo
   const now = deps.now();
   const mem = parsed.get(deps.cache);
   if (mem && now.getTime() - Date.parse(mem.fetchedAt) < FRESH_MS) return { ...mem, stale: false };
-  const cached = await readCache<LessonsData & { failedAt?: string }>(deps.cache, KEY);
-  const last = cached?.fetchedAt ? { fetchedAt: cached.fetchedAt, lessons: cached.lessons } : null; // may be [] between terms
-  if (last && now.getTime() - Date.parse(last.fetchedAt) < FRESH_MS) { parsed.set(deps.cache, last); return { ...last, stale: false }; }
-  if (cached?.failedAt && now.getTime() - Date.parse(cached.failedAt) < RETRY_MS) return last && { ...last, stale: true };
-  const raw = await getJson(deps, API);
-  // a real answer, even with no classes (a break between terms), counts as fresh; only a failed or reshaped one is an outage
-  const fresh = raw && Array.isArray(raw.classes) ? normaliseLessons(raw, now.toISOString()) : null;
-  if (fresh && (fresh.lessons.length || !(raw!.classes as unknown[]).length)) {
-    await writeCache(deps.cache, KEY, fresh, KEEP_S);
-    parsed.set(deps.cache, fresh);
-    return { ...fresh, stale: false };
-  }
-  // keep the last good copy only until it's a day old, counted from when it was fetched
-  const keep = last ? KEEP_S - Math.floor((now.getTime() - Date.parse(last.fetchedAt)) / 1000) : 0;
-  const kept = keep > RETRY_MS / 1000 ? last : null;
-  await writeCache(deps.cache, KEY, { fetchedAt: kept?.fetchedAt ?? '', lessons: kept?.lessons ?? [], failedAt: now.toISOString() }, Math.max(keep, RETRY_MS / 1000));
-  return kept && { ...kept, stale: true };
+  const { value, stale } = await cached(deps, KEY, POLICY, async () => {
+    const raw = await getJson(deps, API);
+    // a real answer, even with no classes (a break between terms), counts as fresh; only a failed or reshaped one is an outage
+    const fresh = raw && Array.isArray(raw.classes) ? normaliseLessons(raw, now.toISOString()) : null;
+    return fresh && (fresh.lessons.length || !(raw!.classes as unknown[]).length) ? fresh : null;
+  });
+  if (value && !stale) parsed.set(deps.cache, value);
+  return value && { ...value, stale };
 }

@@ -1,3 +1,4 @@
+import { cached, peekFresh, type Policy } from './cache';
 import { normaliseSlot } from './normalise';
 import { otherDays } from './providers';
 import type { DayData, RawSlot, Slot } from './types';
@@ -10,13 +11,6 @@ const KEY = 'https://elfe.cc/_data';
 export const TIMEOUT_MS = 4000;
 const CONCURRENCY = 6;
 export const UA = { 'user-agent': 'elfe.cc (unofficial timetable viewer)' };
-
-export async function readCache<T>(cache: Cache, key: string): Promise<T | null> {
-  const hit = await cache.match(key);
-  return hit ? ((await hit.json()) as T) : null;
-}
-export const writeCache = (cache: Cache, key: string, body: unknown, maxAge: number) =>
-  cache.put(key, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${maxAge}` } }));
 
 /**
  * GET JSON from their API; null on any failure (status, non-JSON, timeout, network). Each failure is logged with
@@ -59,9 +53,10 @@ const normaliseAll = (raw: unknown): Slot[] =>
   (Array.isArray(raw) ? raw : []).map(normaliseOne).filter((s): s is Slot => s !== null);
 // One cache entry per day, kept a day: fresh for 10 min (1 min if a venue failed), else the fallback for
 // venues that fail next time. One entry = one read + one write, which matters: Cache API calls count
-// towards the free plan's 50-subrequest limit.
-const KEEP_S = 86400;
-const isFresh = (d: DayData, now: Date) => now.getTime() - Date.parse(d.fetchedAt) < (d.staleVenues.length ? 60_000 : 600_000);
+// towards the free plan's 50-subrequest limit. A day always loads (failed venues are marked, not fatal).
+const DAY: Policy<DayData> = { freshMs: (d) => (d.staleVenues.length ? 60_000 : 600_000), retryMs: 60_000, keepS: 86400 };
+// One venue's week: fresh 10 min; after a failure, the last good week (up to a day old) for a minute.
+const WEEK: Policy<DayData[]> = { freshMs: 600_000, retryMs: 60_000, keepS: 86400 };
 
 const byStart = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
 
@@ -71,15 +66,16 @@ const byStart = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.title.
  */
 export async function buildDay(date: string, deps: Deps, venueId?: number): Promise<DayData> {
   if (venueId === undefined) return fetchDay(date, deps, `${KEY}/day/${date}`);
-  const all = deps.venueIds.includes(venueId) ? await readCache<DayData>(deps.cache, `${KEY}/day/${date}`) : null;
-  if (all && isFresh(all, deps.now())) return { ...all, slots: all.slots.filter((s) => s.venueId === venueId), staleVenues: all.staleVenues.filter((v) => v === venueId) };
+  const all = deps.venueIds.includes(venueId) ? await peekFresh(deps, `${KEY}/day/${date}`, DAY) : null;
+  if (all) return { ...all, slots: all.slots.filter((s) => s.venueId === venueId), staleVenues: all.staleVenues.filter((v) => v === venueId) };
   return fetchDay(date, { ...deps, venueIds: [venueId] }, `${KEY}/day/${date}/v/${venueId}`);
 }
 
 async function fetchDay(date: string, deps: Deps, key: string): Promise<DayData> {
-  const lastGood = await readCache<DayData>(deps.cache, key);
-  if (lastGood && isFresh(lastGood, deps.now())) return lastGood;
+  return (await cached(deps, key, DAY, (lastGood) => loadDay(date, deps, lastGood))).value!;
+}
 
+async function loadDay(date: string, deps: Deps, lastGood: DayData | null): Promise<DayData> {
   const results = await pool(deps.venueIds, CONCURRENCY, async (id) => {
     const body = await getJson(deps, `${API}/date?post_id=${id}&date=${date}`);
     return { id, slots: body && Array.isArray(body.slots) ? normaliseAll(body.slots) : null };
@@ -97,31 +93,18 @@ async function fetchDay(date: string, deps: Deps, key: string): Promise<DayData>
   // A venue EL added that venues.json doesn't know yet: its slots still show (by name); the logs say to refresh.
   const unknown = new Map(slots.filter((s) => !venueById(s.venueId)).map((s) => [s.venueId, s.venueName]));
   for (const [id, name] of unknown) console.warn(`elfe: slots for venue ${id} (${name}) not in venues.json; run node scripts/venues.ts`);
-  const day: DayData = { date, fetchedAt: deps.now().toISOString(), slots: slots.sort(byStart), staleVenues };
-  await writeCache(deps.cache, key, day, KEEP_S);
-  return day;
+  return { date, fetchedAt: deps.now().toISOString(), slots: slots.sort(byStart), staleVenues };
 }
 
 /** One venue's next 8 days. Cached the same way as buildDay. */
 export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]> {
-  const key = `${KEY}/venue/${postId}`;
-  const hit = await readCache<DayData[]>(deps.cache, key);
-  if (hit) return hit;
-
-  const body = await getJson(deps, `${API}/initial?post_id=${postId}&load_by_venue=false`);
-  const fetchedAt = deps.now().toISOString();
-  if (!body || !Array.isArray(body.table)) {
-    const lastGood = (await readCache<DayData[]>(deps.cache, key + '?lastgood')) ?? [];
-    const days = lastGood.map((d) => ({ ...d, staleVenues: [postId] }));
-    await writeCache(deps.cache, key, days, 60);
-    return days;
-  }
-  const days: DayData[] = (body.table as { date: string; slots: unknown }[]).map((d) => ({
-    date: d.date, fetchedAt, slots: normaliseAll(d.slots).sort(byStart), staleVenues: [],
-  }));
-  await writeCache(deps.cache, key, days, 600);
-  await writeCache(deps.cache, key + '?lastgood', days, 86400);
-  return days;
+  const week = await cached(deps, `${KEY}/venue/${postId}`, WEEK, async () => {
+    const body = await getJson(deps, `${API}/initial?post_id=${postId}&load_by_venue=false`);
+    if (!body || !Array.isArray(body.table)) return null;
+    const fetchedAt = deps.now().toISOString();
+    return (body.table as { date: string; slots: unknown }[]).map((d) => ({ date: d.date, fetchedAt, slots: normaliseAll(d.slots).sort(byStart), staleVenues: [] }));
+  });
+  return week.stale ? (week.value ?? []).map((d) => ({ ...d, staleVenues: [postId] })) : week.value!;
 }
 
 /**
