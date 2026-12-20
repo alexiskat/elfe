@@ -6,7 +6,7 @@
   "assets": { "directory": "public", "binding": "ASSETS" },
   "observability": { "enabled": true },
   // Daily refresh of other providers' slow-changing data (src/providers): 05:00 UTC, 05:00 or 06:00 in Edinburgh.
-  "triggers": { "crons": ["0 5 * * *"] },
+  "triggers": { "crons": ["0 5 * * *", "30 5 * * *"] },
   // elfe.cc is the site; www.elfe.cc redirects to it (src/worker.ts). No *.workers.dev copy.
   "routes": [
     { "pattern": "elfe.cc", "custom_domain": true },

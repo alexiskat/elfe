@@ -15,7 +15,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 
 - Data is fetched only when someone is looking, so what you see is at most about 10 minutes old.
 - No cookies, no accounts and no personal data: click counts are one daily total per button.
-- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable is cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable and Alien Rock's events (Bookwhen) are fetched by a daily cron (05:00 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
+- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable is cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable and Alien Rock's events (Bookwhen) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
 - Lessons & coaching (`/lessons`) come from a different system, their Course Pro booking site: one public request (`/api/booking/all-classes`) lists every termly class with its weekday, time and spaces, cached 5 minutes. If it fails, the last good copy (up to a day old) is shown as stale.
 
 | Path | Role |
@@ -45,7 +45,7 @@ npm run db:local   # create the local click-count database
 npm run dev        # wrangler dev, on http://localhost:8787
 ```
 
-The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` once.
+The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` (Hangar, Alien Rock) and `/__scheduled?cron=30+5+*+*+*` (ski courses) once.
 
 ```sh
 npm test           # vitest

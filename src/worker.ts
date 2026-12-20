@@ -8,7 +8,7 @@ import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from 
 import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
 import { openRow } from './render/open';
-import { otherDays, otherLessons, refreshDaily } from './providers';
+import { CRON_SOURCES, otherDays, otherLessons, refreshDaily } from './providers';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { venueById, venueBySlug } from './venues';
@@ -81,9 +81,10 @@ async function withBeacon(res: Response, token: string | undefined, pathname: st
 }
 
 export default {
-  // Daily, 05:00 UTC (wrangler.jsonc): other providers' slow-changing data into D1. Locally: wrangler dev --test-scheduled, then /__scheduled.
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(refreshDaily(makeDeps(env)).then((r) => console.log('elfe: daily refresh', JSON.stringify(r))));
+  // Daily, 05:00 and 05:30 UTC (wrangler.jsonc): other providers' slow-changing data into D1, split by CRON_SOURCES.
+  // Locally: wrangler dev --test-scheduled, then /__scheduled?cron=0+5+*+*+* and ?cron=30+5+*+*+*.
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(refreshDaily(makeDeps(env), CRON_SOURCES[event.cron]).then((r) => console.log('elfe: daily refresh', event.cron, JSON.stringify(r))));
   },
 
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

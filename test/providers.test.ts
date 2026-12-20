@@ -5,7 +5,7 @@ import { edenSlots } from '../src/providers/eden';
 import { hangarSlots, parseHangar } from '../src/providers/hangar';
 import { cleanTitle, forKids, parseEden, type EdenClass } from '../scripts/eden';
 import { HOURS, hoursOn, openDuring, parseRanges } from '../src/providers/hours';
-import { otherDays, otherLessons, refreshDaily } from '../src/providers';
+import { CRON_SOURCES, otherDays, otherLessons, refreshDaily } from '../src/providers';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
 import { openRow } from '../src/render/open';
 import { venueBySlug } from '../src/venues';
@@ -290,6 +290,14 @@ describe('snowSlots', () => {
     t += 11 * 60_000; up = false;
     expect(await snowSlots(deps)).toMatchObject({ stale: true, slots: { length: 4 } });
   });
+});
+
+it('runs every daily source from exactly one of the crons wrangler.jsonc schedules', () => {
+  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual(['alien', 'hangar', 'snowCourses']);
+  // getBuiltinModule, not `import 'node:fs'`: tests are type-checked with Workers types only (as in scripts/eden.ts)
+  const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
+  const crons = fs.readFileSync('wrangler.jsonc', 'utf8').match(/"crons":\s*\[([^\]]*)\]/)![1];
+  expect(crons.match(/"[^"]+"/g)!.map((c: string) => c.slice(1, -1)).sort()).toEqual(Object.keys(CRON_SOURCES).sort());
 });
 
 describe('daily refresh and reads', () => {

@@ -61,7 +61,10 @@ async function fetchAlien(deps: Deps): Promise<BookwhenEvent[] | null> {
   if (!list) return null;
   const today = londonDate(deps.now()), last = addDays(today, 8);
   const out: BookwhenEvent[] = [];
-  for (const e of list.filter((x) => x.date >= today && x.date <= last).slice(0, MAX_EVENTS)) {
+  const soon = list.filter((x) => x.date >= today && x.date <= last);
+  // shortcut: past 12 events in 8 days the latest are dropped without a stale warning; they post ~4 a term
+  if (soon.length > MAX_EVENTS) console.warn(`elfe: Alien Rock has ${soon.length} events this week; reading ${MAX_EVENTS}`);
+  for (const e of soon.slice(0, MAX_EVENTS)) {
     const html = await page(deps, `${BOOKWHEN}/e/${e.code}`);
     const more = html ? parseEvent(html) : null;
     if (!more) return null;
@@ -70,12 +73,15 @@ async function fetchAlien(deps: Deps): Promise<BookwhenEvent[] | null> {
   return out;
 }
 
+/** Which sources each cron (wrangler.jsonc) refreshes: two runs, so each stays well inside the free plan's CPU and subrequest limits. */
+export const CRON_SOURCES: Record<string, (keyof Store)[]> = { '0 5 * * *': ['hangar', 'alien'], '30 5 * * *': ['snowCourses'] };
+
 /**
  * The daily cron: refetch the slow providers and store what parsed. A failure keeps the last good copy, and
- * one provider failing doesn't stop the others. At most 48 subrequests: 1 Hangar page, 1 + 30 for ski
- * courses (~22 today), 1 + 12 for Alien Rock's events, and 3 database writes.
+ * one provider failing doesn't stop the others. Subrequests: Hangar 1 + Alien Rock 1 + ≤12 + 2 writes in one
+ * run; ski courses 1 + ≤30 (~22 today) + 1 write in the other.
  */
-export async function refreshDaily(deps: Deps): Promise<Record<string, 'ok' | 'failed'>> {
+export async function refreshDaily(deps: Deps, only: (keyof Store)[] = ['hangar', 'snowCourses', 'alien']): Promise<Record<string, 'ok' | 'failed'>> {
   if (!deps.db) return {};
   const now = deps.now();
   const hangar = async () => {
@@ -97,7 +103,9 @@ export async function refreshDaily(deps: Deps): Promise<Record<string, 'ok' | 'f
     await writeDaily(deps.db!, 'alien', list, now); // [] is a real answer: no events this week
     return 'ok';
   };
-  const out = { hangar: await hangar(), snowCourses: await courses(), alien: await alien() } as const;
+  const run = { hangar, snowCourses: courses, alien };
+  const out: Record<string, 'ok' | 'failed'> = {};
+  for (const k of only) out[k] = await run[k]();
   for (const [k, v] of Object.entries(out)) if (v === 'failed') console.warn(`elfe: daily refresh of ${k} failed; keeping the last good copy`);
   return out;
 }
