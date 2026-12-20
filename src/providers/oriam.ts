@@ -58,14 +58,14 @@ export function normaliseOriam(raw: unknown): Slot[] {
     const id = str(a.id), title = str(a.name);
     if (a.typeInd !== 'class' || !id || !title) continue;
     const cap = num(obj(a.capacity).maxInCentreBookees);
-    for (const l of (Array.isArray(a.locations) ? a.locations : []).map(obj)) {
+    for (const [room, l] of (Array.isArray(a.locations) ? a.locations : []).map(obj).entries()) {
       for (const s of (Array.isArray(l.slots) ? l.slots : []).map(obj)) {
         const start = iso(s.startTime), end = iso(s.endTime), left = num(obj(s.availability).inCentre);
         if (!start || !end || end <= start) continue;
         const spaces = left === null ? null : Math.max(0, left);
         out.push({
-          // id: the calendar route takes [\w-] only
-          id: `oriam-${id}-${start.replace(/\D/g, '').slice(0, 12)}`, title, group: str(a.activityGroupDescription), venueId: v.postId, venueName: v.name,
+          // id: the calendar route takes [\w-] only; a second room at the same time gets its own
+          id: `oriam-${id}-${start.replace(/\D/g, '').slice(0, 12)}${room ? `-${room}` : ''}`, title, group: str(a.activityGroupDescription), venueId: v.postId, venueName: v.name,
           room: str(l.locationNameToDisplay), start, end,
           spaces, capacity: cap, ...(spaces === null ? { ask: true as const } : {}),
           cats: ['fitness-classes'],

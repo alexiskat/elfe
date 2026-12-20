@@ -308,6 +308,8 @@ describe('Oriam', () => {
     expect(normaliseOriam([bad({ startTime: '2026-12-21T99:00:00Z' }), bad({ endTime: 'later' }), bad({ endTime: row.locations[0].slots[0].startTime }), null, { typeInd: 'class' }])).toEqual([]);
     expect(normaliseOriam({ not: 'a list' })).toEqual([]);
     expect(normaliseOriam([bad({ availability: {} })])[0]).toMatchObject({ spaces: null, ask: true }); // no figure: "Check with venue"
+    const twoRooms = { ...row, locations: [row.locations[0], { ...row.locations[0], locationNameToDisplay: 'Studio 2' }] };
+    expect(new Set(normaliseOriam([twoRooms]).map((s) => s.id)).size).toBe(2); // same class, same time, two rooms
   });
   it('asks only for classes, not hire, parties, staff-only or students-only activities', () => {
     expect(new Set(oriamActivities.filter((a) => classIds(oriamActivities).includes(a.id)).map((a) => a.name)))
