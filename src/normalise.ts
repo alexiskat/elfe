@@ -64,10 +64,10 @@ function restriction(title: string, activity: unknown): string | undefined {
 const CLOSED = /\bclos(ed|ure)\b(?!\s+(?!(?:for|due|until)\b)[a-z])/i;
 
 // Umbrella titles hide the class: "Social Sports" is activity_name "Pickleball Wed 10:00".
-const UMBRELLAS = new Set(['social sports', 'pool fitness classes', 'keep active', 'gym class', 'dance', 'circuits']);
+const UMBRELLAS = new Set(['social sports', 'pool fitness classes', 'keep active', 'gym class', 'dance', 'circuits', 'yoga', 'cycling', 'pilates']);
 function subtitle(title: string, activity: unknown): string | undefined {
   if (!UMBRELLAS.has(title.toLowerCase()) || typeof activity !== 'string') return undefined;
-  const name = decode(activity).replace(/\s+/g, ' ').replace(/(?:^|\s+)(?:(?:mon|tue|wed|thu|fri|sat|sun)\b|\d{1,2}[:.]\d{2}).*$/i, ''); // drop "Wed 10:00"
+  const name = decode(activity).replace(/\s+/g, ' ').replace(/(?:^|\s+)(?:(?:mon|tue|wed|thu|fri|sat|sun)(?:\b|(?=\d))|\d{1,2}[:.]\d{2}).*$/i, ''); // drop "Wed 10:00"
   return name && name.toLowerCase() !== title.toLowerCase() ? name : undefined;
 }
 
