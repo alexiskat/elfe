@@ -41,3 +41,9 @@ _Avoid_: Unknown, n/a
 
 **Full**:
 A session with no spaces left, or a closure.
+
+## Freshness
+
+**Out of date**:
+A venue whose latest refresh failed or is overdue, so its sessions may have changed since; shown with a banner.
+_Avoid_: stale, cached

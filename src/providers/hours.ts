@@ -1,7 +1,7 @@
 // Opening hours for venues that publish no timetable: turn up while they're open (climbing walls, the ski slope's
 // open practice). Hand-kept from each venue's own page; `checked` is shown next to them, because holiday hours
 // change without warning. Update `week`/`except` and `checked` together.
-import type { What } from '../view';
+import type { What } from '../activities';
 
 export interface Hours {
   slug: string;        // the venue (src/venues-other.json)

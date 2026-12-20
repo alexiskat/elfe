@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
-import { selectSlots, isChip, CHIP_CATS } from '../src/filter';
+import { selectSlots } from '../src/filter';
+import { isChip, CHIP_CATS } from '../src/activities';
 import type { Slot } from '../src/types';
 
 const slot = (id: string, start: string, cats: string[], title = id): Slot => ({

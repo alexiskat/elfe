@@ -6,7 +6,7 @@ import { HOURS, hoursOn, openDuring, type Ranges } from '../providers/hours';
 import { formatDay, londonDate, londonMinutes } from '../time';
 import { venueBySlug } from '../venues';
 import type { View } from '../view';
-import { CHIP_ICON, CHIP_LABEL } from './list';
+import { CHIP_ICON, CHIP_LABEL } from '../activities';
 
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const show = (r: Ranges) => r.map(([o, c]) => `${hm(o)}–${hm(c)}`).join(', ');

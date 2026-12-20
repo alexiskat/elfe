@@ -3,15 +3,15 @@ import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { formatDay, weekDays, windowDates } from '../time';
 import { byArea, venues } from '../venues';
-import { fetchPlan, MAIN_VENUES, matchSlot, viewPath, viewQuery, WHATS, type View, type What } from '../view';
+import { CHIP_ICON, CHIP_LABEL, NOUN } from '../activities';
+import { fetchPlan, MAIN_VENUES, matchSlot, viewPath, viewQuery, WHATS, type View } from '../view';
 import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
-import { CHIP_ICON, CHIP_LABEL, daySection, EVENING, freshness, NOON, quickFilter, staleBanner } from './list';
+import { daySection, EVENING, freshness, NOON, quickFilter, staleBanner } from './list';
 import { openRow } from './open';
 import { TEAMS } from '../providers/teams';
 
-const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions', team: 'Team sports', climb: 'Climbing', snow: 'Snowsports', golf: 'Golf tee times' };
 const PRESETS = { morning: [null, NOON], afternoon: [NOON, EVENING], evening: [EVENING, null] } as const; // also the rows' time-of-day dividers
 const pad = (h: number) => String(h).padStart(2, '0') + ':00';
 const href = (v: View, now: Date) => { const q = viewQuery(v, now); return q ? `/?${q}` : '/'; };

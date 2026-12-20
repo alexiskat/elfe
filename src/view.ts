@@ -1,15 +1,14 @@
 // What the visitor asked to see: days, activities, kids, time and venues.
 // The path is the starting point ("/", "/weekend", "/tomorrow/fitness"); query params override it.
-import { CHIP_CATS, isChip } from './filter';
+import { CHIP_CATS, isChip, NOT_IN_ALL, WHATS, type What } from './activities';
 import { londonMinutes, weekDays, windowDates } from './time';
 import { venueBySlug, venues } from './venues';
 import type { Slot, Venue, WindowName } from './types';
 
-export const WHATS = ['swim', 'gym', 'fitness', 'team', 'climb', 'snow', 'golf'] as const;
-export type What = (typeof WHATS)[number];
+export { WHATS, type What };
 export interface View {
   days: string[];      // YYYY-MM-DD, in date order, within the next 7 days
-  what: What[];        // empty = every activity except golf (ticked on its own)
+  what: What[];        // empty = every activity except those left out of All (golf)
   kids: boolean;       // only sessions for kids (AND with what)
   from: number | null; // hour, inclusive
   to: number | null;   // hour, exclusive
@@ -89,10 +88,10 @@ export function viewPath(v: View, now: Date): string {
   return q ? `/?${q}` : '/';
 }
 
-const golfOnly = (s: Slot) => s.cats.length > 0 && s.cats.every((c) => c === CHIP_CATS.golf);
+const notInAllOnly = (s: Slot) => s.cats.length > 0 && s.cats.every((c) => NOT_IN_ALL.has(c));
 
 export function matchSlot(s: Slot, v: View): boolean {
-  if (v.what.length ? !v.what.some((w) => s.cats.includes(CHIP_CATS[w])) : golfOnly(s)) return false;
+  if (v.what.length ? !v.what.some((w) => s.cats.includes(CHIP_CATS[w])) : notInAllOnly(s)) return false;
   if (v.kids && !s.cats.includes(CHIP_CATS.kids)) return false;
   const mins = londonMinutes(s.start);
   if (v.from !== null && mins < v.from * 60) return false;
