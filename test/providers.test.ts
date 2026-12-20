@@ -18,6 +18,8 @@ import timetable from './fixtures/snow-timetable.json';
 import courses from './fixtures/snow-courses.json';
 import oriamSessions from './fixtures/oriam-sessions.json';
 import oriamActivities from './fixtures/oriam-activities.json';
+import escCourses from './fixtures/esc-courses.json';
+import { courseName, normaliseEsc } from '../src/providers/esc';
 
 // The Hangar's page, cut down to the shape parseHangar reads: an event-type filter and seven day tabs, Monday first.
 const ev = (kind: string, title: string, time: string, about = 'A session.') =>
@@ -444,7 +446,7 @@ describe('snowSlots', () => {
 });
 
 it('runs every daily source from exactly one of the crons wrangler.jsonc schedules', () => {
-  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual(['alien', 'hangar', 'snowCourses']);
+  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual(['alien', 'escCourses', 'hangar', 'snowCourses']);
   // getBuiltinModule, not `import 'node:fs'`: tests are type-checked with Workers types only (as in scripts/eden.ts)
   const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
   const crons = fs.readFileSync('wrangler.jsonc', 'utf8').match(/"crons":\s*\[([^\]]*)\]/)![1];
@@ -464,12 +466,12 @@ describe('daily refresh and reads', () => {
       return coursesUp ? new Response(JSON.stringify(courses)) : new Response('', { status: 500 });
     }) as unknown as typeof globalThis.fetch;
     const deps: Deps = { fetch, cache: memCache(), now: () => now, venueIds: [], db };
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok' });
+    expect(await refreshDaily(deps, ['hangar', 'alien', 'snowCourses'])).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok' });
     expect(JSON.parse(rows.alien.body)).toEqual([]); // the agenda's events are all after the next 8 days
     expect(JSON.parse(rows.hangar.body)).toHaveLength(4);
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     coursesUp = false;
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok' });
+    expect(await refreshDaily(deps, ['hangar', 'alien', 'snowCourses'])).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok' });
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     expect((await otherLessons(deps)).map((l) => l.id)).toEqual([-19206, -18779, -18938]);
   });
@@ -542,7 +544,7 @@ describe('the cron, through the Worker', () => {
     const DB = { prepare: () => ({ all: async () => ({ results: Object.entries(rows).map(([name, r]) => ({ name, fetched_at: r.fetched_at })) }) }) };
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
     const res = await worker.fetch(new Request('https://elfe.cc/_data/daily'), { DB } as never, ctx);
-    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, snowCourses: null }); // every row the cron writes
+    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, snowCourses: null, escCourses: null }); // every row the cron writes
     expect((await worker.fetch(new Request('https://elfe.cc/_data/daily'), {} as never, ctx)).status).toBe(503);
     vi.unstubAllGlobals();
   });
@@ -630,4 +632,64 @@ describe('provider registry', () => {
     expect(res.status).toBe(404); // Eden Rock's classes are "Check with venue": no calendar button
     expect(n).toBe(0); // and finding that out asked nobody: not the ski slope, not Oriam
   });
+});
+
+describe('Edinburgh Sports Club padel courses', () => {
+  it('keeps group padel courses only, with spaces, age and next date', () => {
+    const l = normaliseEsc(escCourses);
+    expect(l.map((x) => x.name)).toEqual(['Adult Group Padel Coaching (Beginner Level 1-2)', 'Adult Group Padel Coaching (Low Intermediate Level 3-4)', 'Junior Padel Coaching (6-9 yrs)']); // no squash, no one-to-one
+    expect(l[0]).toMatchObject({ sport: 'padel', age: 'adult', day: 2, start: '10:00', end: '11:00', spaces: 4, starts: '2027-01-05', note: '6 sessions from Tue 5 Jan', provider: 'Edinburgh Sports Club', venueSlug: null });
+    expect(l[0].book).toBe('https://clubspark.lta.org.uk/EdinburghSportsClub/Coaching/Book/' + escCourses.searchResults[0].item.id);
+    expect(l[1].spaces).toBe(0);
+    expect(l[2].age).toBe('junior');
+    expect(new Set(l.map((x) => x.id)).size).toBe(3);
+    expect(l.every((x) => x.id < -1e10)).toBe(true); // clear of Edinburgh Leisure's and the ski courses' ids
+  });
+
+  it('never keeps a coach name', () => {
+    expect(courseName('Padel Juniors with A Coach')).toBe('Padel Juniors');
+    expect(JSON.stringify(normaliseEsc(escCourses))).not.toContain('A Coach');
+  });
+
+  it('skips malformed rows and odd ids', () => {
+    const bad = structuredClone(escCourses);
+    bad.searchResults[0].item.id = '../../x';
+    bad.searchResults[1].item.startTime = '25:00';
+    expect(normaliseEsc(bad)).toHaveLength(1);
+    expect(normaliseEsc({ searchResults: 'nope' })).toEqual([]);
+    expect(normaliseEsc(null)).toEqual([]);
+  });
+
+  it('refreshes daily with one POST, logs a failure and keeps the last copy', async () => {
+    const { db, rows } = fakeDb();
+    const now = () => new Date('2026-12-21T05:00:00Z');
+    const ok = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.method).toBe('POST');
+      return new Response(JSON.stringify(escCourses));
+    }) as unknown as typeof globalThis.fetch;
+    expect(await refreshDaily({ fetch: ok, cache: memCache(), now, venueIds: [], db }, ['escCourses'])).toEqual({ escCourses: 'ok' });
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(rows.escCourses.body)).toHaveLength(3);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const down = vi.fn(async () => new Response('', { status: 503 })) as unknown as typeof globalThis.fetch;
+    expect(await refreshDaily({ fetch: down, cache: memCache(), now, venueIds: [], db }, ['escCourses'])).toEqual({ escCourses: 'failed' });
+    expect(warn.mock.calls.map((c) => String(c[0]))).toContain('elfe: upstream failed: HTTP 503: https://prd-lta-kube.clubspark.pro/unified-search-api/api/Search/classic-coaching/Query');
+    expect(JSON.parse(rows.escCourses.body)).toHaveLength(3); // last good copy kept
+    warn.mockRestore();
+  });
+
+  it('adds them to /lessons beside the ski courses', async () => {
+    const { db } = fakeDb({ escCourses: { fetched_at: '2026-12-21T05:00:00Z', body: JSON.stringify(normaliseEsc(escCourses)) } });
+    const l = await otherLessons({ fetch: vi.fn() as unknown as typeof globalThis.fetch, cache: memCache(), now: () => new Date('2026-12-21T10:00:00Z'), venueIds: [], db });
+    expect(l.filter((x) => x.sport === 'padel')).toHaveLength(3);
+  });
+});
+
+it('names Edinburgh Sports Club once on a padel card: the club is the venue and the provider', async () => {
+  const { lessonsResults } = await import('../src/render/lessons');
+  const { parseLessonView } = await import('../src/lessons');
+  const now = new Date('2026-12-21T10:00:00Z');
+  const out = String(lessonsResults({ data: { fetchedAt: now.toISOString(), stale: false, lessons: normaliseEsc(escCourses) }, view: parseLessonView(new URLSearchParams('sport=padel&days=tue'), now), now }));
+  expect(out).toContain('Adult Group Padel Coaching (Beginner Level 1-2)');
+  expect(out).not.toContain('class="card__provider"');
 });

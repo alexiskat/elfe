@@ -15,7 +15,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 
 - Data is fetched only when someone is looking, so what you see is at most about 10 minutes old.
 - No cookies, no accounts and no personal data: click counts are one daily total per button.
-- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable and Oriam's classes are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable and Alien Rock's events (Bookwhen) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`, and team sports that only publish a weekly slot on a web page in `src/providers/teams.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
+- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable and Oriam's classes are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable, Alien Rock's events (Bookwhen) and Edinburgh Sports Club's padel courses (ClubSpark) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`, and team sports that only publish a weekly slot on a web page in `src/providers/teams.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
 - Lessons & coaching (`/lessons`) come from a different system, their Course Pro booking site: one public request (`/api/booking/all-classes`) lists every termly class with its weekday, time and spaces, cached 5 minutes. If it fails, the last good copy (up to a day old) is shown as stale.
 
 | Path | Role |
@@ -25,7 +25,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 | `src/cache.ts` | Cache and refresh: one cache entry per key, fresh for N minutes, last good copy after a failure. Every timetable and lesson list uses it |
 | `src/slack.ts` | Posts an alert to Slack #elfe when a daily refresh fails (secret `SLACK_WEBHOOK_URL`, [ci.md](ci.md)) |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
-| `src/providers/` | Other providers: `live.ts` (live timetables, cached 10 minutes via `cache.ts`), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `teams.ts` (hand-kept weekly team sessions), `provider.ts` (what each provider declares), `page.ts` (HTML fetch for the cron), `index.ts` (the registry: `PROVIDERS`, which ones a view needs and their cost, the daily cron and reads) |
+| `src/providers/` | Other providers: `live.ts` (live timetables, cached 10 minutes via `cache.ts`), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `esc.ts` (Edinburgh Sports Club's padel courses, for /lessons), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `teams.ts` (hand-kept weekly team sessions), `provider.ts` (what each provider declares), `page.ts` (HTML fetch for the cron), `index.ts` (the registry: `PROVIDERS`, which ones a view needs and their cost, the daily cron and reads) |
 | `src/upstream.ts` | Timeout and user agent for every request to another site |
 | `src/render/open.ts` | The "Turn up while open" row: hours-only venues above a day's sessions |
 | `src/venues-other.json` | Other providers' venues, hand-kept (ids from 900001) |
@@ -48,7 +48,7 @@ npm run db:local   # create the local click-count database
 npm run dev        # wrangler dev, on http://localhost:8787
 ```
 
-The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` (Hangar, Alien Rock) and `/__scheduled?cron=30+5+*+*+*` (ski courses) once.
+The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, ski and padel courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` (Hangar, Alien Rock, padel courses) and `/__scheduled?cron=30+5+*+*+*` (ski courses) once.
 
 ```sh
 npm test           # vitest

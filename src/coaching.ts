@@ -55,6 +55,8 @@ export const SPORTS: { group: string; slug: string; label: string; about: string
   { group: 'Netball', slug: 'netball', label: 'Netball', about: `${COACHING}netball/` },
   // Not Edinburgh Leisure's: Midlothian Council's ski and snowboard courses at Hillend (src/providers/snow.ts).
   { group: 'Snowsports', slug: 'snowsports', label: 'Snowsports', about: 'https://www.midlothian.gov.uk/info/200281/snowsports_centre' },
+  // Not Edinburgh Leisure's: Edinburgh Sports Club's group courses (src/providers/esc.ts).
+  { group: 'Padel', slug: 'padel', label: 'Padel', about: 'https://clubspark.lta.org.uk/EdinburghSportsClub/Coaching' },
 ];
 const slugify = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** A sport they add later still shows, under its own name, linking to the coaching overview. */
