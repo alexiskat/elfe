@@ -18,21 +18,24 @@ const HEADERS = { 'x-use-sso': '1', accept: 'application/json' }; // what their 
 const NOT_CLASS = /Pay & Play|1:1|Box League|Party|Active Rez|COACHES ONLY/i;
 const MAX_IDS = 150; // one URL; 51 in Dec 2026
 
+/** Each failure is logged with its cause, as in data.ts (the query is left out: it's a long list of ids). */
+const fail = (why: string, path: string) => { console.warn(`elfe: upstream failed: ${why}: ${BASE}${path.split('?')[0]}`); return null; };
+
 async function get(deps: Deps, path: string, cookie?: string): Promise<Response | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const res = await deps.fetch(BASE + path, { headers: { ...UA, ...HEADERS, ...(cookie ? { cookie } : {}) }, signal: ctrl.signal });
-    return res.ok ? res : null;
-  } catch {
-    return null;
+    return res.ok ? res : fail(`HTTP ${res.status}`, path);
+  } catch (e) {
+    return fail(ctrl.signal.aborted ? `timed out after ${TIMEOUT_MS} ms` : `network error (${e instanceof Error ? e.message : String(e)})`, path);
   } finally {
     clearTimeout(timer);
   }
 }
 
-const json = async (res: Response | null): Promise<unknown> => {
-  try { return res ? JSON.parse(await res.text()) : null; } catch { return null; }
+const json = async (res: Response | null, path: string): Promise<unknown> => {
+  try { return res ? JSON.parse(await res.text()) : null; } catch { return fail('not JSON', path); }
 };
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -85,16 +88,18 @@ export function normaliseOriam(raw: unknown): Slot[] {
 export function oriamSlots(deps: Deps): Promise<{ slots: Slot[]; stale: boolean }> {
   return liveSlots(deps, KEY, async () => {
     const anon = await get(deps, '/api/samlauthentication/anonymous');
-    const cookie = anon?.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-    if (!cookie) return null;
-    const list = await json(await get(deps, '/api/search/activities/?siteIds=ORIAM&webBookableOnly=true', cookie));
-    if (!Array.isArray(list)) return null;
+    if (!anon) return null;
+    const cookie = anon.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    if (!cookie) return fail('no cookie', '/api/samlauthentication/anonymous');
+    const LIST = '/api/search/activities/', WEEK = '/api/availability/V2/sessions';
+    const list = await json(await get(deps, `${LIST}?siteIds=ORIAM&webBookableOnly=true`, cookie), LIST);
+    if (!Array.isArray(list)) return list === null ? null : fail('not a list', LIST);
     const ids = classIds(list);
     if (!ids.length) return []; // no classes on (a holiday break): an answer, not an outage
     const today = londonDate(deps.now());
-    const raw = await json(await get(deps, `/api/availability/V2/sessions?webBookableOnly=true&siteIds=ORIAM&activityIds=${ids.map(encodeURIComponent).join(',')}`
+    const raw = await json(await get(deps, `${WEEK}?webBookableOnly=true&siteIds=ORIAM&activityIds=${ids.map(encodeURIComponent).join(',')}`
       // from the day before in UTC: in summer a London 00:30 class is 23:30 UTC the day before (otherDays sorts by London date)
-      + `&dateFrom=${addDays(today, -1)}T23:00:00.000Z&dateTo=${addDays(today, 7)}T23:59:59.999Z`, cookie));
-    return Array.isArray(raw) ? normaliseOriam(raw) : null;
+      + `&dateFrom=${addDays(today, -1)}T23:00:00.000Z&dateTo=${addDays(today, 7)}T23:59:59.999Z`, cookie), WEEK);
+    return Array.isArray(raw) ? normaliseOriam(raw) : raw === null ? null : fail('not a list', WEEK);
   });
 }
