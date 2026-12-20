@@ -43,7 +43,7 @@ export function emptyLine(v: View, now: Date): string {
   const w = when(v, now), today = w === 'today' && !hours;
   const noun = v.what.length ? v.what.map((x) => NOUN[x].toLowerCase()).join(' & ') + (v.kids ? ' for kids' : '') : v.kids ? 'kids & family sessions' : '';
   const span = /^on \d+ days$/.test(w) ? 'on the days you picked' : w;
-  if (!noun) return `Nothing ${today ? 'more on today' : span.startsWith('on ') ? span : `on ${span}`}${hours}${atVenues(v)}.`;
+  if (!noun) return `Nothing ${today ? 'more today' : span}${hours}${atVenues(v)}.`;
   return `No ${today ? 'more ' : ''}${noun} ${span}${hours}${atVenues(v)}.`;
 }
 
