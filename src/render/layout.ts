@@ -22,7 +22,7 @@ export function layout(p: LayoutProps): string {
   const xmas = isChristmas(londonDate(new Date()));
   const x = (r: Raw) => (xmas ? r : '');
   const cur = (b: boolean) => (b ? raw(' aria-current="page"') : '');
-  const timetable = !['/lessons', '/venues', '/about', '/404'].includes(p.path);
+  const timetable = !['/lessons', '/venues', '/about', '/sources', '/404'].includes(p.path);
   return '<!doctype html>' + html`<html lang="en-GB" data-theme="dark">
 <head>
 <meta charset="utf-8">
@@ -68,7 +68,7 @@ ${x(XMAS_SNOW)}
 ${p.body}
 </main>
 <footer class="site-footer">
-  <p>${p.path === '/lessons' ? "Classes and spaces come from Edinburgh Leisure's and Midlothian Council's booking systems." : "Times and spaces come from each venue's own timetable or booking system."} Book on their site. elfe isn't affiliated with Edinburgh Leisure, Midlothian Council or the climbing walls it lists. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
+  <p>${p.path === '/lessons' ? "Classes and spaces come from Edinburgh Leisure's and Midlothian Council's booking systems." : "Times and spaces come from each venue's own timetable or booking system."} Book on their site. elfe isn't affiliated with Edinburgh Leisure, Midlothian Council or the climbing walls it lists. <a href="/venues">Venues</a> · <a href="/sources">Data sources</a> · <a href="/about">About</a></p>
   ${x(XMAS_SNOWMAN)}
 </footer>
 </div>

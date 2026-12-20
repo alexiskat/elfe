@@ -189,13 +189,16 @@ it('unknown venue or chip is a 404 page', async () => {
   expect((await get('/venues/royal-commonwealth-pool/tennis')).status).toBe(404);
 });
 
-it('GET /venues and /about render', async () => {
+it('GET /venues, /about and /sources render', async () => {
   const venues = await get('/venues');
   expect(venues.status).toBe(200);
   expect(await venues.text()).toMatch(/<h1[^>]*>Venues<\/h1>/);
   const about = await get('/about');
   expect(about.status).toBe(200);
   expect(await about.text()).toMatch(/<h1[^>]*>About elfe<\/h1>/);
+  const sources = await get('/sources');
+  expect(sources.status).toBe(200);
+  expect(await sources.text()).toMatch(/<h1[^>]*>Where our times come from<\/h1>/);
 });
 
 it('impossible dates are 404s, not upstream calls (late in the month the string range lets them through)', async () => {

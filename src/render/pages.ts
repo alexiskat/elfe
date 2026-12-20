@@ -242,8 +242,7 @@ export function aboutPage(): string {
 <h1 class="page-title">About elfe</h1>
 <p class="lede">Edinburgh's timetables, minus the suffering. One job: what's on today, tomorrow or at the weekend, fast, on a phone. Then off you go to book.</p>
 <h2>Where the times come from</h2>
-<p>Pools, gyms, classes and golf come from Edinburgh Leisure's public timetable, the same one their own website shows. elfe only asks when someone's looking, and keeps each answer for about 10 minutes, so what you see is at most about 10 minutes old. Spaces go fast at 6pm; their booking site has the final word.</p>
-<p>The Hillend ski slope's coaster, tubing and coaching come from Midlothian Council's booking system the same way, and its ski and snowboard courses once a day. The Climbing Hangar's sessions are read from its website once a day; it doesn't publish spaces, so check with them. For Alien Rock, Alien Bloc, Eden Rock, EICA Ratho's climbing and Hillend's open practice, elfe shows the opening hours from their own pages, with the date they were last checked.</p>
+<p>From the venues themselves: their own timetables and booking systems. Pools, gyms, classes and golf are at most about 10 minutes old. Spaces go fast at 6pm; their booking site has the final word. <a href="/sources">Where each part comes from, and how fresh it is →</a></p>
 <h2>Booking</h2>
 <p>You can't book here. <em>Book</em> takes you to the venue's own booking page, where your account lives. elfe never sees your login, your card or your name.</p>
 <h2>Privacy</h2>
@@ -255,6 +254,63 @@ export function aboutPage(): string {
 </ul>
 <h2>Who runs it</h2>
 <p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, The Climbing Hangar, Alien Rock or Eden Rock.</p>
+<p><a class="chip" href="/">See what's on today →</a></p>
+</article>`,
+  });
+}
+
+// One source, in plain words: what you see on elfe, who it comes from, how fresh it is.
+const source = (what: string, from: string, fresh: string) =>
+  html`<li class="source"><h3 class="source__what">${what}</h3><p><span class="source__k">From</span><span>${from}</span></p><p><span class="source__k">How fresh</span><span>${fresh}</span></p></li>`;
+
+export function sourcesPage(): string {
+  return layout({
+    title: 'Where elfe gets its times, and how fresh they are | elfe',
+    description: 'Every timetable on elfe comes from the venue itself. What comes from where, and how often it is checked.',
+    path: '/sources',
+    jsonLd: [],
+    body: html`<article class="prose">
+<h1 class="page-title">Where our times come from</h1>
+<p class="lede">elfe doesn't make up any times. Everything comes from the venues' own websites and booking systems. Here's where each part comes from, and how often we check it.</p>
+
+<h2>Checked when you look</h2>
+<p>These come straight from the venue when someone opens elfe. We keep a copy for a few minutes so we don't overload their websites.</p>
+<ul class="sources">
+${source('Pools, gyms, fitness classes and golf', "Edinburgh Leisure's online timetable: the same one their own website shows.", 'At most 10 minutes old, spaces included.')}
+${source('Lessons and coaching', "Edinburgh Leisure's booking system for lessons (swimming, gymnastics, tennis and more).", 'At most 5 minutes old.')}
+${source('Hillend ski slope sessions', "Midlothian Council's booking system for the Midlothian Snowsports Centre: the coaster, tubing and coaching.", 'At most 10 minutes old, spaces included.')}
+</ul>
+<p>If a venue's website doesn't answer, we show the last copy we have and say so (“Couldn't reach …”). We try again a minute later.</p>
+
+<h2>Checked once a day</h2>
+<p>These change slowly, so we check them early every morning.</p>
+<ul class="sources">
+${source('Ski and snowboard courses at Hillend', "Midlothian Council's booking system.", 'Up to a day old.')}
+${source("The Climbing Hangar's sessions", "The Climbing Hangar's own website. They don't publish spaces, so these say “Check with venue”.", 'Up to a day old.')}
+${source('Alien Rock and Alien Bloc events', 'Their online booking page, for events like the bouldering league. Spaces may have changed since, so these say “Check with venue”.', 'Up to a day old.')}
+</ul>
+<p>If one of these hasn't updated for two days, its sessions say they may be out of date.</p>
+
+<h2>Checked once a week</h2>
+<ul class="sources">
+${source("Eden Rock's classes", "Eden Rock's own booking website. A person looks over each change before it goes live.", 'Up to a week old. Book on their site to see if a class is on.')}
+${source('The list of Edinburgh Leisure venues', "Edinburgh Leisure's website: names, addresses and where they are.", 'Up to a week old, looked over by a person.')}
+</ul>
+
+<h2>Typed in by hand</h2>
+<ul class="sources">
+${source('Opening hours of the climbing walls', 'Copied from each venue\'s own website: EICA Ratho, The Climbing Hangar, Alien Rock, Alien Bloc and Eden Rock, plus open practice at the Hillend ski slope.', 'The date we last checked is shown next to them. Holiday hours change at short notice: where a venue doesn\'t publish its Christmas hours, we assume it\'s closed on Christmas Day, Boxing Day and New Year\'s Day.')}
+${source('Bus routes near each venue', 'Kept by hand, and checked every month against bustimes.org, which uses public bus data.', 'Up to a month old.')}
+${source('Lesson term dates', "Typed in each term from Edinburgh Leisure's term dates.", 'Updated once a term.')}
+</ul>
+
+<h2>Spaces and booking</h2>
+<ul>
+<li>Spaces are a snapshot. Popular sessions fill in minutes, so the venue's own booking page always has the final word.</li>
+<li>“Check with venue” means the venue doesn't publish how many spaces are left.</li>
+<li>You can't book on elfe. <em>Book</em> takes you to the venue's own site.</li>
+<li>elfe is independent and isn't connected to any of these venues.</li>
+</ul>
 <p><a class="chip" href="/">See what's on today →</a></p>
 </article>`,
   });

@@ -412,6 +412,13 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .venue-list__name { font-weight: 700; }
 .venue-list small { color: var(--color-muted-foreground); font-size: 0.8125rem; }
 .prose { max-width: 40rem; }
+/* Data sources page: one card per source */
+.prose ul.sources { list-style: none; padding: 0; display: grid; gap: var(--space-sm); }
+.source { margin: 0; padding: var(--space-sm) var(--space-md); background: var(--color-card); border: 1px solid var(--color-border); border-radius: var(--radius); }
+.source__what { margin: 0 0 var(--space-xs); font-size: 1rem; }
+.source p { display: grid; grid-template-columns: 5.5rem 1fr; column-gap: var(--space-sm); margin: 0 0 var(--space-xs); }
+.source p:last-child { margin-bottom: 0; }
+.source__k { color: var(--color-muted-foreground); font-size: 0.875rem; font-weight: 700; line-height: 1.6; }
 .prose p, .prose ul { margin: 0 0 var(--space-md); }
 .prose ul { padding-left: 1.25rem; }
 .prose li { margin-bottom: var(--space-xs); }

@@ -30,13 +30,13 @@ describe('robots.txt', () => {
 describe('sitemap.xml', () => {
   const xml = sitemapXml(now);
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  it('lists home, path views, venues and about', () => {
+  it('lists home, path views, venues, data sources and about', () => {
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
-    for (const u of ['/', '/today', '/weekend', '/weekend/swim', '/tomorrow/kids', '/lessons', '/venues', '/venues/royal-commonwealth-pool', '/about']) {
+    for (const u of ['/', '/today', '/weekend', '/weekend/swim', '/tomorrow/kids', '/lessons', '/venues', '/venues/royal-commonwealth-pool', '/sources', '/about']) {
       expect(locs).toContain('https://elfe.cc' + u);
     }
-    // 1 home + 3 windows + 21 window x chip - /today/swim (301s to /) + lessons + venues index + each venue + about
-    expect(locs.length).toBe(1 + 3 + 20 + 1 + 1 + venues.length + 1);
+    // 1 home + 3 windows + 21 window x chip - /today/swim (301s to /) + lessons + venues index + each venue + sources + about
+    expect(locs.length).toBe(1 + 3 + 20 + 1 + 1 + venues.length + 1 + 1);
     expect(new Set(locs).size).toBe(locs.length);
   });
   it('leaves out redirects', () => expect(locs).not.toContain('https://elfe.cc/today/swim'));
