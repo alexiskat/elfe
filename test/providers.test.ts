@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Deps } from '../src/data';
+import { bookwhenSlots, parseAgenda, parseEvent, type BookwhenEvent } from '../src/providers/bookwhen';
+import { edenSlots } from '../src/providers/eden';
 import { hangarSlots, parseHangar } from '../src/providers/hangar';
+import { cleanTitle, forKids, parseEden, type EdenClass } from '../scripts/eden';
 import { HOURS, hoursOn, openDuring, parseRanges } from '../src/providers/hours';
 import { otherDays, otherLessons, refreshDaily } from '../src/providers';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
@@ -24,6 +27,80 @@ const HANGAR = `<select id="filter-event-type"><option value="All events">All ev
 <li>${ev('1638', 'Squad', '9:30 - 11:30')}${empty}
 <li>${empty}
 </ul>`;
+
+// Alien Rock's Bookwhen pages, cut down to what parseAgenda and parseEvent read.
+const row = (code: string, title: string) =>
+  `<tr data-hook="agenda_list_item" data-event="${code}" data-tickets="x" class="clickable"><td class="dom"> 29 </td><td class="duration"><span class="time_span">4:30pm</span></td><td class="summary"> <button type="button">${title}</button> </td></tr>`;
+const AGENDA = `<table id="agenda_list" class="agenda_list"><tbody data-area="agenda_list_rows">
+${row('ev-sttl2-20270129163000', '#3 January comp')}${row('ev-slevk-20270129193000', '#3 January &amp; more')}</tbody></table>`;
+const EVENT = `<h1> #3 January comp </h1><div class="event_header_info"> Friday, 29 January &#39;27 &nbsp; <span class="time_span">4:30pm – 7pm <span class="timezone_label">GMT</span></span></div>
+<div class="event_header_info"> alien bloc, 23 Dunedin Street, Edinburgh </div><div class="event_header_info"><span>96 spaces available</span></div><div class="left_column">Other comps: 3 spaces available</div>`;
+
+describe('Alien Rock (Bookwhen)', () => {
+  it('reads the agenda: code, title, London date and start', () => {
+    expect(parseAgenda(AGENDA)).toEqual([
+      { code: 'ev-sttl2-20270129163000', title: '#3 January comp', date: '2027-01-29', start: '16:30' },
+      { code: 'ev-slevk-20270129193000', title: '#3 January & more', date: '2027-01-29', start: '19:30' },
+    ]);
+    expect(parseAgenda('<table id="agenda_list"></table>')).toEqual([]); // no events: a real answer
+    expect(parseAgenda('<html>maintenance</html>')).toBeNull();
+  });
+  it('reads an event: end time, which wall, spaces from its header only', () => {
+    expect(parseEvent(EVENT)).toEqual({ end: '19:00', venue: 'alien-bloc', spaces: 96 });
+    expect(parseEvent(EVENT.replace('alien bloc, 23 Dunedin Street', 'Alien Rock, 8 Pier Place').replace('96 spaces available', 'Sold out'))).toEqual({ end: '19:00', venue: 'alien-rock', spaces: 0 });
+    expect(parseEvent('<h1>No time here</h1>')).toBeNull();
+  });
+  it('makes "Check with venue" sessions in UTC, and full ones without a Book link', () => {
+    const e: BookwhenEvent = { code: 'ev-a-20270129163000', title: 'Comp', date: '2027-01-29', start: '16:30', end: '19:00', venue: 'alien-bloc', spaces: 96 };
+    const [s] = bookwhenSlots([e, { ...e, date: '2027-01-30' }], '2027-01-29');
+    expect(s).toMatchObject({ start: '2027-01-29T16:30:00.000Z', end: '2027-01-29T19:00:00.000Z', ask: true, spaces: null, provider: 'Alien Rock', venueId: venueBySlug('alien-bloc')!.postId });
+    const [full] = bookwhenSlots([{ ...e, spaces: 0 }], '2027-01-29');
+    expect(full.book).toBeUndefined();
+    expect(full.spaces).toBe(0);
+    expect(full.ask).toBeUndefined();
+  });
+});
+
+// One Eden Rock booking-calendar page, cut down to the warm-up data parseEden reads.
+const edenPage = (svc: Record<string, unknown>) =>
+  `<script type="application/json" id="wix-warmup-data">${JSON.stringify({ appsWarmupData: { '13d21c63-b5ec-5912-8397-c3a5ddb27a97': { 'x_queryServices-{}': { services: [svc] } } } })}</script>`;
+const SVC = {
+  type: 'CLASS', name: 'Monday Adult Improver Sessions -2hours', description: 'Intermediate\n07/12/26 Overhangs\n04/01/27 Dynamic\n11/01/27 Project',
+  locations: [{ calculatedAddress: { postalCode: 'EH20 9TB' } }],
+  schedule: { firstSessionStart: '2026-02-09T19:00:00.000Z', lastSessionEnd: '2027-02-08T21:00:00.000Z', availabilityConstraints: { sessionDurations: [120] } },
+};
+
+describe('Eden Rock (Wix snapshot)', () => {
+  it('reads an Edinburgh class: London weekday and time, series dates, listed dates', () => {
+    expect(parseEden('monday-adult', edenPage(SVC))).toEqual({
+      slug: 'monday-adult', title: 'Adult Improver Sessions', day: 1, start: '19:00', end: '21:00',
+      from: '2026-02-09', until: '2027-02-08', dates: ['2026-12-07', '2027-01-04', '2027-01-11'], kids: false,
+    });
+  });
+  it('falls back to the last session for the length, in summer time too', () => {
+    const svc = { ...SVC, name: 'Saturday Mini Rockers (5-7years)', description: '', schedule: { firstSessionStart: '2026-06-06T09:00:00.000Z', lastSessionEnd: '2026-12-19T11:00:00.000Z', availabilityConstraints: { sessionDurations: [] } } };
+    expect(parseEden('mini', edenPage(svc))).toMatchObject({ day: 6, start: '10:00', end: '11:00', kids: true });
+  });
+  it('skips other centres, appointments and pages it does not know', () => {
+    expect(parseEden('x', edenPage({ ...SVC, locations: [{ calculatedAddress: { postalCode: 'CA1 3NQ' } }] }))).toBeNull();
+    expect(parseEden('x', edenPage({ ...SVC, type: 'APPOINTMENT' }))).toBeNull();
+    expect(parseEden('x', '<html></html>')).toBeNull();
+  });
+  it('tidies titles and finds kids classes', () => {
+    expect(cleanTitle('Sunday ERBA Level 1 (7-12years)')).toBe('ERBA Level 1 (7-12years)');
+    expect(cleanTitle('Adult Group Induction (Edinburgh)')).toBe('Adult Group Induction');
+    expect(forKids('Junior Taster (10-14years)')).toBe(true);
+    expect(forKids('Adult Group Induction (Edinburgh)')).toBe(false);
+    expect(forKids('Parent & Toddler Class (3-4 years)')).toBe(true);
+  });
+  it('lists a class on its weekday within the series, and only on listed dates when there are some', () => {
+    const c: EdenClass = { slug: 's', title: 'T', day: 1, start: '19:00', end: '21:00', from: '2026-02-09', until: '2027-02-08', dates: ['2027-01-04'], kids: false };
+    expect(edenSlots('2027-01-04', [c])).toMatchObject([{ start: '2027-01-04T19:00:00.000Z', ask: true, provider: 'Eden Rock', book: 'https://www.edenrockclimbing.com/booking-calendar/s' }]);
+    expect(edenSlots('2026-12-28', [c])).toEqual([]); // a Monday off their list (Christmas)
+    expect(edenSlots('2026-12-28', [{ ...c, dates: undefined }])).toHaveLength(1);
+    expect(edenSlots('2027-02-15', [{ ...c, dates: undefined }])).toEqual([]); // after the series
+  });
+});
 
 describe('Climbing Hangar', () => {
   const week = parseHangar(HANGAR)!;
@@ -165,14 +242,14 @@ describe('fetch plan with other providers', () => {
   });
 });
 
-// A D1 stand-in: one table, the two statements providers/index.ts runs.
+// A D1 stand-in: one table, the two statements providers/index.ts runs (a read binds names, a write name/at/body).
 function fakeDb(rows: Record<string, { fetched_at: string; body: string }> = {}) {
   const reads = { n: 0 };
   const db = {
     prepare: (sql: string) => ({
-      bind: (name: string, at?: string, body?: string) => ({
-        first: async () => { reads.n++; return rows[name] ?? null; },
-        run: async () => { rows[name] = { fetched_at: at!, body: body! }; },
+      bind: (...args: string[]) => ({
+        all: async () => { reads.n++; return { results: args.filter((n) => rows[n]).map((n) => ({ name: n, ...rows[n] })) }; },
+        run: async () => { rows[args[0]] = { fetched_at: args[1], body: args[2] }; },
       }),
       sql,
     }),
@@ -216,27 +293,32 @@ describe('daily refresh and reads', () => {
     const fetch = vi.fn(async (u: RequestInfo | URL, init?: RequestInit) => {
       const url = String(u);
       if (url.includes('theclimbinghangar')) return new Response(HANGAR);
+      if (url.includes('bookwhen')) return new Response(url.includes('/e/') ? EVENT : AGENDA);
       if (!init?.method) return new Response('', { headers: { 'set-cookie': 'a=b' } });
       return coursesUp ? new Response(JSON.stringify(courses)) : new Response('', { status: 500 });
     }) as unknown as typeof globalThis.fetch;
     const deps: Deps = { fetch, cache: memCache(), now: () => now, venueIds: [], db };
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok' });
+    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok' });
+    expect(JSON.parse(rows.alien.body)).toEqual([]); // the agenda's events are all after the next 8 days
     expect(JSON.parse(rows.hangar.body)).toHaveLength(4);
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     coursesUp = false;
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed' });
+    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok' });
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     expect((await otherLessons(deps)).map((l) => l.id)).toEqual([-19206, -18779, -18938]);
   });
 
   it('serves the stored week as sessions, in one database read, and flags it after two days', async () => {
     const week = parseHangar(HANGAR);
-    const { db, reads } = fakeDb({ hangar: { fetched_at: '2026-12-20T05:00:00.000Z', body: JSON.stringify(week) } });
+    const { db, reads } = fakeDb({
+      hangar: { fetched_at: '2026-12-20T05:00:00.000Z', body: JSON.stringify(week) },
+      alien: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
+    });
     const fetch = vi.fn(async () => new Response('down', { status: 503 })) as unknown as typeof globalThis.fetch;
     const at = (iso: string): Deps => ({ fetch, cache: memCache(), now: () => new Date(iso), venueIds: [], db });
     const days = await otherDays(['2026-12-21', '2026-12-22'], at('2026-12-20T12:00:00Z'));
     expect(reads.n).toBe(1);
-    expect(days.get('2026-12-21')!.slots.map((s) => s.title)).toEqual(['Squad']);
+    expect(days.get('2026-12-21')!.slots.map((s) => s.title)).toContain('Squad'); // with Eden Rock's snapshot, which changes weekly
     const snow = venueBySlug('midlothian-snowsports-centre')!.postId, hangar = venueBySlug('climbing-hangar-edinburgh')!.postId;
     expect(days.get('2026-12-21')!.staleVenues).toEqual([snow]); // the slope didn't answer
     expect((await otherDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, hangar]);

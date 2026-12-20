@@ -1,0 +1,42 @@
+# Weekly: regenerate src/providers/eden.json, Eden Rock Edinburgh's classes, from their booking pages; open a PR when it changed.
+# A PR opened with GITHUB_TOKEN does not trigger other workflows, so ci and claude-review won't run on it by
+# themselves: this job runs the checks and reports them in the PR. To get the normal checks, close and reopen it.
+name: eden
+on:
+  schedule:
+    - cron: "53 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # npm ci and upstream-driven code run next; create-pull-request brings its own token
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: node scripts/eden.ts
+      - id: test
+        run: |
+          npm ci
+          if npm run typecheck && npm test; then echo "result=passed" >> "$GITHUB_OUTPUT"; else echo "result=FAILED (see the run log)" >> "$GITHUB_OUTPUT"; fi
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: bot/eden-refresh
+          add-paths: src/providers/eden.json
+          commit-message: "data: refresh Eden Rock classes from edenrockclimbing.com"
+          title: "data: refresh Eden Rock classes from edenrockclimbing.com"
+          body: |
+            `node scripts/eden.ts` produced a different `src/providers/eden.json`.
+
+            Typecheck and tests on this change: **${{ steps.test.outputs.result }}** ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})).
+            Check the diff against their booking pages: a class gone or a new one is usually a real timetable change.
+
+            CI does not run on bot PRs by itself: close and reopen this PR to run it.

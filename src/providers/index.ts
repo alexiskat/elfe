@@ -1,29 +1,37 @@
 // Providers other than Edinburgh Leisure. Each picks how its data stays fresh (docs/adr/0001):
 // - live spaces, cached 10 minutes and refreshed when someone looks: the ski slope's timetable (snow.ts)
-// - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts)
+// - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
+//   Alien Rock's events (bookwhen.ts)
+// - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
 // - opening hours only, hand-kept: hours.ts
 import type { Lesson } from '../coaching';
 import { TIMEOUT_MS, UA, type Deps } from '../data';
-import { londonDate } from '../time';
+import { addDays, londonDate } from '../time';
 import type { Slot } from '../types';
 import { venueBySlug } from '../venues';
+import { BOOKWHEN, bookwhenSlots, parseAgenda, parseEvent, type BookwhenEvent } from './bookwhen';
+import { edenSlots } from './eden';
 import { hangarSlots, HANGAR_URL, parseHangar, type WeeklySession } from './hangar';
 import { fetchCourses, snowSlots, upcomingCourses } from './snow';
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 
 interface Daily<T> { fetchedAt: string; body: T }
-type Store = { hangar: WeeklySession[]; snowCourses: Lesson[] };
+type Store = { hangar: WeeklySession[]; snowCourses: Lesson[]; alien: BookwhenEvent[] };
 
-/** One source the cron stored, in one database read; only that row is parsed. undefined without a database (tests) or on any error. */
-export async function readDaily<K extends keyof Store>(db: D1Database | undefined, name: K): Promise<Daily<Store[K]> | undefined> {
-  if (!db) return undefined;
+/**
+ * The sources the cron stored, in one database read; only the rows asked for are parsed.
+ * Missing ones are left out: no database (tests), never stored yet, or any error.
+ */
+export async function readDaily<K extends keyof Store>(db: D1Database | undefined, names: K[]): Promise<{ [k in K]?: Daily<Store[k]> }> {
+  if (!db) return {};
   try {
-    const r = await db.prepare('SELECT fetched_at, body FROM daily WHERE name = ?1').bind(name).first<{ fetched_at: string; body: string }>();
-    return r ? { fetchedAt: r.fetched_at, body: JSON.parse(r.body) } : undefined;
+    const { results } = await db.prepare(`SELECT name, fetched_at, body FROM daily WHERE name IN (${names.map((_, i) => `?${i + 1}`).join(', ')})`)
+      .bind(...names).all<{ name: K; fetched_at: string; body: string }>();
+    return Object.fromEntries(results.map((r) => [r.name, { fetchedAt: r.fetched_at, body: JSON.parse(r.body) }])) as { [k in K]?: Daily<Store[k]> };
   } catch (e) {
-    console.warn(`elfe: daily ${name} data unreadable`, e);
-    return undefined;
+    console.warn(`elfe: daily ${names.join(', ')} data unreadable`, e);
+    return {};
   }
 }
 
@@ -44,9 +52,28 @@ async function page(deps: Deps, url: string): Promise<string | null> {
   }
 }
 
+const MAX_EVENTS = 12; // event pages read per run: the next 8 days rarely have more than a handful
+
+/** Alien Rock's events of the next 8 days: the agenda, then each event's page. null on any failure. */
+async function fetchAlien(deps: Deps): Promise<BookwhenEvent[] | null> {
+  const agenda = await page(deps, BOOKWHEN);
+  const list = agenda ? parseAgenda(agenda) : null;
+  if (!list) return null;
+  const today = londonDate(deps.now()), last = addDays(today, 8);
+  const out: BookwhenEvent[] = [];
+  for (const e of list.filter((x) => x.date >= today && x.date <= last).slice(0, MAX_EVENTS)) {
+    const html = await page(deps, `${BOOKWHEN}/e/${e.code}`);
+    const more = html ? parseEvent(html) : null;
+    if (!more) return null;
+    out.push({ ...e, ...more });
+  }
+  return out;
+}
+
 /**
  * The daily cron: refetch the slow providers and store what parsed. A failure keeps the last good copy, and
- * one provider failing doesn't stop the other. ~24 subrequests (1 Hangar page, 1 + ~22 for ski courses).
+ * one provider failing doesn't stop the others. ≤ ~37 subrequests (1 Hangar page, 1 + ~22 for ski courses,
+ * 1 + at most 12 for Alien Rock's events).
  */
 export async function refreshDaily(deps: Deps): Promise<Record<string, 'ok' | 'failed'>> {
   if (!deps.db) return {};
@@ -64,7 +91,13 @@ export async function refreshDaily(deps: Deps): Promise<Record<string, 'ok' | 'f
     await writeDaily(deps.db!, 'snowCourses', list, now);
     return 'ok';
   };
-  const out = { hangar: await hangar(), snowCourses: await courses() } as const;
+  const alien = async () => {
+    const list = await fetchAlien(deps);
+    if (!list) return 'failed';
+    await writeDaily(deps.db!, 'alien', list, now); // [] is a real answer: no events this week
+    return 'ok';
+  };
+  const out = { hangar: await hangar(), snowCourses: await courses(), alien: await alien() } as const;
   for (const [k, v] of Object.entries(out)) if (v === 'failed') console.warn(`elfe: daily refresh of ${k} failed; keeping the last good copy`);
   return out;
 }
@@ -76,20 +109,26 @@ const stale = (d: Daily<unknown> | undefined, now: Date) => !d || now.getTime() 
  * most 3 fetches/writes for the ski slope, and one database read: OTHERS_COST in view.ts.
  */
 export async function otherDays(dates: string[], deps: Deps): Promise<Map<string, { slots: Slot[]; staleVenues: number[] }>> {
-  const [snow, hangar] = await Promise.all([snowSlots(deps), readDaily(deps.db, 'hangar')]);
+  const [snow, { hangar, alien }] = await Promise.all([snowSlots(deps), readDaily(deps.db, ['hangar', 'alien'])]);
   const now = deps.now();
   const staleVenues = [
     ...(snow.stale ? [venueBySlug('midlothian-snowsports-centre')!.postId] : []),
     ...(deps.db && stale(hangar, now) ? [venueBySlug('climbing-hangar-edinburgh')!.postId] : []),
+    ...(deps.db && stale(alien, now) ? [venueBySlug('alien-rock')!.postId, venueBySlug('alien-bloc')!.postId] : []),
   ];
   return new Map(dates.map((date) => [date, {
-    slots: [...snow.slots.filter((s) => londonDate(new Date(s.start)) === date), ...hangarSlots(hangar?.body ?? [], date)],
+    slots: [
+      ...snow.slots.filter((s) => londonDate(new Date(s.start)) === date),
+      ...hangarSlots(hangar?.body ?? [], date),
+      ...bookwhenSlots(alien?.body ?? [], date),
+      ...edenSlots(date),
+    ],
     staleVenues,
   }]));
 }
 
 /** Ski and snowboard courses for /lessons, from the daily copy. */
 export async function otherLessons(deps: Deps): Promise<Lesson[]> {
-  const courses = await readDaily(deps.db, 'snowCourses');
-  return upcomingCourses(courses?.body ?? [], londonDate(deps.now()));
+  const { snowCourses } = await readDaily(deps.db, ['snowCourses']);
+  return upcomingCourses(snowCourses?.body ?? [], londonDate(deps.now()));
 }

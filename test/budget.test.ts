@@ -26,7 +26,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 const cold = async (path: string) => {
   calls = 0;
   // D1 reads count too, to be safe: other providers' daily data is one read
-  const DB = { prepare: () => ({ bind: () => ({ first: async () => { calls++; return null; } }) }) } as unknown as D1Database;
+  const DB = { prepare: () => ({ bind: () => ({ all: async () => { calls++; return { results: [] }; } }) }) } as unknown as D1Database;
   const res = await worker.fetch(new Request('https://elfe.cc' + path), { DB } as Env, ctx);
   expect(res.status, path).toBeLessThan(500);
   return calls;

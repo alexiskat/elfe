@@ -1,0 +1,63 @@
+// Alien Rock and Alien Bloc: events (the bouldering league and the like) booked on Bookwhen. Their agenda page
+// lists every event (code, title, start); each event's page adds the end time, the venue and spaces left.
+// Read by the daily cron (index.ts): the agenda, then the events of the next 8 days. Their weekly courses
+// aren't published anywhere: booked by phone.
+import type { Slot } from '../types';
+import { londonLocalToUtcIso } from '../normalise';
+import { venueBySlug } from '../venues';
+
+export const BOOKWHEN = 'https://bookwhen.com/alienbookings';
+export const PROVIDER = 'Alien Rock';
+
+export interface BookwhenEvent {
+  code: string;   // "ev-sttl2-20270129163000": its start, London time, is in the code
+  title: string;
+  date: string;   // YYYY-MM-DD
+  start: string;  // "HH:MM", London
+  end: string;
+  venue: 'alien-rock' | 'alien-bloc';
+  spaces: number | null;
+}
+
+const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
+const text = (s: string) => s.replace(/<[^>]*>/g, ' ').replace(/&(#39|[a-z]+);/gi, (m, n) => ENT[n.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
+
+/** Their agenda page → its events, or null when it isn't the shape we know. */
+export function parseAgenda(page: string): Omit<BookwhenEvent, 'end' | 'venue' | 'spaces'>[] | null {
+  if (!page.includes('data-hook="agenda_list_item"')) return page.includes('agenda_list') ? [] : null;
+  const out = [];
+  for (const m of page.matchAll(/data-event="(ev-[a-z0-9]+-(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\d{2})"[\s\S]*?class="summary">([\s\S]*?)<\/td>/g)) {
+    const title = text(m[7]);
+    if (title) out.push({ code: m[1], title, date: `${m[2]}-${m[3]}-${m[4]}`, start: `${m[5]}:${m[6]}` });
+  }
+  return out;
+}
+
+const to24 = (h: string, m: string | undefined, ap: string) => `${String((+h % 12) + (ap.toLowerCase() === 'pm' ? 12 : 0)).padStart(2, '0')}:${m ?? '00'}`;
+
+/** An event's page → its end time, which wall, and spaces left (null when it doesn't say). */
+export function parseEvent(page: string): Pick<BookwhenEvent, 'end' | 'venue' | 'spaces'> | null {
+  const span = page.match(/class="time_span">\s*\d{1,2}(?::\d{2})?\s*[ap]m\s*[–-]\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)/i);
+  if (!span) return null;
+  const head = text(page.slice(0, page.indexOf('left_column') > 0 ? page.indexOf('left_column') : undefined));
+  const left = head.match(/(\d+)\s+spaces?\s+available/i);
+  return {
+    end: to24(span[1], span[2], span[3]),
+    venue: /alien bloc|dunedin/i.test(head) ? 'alien-bloc' : 'alien-rock',
+    spaces: left ? +left[1] : /sold out|fully booked/i.test(head) ? 0 : null,
+  };
+}
+
+/** One date's events as sessions. Spaces are a day old at most, so they show as "Check with venue". */
+export function bookwhenSlots(events: BookwhenEvent[], date: string): Slot[] {
+  return events.filter((e) => e.date === date).map((e) => {
+    const v = venueBySlug(e.venue)!;
+    return {
+      id: e.code, title: e.title, group: 'Climbing', venueId: v.postId, venueName: v.name, room: '',
+      start: londonLocalToUtcIso(`${date} ${e.start}:00`), end: londonLocalToUtcIso(`${date} ${e.end}:00`),
+      spaces: e.spaces === 0 ? 0 : null, capacity: null, cats: /\b(kids?|junior|youth)\b/i.test(e.title) ? ['climbing', 'kids-family'] : ['climbing'],
+      book: e.spaces === 0 ? undefined : `${BOOKWHEN}/e/${e.code}`, details: `${BOOKWHEN}/e/${e.code}`, provider: PROVIDER,
+      ...(e.spaces === 0 ? {} : { ask: true as const }),
+    };
+  });
+}
