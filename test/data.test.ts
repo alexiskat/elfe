@@ -145,11 +145,10 @@ describe('buildVenue', () => {
   });
   it('on failure falls back to last good and marks the venue stale', async () => {
     let fail = false;
-    const { deps, cache } = makeDeps(async () => (fail ? new Response('', { status: 500 }) : json(initialFixture)));
+    const { deps } = makeDeps(async () => (fail ? new Response('', { status: 500 }) : json(initialFixture)));
     const first = await buildVenue(3272, deps);
-    cache.store.delete('https://elfe.cc/_data/venue/3272');
     fail = true;
-    const second = await buildVenue(3272, deps);
+    const second = await buildVenue(3272, { ...deps, now: () => new Date(deps.now().getTime() + 11 * 60_000) }); // past fresh
     expect(second.map((d) => d.slots.length)).toEqual(first.map((d) => d.slots.length));
     expect(second[0].staleVenues).toEqual([3272]);
   });

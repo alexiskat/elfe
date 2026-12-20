@@ -21,10 +21,11 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 | Path | Role |
 |---|---|
 | `src/worker.ts` | Routes: pages, `/_data/day/{date}`, `/_data/daily` (daily data ages), `/_frag/...` fragments, `/cal/...` calendar files, sitemap |
-| `src/data.ts` | Fetches and caches the upstream timetable per venue and day |
+| `src/data.ts` | Fetches the upstream timetable per venue and day |
+| `src/cache.ts` | Cache and refresh: one cache entry per key, fresh for N minutes, last good copy after a failure. Every timetable and lesson list uses it |
 | `src/slack.ts` | Posts an alert to Slack #elfe when a daily refresh fails (secret `SLACK_WEBHOOK_URL`, [ci.md](ci.md)) |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
-| `src/providers/` | Other providers: `live.ts` (10-minute cache for live timetables), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `teams.ts` (hand-kept weekly team sessions), `index.ts` (daily cron and reads) |
+| `src/providers/` | Other providers: `live.ts` (live timetables, cached 10 minutes via `cache.ts`), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `teams.ts` (hand-kept weekly team sessions), `index.ts` (daily cron and reads) |
 | `src/render/open.ts` | The "Turn up while open" row: hours-only venues above a day's sessions |
 | `src/venues-other.json` | Other providers' venues, hand-kept (ids from 900001) |
 | `src/coaching.ts` | Fetches and caches coaching classes from Course Pro and turns them into lessons (sport, age group, day, time, spaces); drops teacher data |
