@@ -21,4 +21,5 @@ export interface Env {
   ASSETS: Fetcher;
   DB?: D1Database;          // click counts and other providers' daily data (migrations/); absent in tests
   CF_BEACON_TOKEN?: string; // Cloudflare Web Analytics site token, set at deploy
+  SLACK_WEBHOOK_URL?: string; // secret: cron failures post to #elfe (src/slack.ts)
 }

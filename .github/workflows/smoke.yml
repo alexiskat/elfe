@@ -1,5 +1,5 @@
-# Every 6 hours: elfe.cc is up and showing sessions, www redirects, and Edinburgh Leisure's API still has the
-# fields we read. Failure opens (or refreshes) one issue labelled "smoke"; the next green run closes it.
+# Every 6 hours: elfe.cc is up and showing sessions, www redirects, Edinburgh Leisure's API still has the
+# fields we read, and other providers' daily data was refreshed in the last 48 h (--daily). Failure opens (or refreshes) one issue labelled "smoke"; the next green run closes it.
 name: smoke
 on:
   schedule:
@@ -30,7 +30,7 @@ jobs:
         with: { node-version: 24 }
       # One retry a minute later, so a single upstream blip doesn't open an issue.
       - id: check
-        run: node scripts/smoke.ts > out.txt 2>&1 || { sleep 60; node scripts/smoke.ts > out.txt 2>&1; }
+        run: node scripts/smoke.ts --daily > out.txt 2>&1 || { sleep 60; node scripts/smoke.ts --daily > out.txt 2>&1; }
       - if: always()
         run: cat out.txt
       - name: Open or refresh the issue

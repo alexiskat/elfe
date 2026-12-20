@@ -29,6 +29,18 @@ export function lessonsProblems(status: number, html: string): string[] {
   return problems;
 }
 
+/** Other providers' daily data (src/providers): each source stored, and within 48 h, so a cron that died is noticed. */
+export const DAILY = ['hangar', 'alien', 'snowCourses'];
+export function dailyProblems(ages: unknown, now: Date): string[] {
+  if (!ages || typeof ages !== 'object') return ['no answer'];
+  return DAILY.flatMap((k) => {
+    const at = (ages as Record<string, unknown>)[k];
+    if (typeof at !== 'string') return [`${k}: never refreshed (run the cron: docs/ci.md)`];
+    const hours = (now.getTime() - Date.parse(at)) / 3_600_000;
+    return hours > 48 || Number.isNaN(hours) ? [`${k}: last refreshed ${at}, over 48 h ago`] : [];
+  });
+}
+
 const checks: Record<string, () => Promise<string[]>> = {
   'elfe.cc home': async () => {
     const res = await get(`${SITE}/`);
@@ -57,6 +69,8 @@ const checks: Record<string, () => Promise<string[]>> = {
     return coachingProblems(await json(COACHING));
   },
 };
+// Scheduled runs only (smoke.yml): right after a first deploy the daily data is empty until the cron runs.
+if (process.argv.includes('--daily')) checks['elfe.cc daily data fresh'] = async () => dailyProblems(await json(`${SITE}/_data/daily`), new Date());
 
 if ((import.meta as { main?: boolean }).main) { // test/smoke.test.ts imports lessonsProblems without running the checks
   let failed = false;

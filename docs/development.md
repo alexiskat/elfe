@@ -20,8 +20,9 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 
 | Path | Role |
 |---|---|
-| `src/worker.ts` | Routes: pages, `/_data/day/{date}`, `/_frag/...` fragments, `/cal/...` calendar files, sitemap |
+| `src/worker.ts` | Routes: pages, `/_data/day/{date}`, `/_data/daily` (daily data ages), `/_frag/...` fragments, `/cal/...` calendar files, sitemap |
 | `src/data.ts` | Fetches and caches the upstream timetable per venue and day |
+| `src/slack.ts` | Posts an alert to Slack #elfe when a daily refresh fails (secret `SLACK_WEBHOOK_URL`, [ci.md](ci.md)) |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
 | `src/providers/` | Other providers: `snow.ts` (Midlothian Snowsports timetable and courses), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `index.ts` (daily cron and reads) |
 | `src/render/open.ts` | The "Turn up while open" row: hours-only venues above a day's sessions |

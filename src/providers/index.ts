@@ -111,6 +111,12 @@ export async function refreshDaily(deps: Deps, only: (keyof Store)[] = ['hangar'
   return out;
 }
 
+/** When each daily source was last stored (ISO), for the smoke check: never-stored sources are missing. One small read. */
+export async function dailyAges(db: D1Database): Promise<Record<string, string>> {
+  const { results } = await db.prepare('SELECT name, fetched_at FROM daily').all<{ name: string; fetched_at: string }>();
+  return Object.fromEntries(results.map((r) => [r.name, r.fetched_at]));
+}
+
 const stale = (d: Daily<unknown> | undefined, now: Date) => !d || now.getTime() - Date.parse(d.fetchedAt) > STALE_MS;
 
 /**

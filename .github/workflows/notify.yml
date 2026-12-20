@@ -1,0 +1,37 @@
+# Posts to Slack (#elfe) when a workflow fails on main, on a schedule, or when run by hand: deploys, the smoke and
+# daily-data check, the venue and Eden refreshes, the bus and links checks. Failures on PRs stay on the PR.
+# workflow_run has secrets, so this job never checks out or runs repo code: it only reads the finished run's
+# name, event, branch and link, passed through env (no ${{ }} inside run). Manual run: sends a test message.
+name: notify
+on:
+  workflow_run:
+    workflows: [ci, smoke, venues, eden, bus, links]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  slack:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+       (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TRIGGER: ${{ github.event_name }}
+          NAME: ${{ github.event.workflow_run.name }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then echo "::warning::no SLACK_WEBHOOK_URL secret: nothing posted"; exit 0; fi
+          if [ "$TRIGGER" = workflow_dispatch ]; then
+            text=":white_check_mark: elfe alerts are connected: workflow and cron failures will post here."
+          else
+            text=":red_circle: elfe workflow *${NAME}* failed (${EVENT}): ${URL}"
+          fi
+          jq -n --arg text "$text" '{text: $text}' | curl -fsS --retry 2 -X POST -H 'content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"

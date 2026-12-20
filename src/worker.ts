@@ -8,7 +8,8 @@ import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from 
 import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
 import { openRow } from './render/open';
-import { CRON_SOURCES, otherDays, otherLessons, refreshDaily } from './providers';
+import { CRON_SOURCES, dailyAges, otherDays, otherLessons, refreshDaily } from './providers';
+import { slack } from './slack';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { venueById, venueBySlug } from './venues';
@@ -84,7 +85,11 @@ export default {
   // Daily, 05:00 and 05:30 UTC (wrangler.jsonc): other providers' slow-changing data into D1, split by CRON_SOURCES.
   // Locally: wrangler dev --test-scheduled, then /__scheduled?cron=0+5+*+*+* and ?cron=30+5+*+*+*.
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(refreshDaily(makeDeps(env), CRON_SOURCES[event.cron]).then((r) => console.log('elfe: daily refresh', event.cron, JSON.stringify(r))));
+    ctx.waitUntil(refreshDaily(makeDeps(env), CRON_SOURCES[event.cron]).then(async (r) => {
+      console.log('elfe: daily refresh', event.cron, JSON.stringify(r));
+      const failed = Object.keys(r).filter((k) => r[k] === 'failed');
+      if (failed.length) await slack(env.SLACK_WEBHOOK_URL, `:warning: elfe daily refresh failed: ${failed.join(', ')} (cron \`${event.cron}\`). The site keeps the last good copy; it shows "may be out of date" after 48 h.`);
+    }));
   },
 
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -118,6 +123,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (m) return inHorizon(m[1], now) ? data(await buildDay(m[1], deps)) : data({ error: 'not found' }, 404);
     m = pathname.match(/^\/_data\/venue\/(\d+)$/);
     if (m) return venueById(+m[1]) && !venueById(+m[1])!.provider ? data(await buildVenue(+m[1], deps)) : data({ error: 'not found' }, 404);
+
+    // When each daily source was last refreshed: the smoke check alerts when one is over 48 h old (a cron that died silently).
+    if (pathname === '/_data/daily') return env.DB ? data(await dailyAges(env.DB)) : data({ error: 'no database' }, 503);
 
     m = pathname.match(/^\/_frag\/day\/([^/]+)$/);
     if (m) {

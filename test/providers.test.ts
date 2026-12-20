@@ -377,6 +377,42 @@ describe('daily refresh and reads', () => {
   });
 });
 
+describe('the cron, through the Worker', () => {
+  it('posts to Slack only when a source failed, and never with no webhook set', async () => {
+    const { default: worker } = await import('../src/worker');
+    vi.stubGlobal('caches', { default: memCache() });
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL, init?: RequestInit) => {
+      if (String(u).startsWith('https://hooks.slack.test/')) { posts.push(JSON.parse(String(init!.body)).text); return new Response('ok'); }
+      return new Response('down', { status: 503 }); // every provider fails
+    }));
+    const run = async (env: Record<string, unknown>) => {
+      const waits: Promise<unknown>[] = [];
+      const ctx = { waitUntil: (p: Promise<unknown>) => waits.push(p), passThroughOnException() {} } as unknown as ExecutionContext;
+      await worker.scheduled!({ cron: '0 5 * * *' } as ScheduledController, env as never, ctx);
+      await Promise.all(waits);
+    };
+    await run({ DB: fakeDb().db });
+    expect(posts).toEqual([]);
+    await run({ DB: fakeDb().db, SLACK_WEBHOOK_URL: 'https://hooks.slack.test/x' });
+    vi.unstubAllGlobals();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toContain('failed: hangar, alien');
+  });
+
+  it('reports when each source was last stored at /_data/daily', async () => {
+    const { default: worker } = await import('../src/worker');
+    vi.stubGlobal('caches', { default: memCache() });
+    const rows = { hangar: { fetched_at: '2026-12-20T05:00:00.000Z', body: '[]' } };
+    const DB = { prepare: () => ({ all: async () => ({ results: Object.entries(rows).map(([name, r]) => ({ name, fetched_at: r.fetched_at })) }) }) };
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    const res = await worker.fetch(new Request('https://elfe.cc/_data/daily'), { DB } as never, ctx);
+    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z' });
+    expect((await worker.fetch(new Request('https://elfe.cc/_data/daily'), {} as never, ctx)).status).toBe(503);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('the Climb page, end to end', () => {
   it('shows the Hangar sessions as "Check with venue" cards, under the open row, with no calendar button', async () => {
     const { default: worker } = await import('../src/worker');
