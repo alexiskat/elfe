@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { aboutPage, homePage, venuesIndexPage, sourcesPage } from '../src/render/pages';
+import { aboutPage, emptyLine, homePage, venuesIndexPage, sourcesPage } from '../src/render/pages';
 import { venueBySlug, venues } from '../src/venues';
 import { parseView } from '../src/view';
 import { html, raw } from '../src/html';
@@ -235,7 +235,7 @@ describe('days', () => {
     const late = new Date('2026-12-16T23:59:00Z');
     const p = page('/', '', [day(all)], late);
     expect(p).toContain('class="empty"');
-    expect(p).toContain("Nothing left today. Even the pool's gone home.");
+    expect(p).toContain('<p>No more swimming today.</p>');
     expect(p).toContain('href="/?days=thu"');
   });
 });
@@ -364,6 +364,22 @@ it('results carry the canonical address for the browser to write (venue pages ke
   expect(page('/', 'days=sat,sun')).toContain('data-path="/?days=sat,sun"');
 });
 
+describe('empty line says what was asked for', () => {
+  const now = new Date('2026-12-16T12:00:00Z'); // Wed: weekend = Sat 19, Sun 20
+  const line = (path: string, q = '') => emptyLine(parseView(path, new URLSearchParams(q), now)!, now);
+  it('names the activity, the days and the venue', () => {
+    expect(line('/weekend/team')).toBe('No team sports this weekend.');
+    expect(line('/tomorrow/climb')).toBe('No climbing tomorrow.');
+    expect(line('/', 'days=sat&what=swim&venue=warrender-swim-centre')).toBe('No swimming on Sat 19 Dec at Warrender Swim Centre.');
+    expect(line('/', 'days=mon,tue&what=team,snow')).toBe('No team sports & snowsports on the days you picked.');
+    expect(line('/today', '')).toBe('Nothing more on today.');
+    expect(line('/weekend', '')).toBe('Nothing on this weekend.');
+  });
+  it('rides along for the browser, escaped', () => {
+    expect(page('/weekend/team', '', [])).toContain('data-empty="No team sports this weekend."');
+  });
+});
+
 describe('every venue down and nothing cached', () => {
   const down = venues.filter((v) => !v.golf).map((v) => v.postId);
   it('says so with a joke and a link to the official timetable, not a 17-name banner', () => {
@@ -371,7 +387,7 @@ describe('every venue down and nothing cached', () => {
     expect(h).toContain('class="empty empty--down"');
     expect(h).toContain('href="https://www.edinburghleisure.co.uk/venues/"');
     expect(h).not.toContain('Couldn\'t reach');
-    expect(h).not.toContain('Nothing left today');
+    expect(h).not.toContain('<p>No more swimming today');
   });
   it('a single venue page links to that venue\'s official page', () => {
     const rcp = venueBySlug('royal-commonwealth-pool')!;

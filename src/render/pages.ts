@@ -26,11 +26,21 @@ function when(v: View, now: Date): string {
   return v.days.length === 1 ? `on ${formatDay(v.days[0])}` : `on ${v.days.length} days`;
 }
 
+const atVenues = (v: View) => (v.venues.length === 1 ? ` at ${v.venues[0].name}` : v.venues.length ? ` at ${v.venues.length} venues` : '');
+
 export function heading(v: View, now: Date): string {
   const noun = v.what.length ? v.what.map((w) => NOUN[w]).join(' & ') : v.kids ? 'Kids & family' : "What's on";
   const kids = v.kids && v.what.length ? ' for kids' : '';
-  const at = v.venues.length === 1 ? ` at ${v.venues[0].name}` : v.venues.length ? ` at ${v.venues.length} venues` : '';
-  return `${noun}${kids} ${when(v, now)}${at}`;
+  return `${noun}${kids} ${when(v, now)}${atVenues(v)}`;
+}
+
+/** What was asked for, found empty: "No team sports this weekend.", "No more swimming today at Warrender Swim Centre." */
+export function emptyLine(v: View, now: Date): string {
+  const w = when(v, now), today = w === 'today';
+  const noun = v.what.length ? v.what.map((x) => NOUN[x].toLowerCase()).join(' & ') + (v.kids ? ' for kids' : '') : v.kids ? 'kids & family sessions' : '';
+  const span = /^on \d+ days$/.test(w) ? 'on the days you picked' : w;
+  if (!noun) return `Nothing ${today ? 'more on today' : span.startsWith('on ') ? span : `on ${span}`}${atVenues(v)}.`;
+  return `No ${today ? 'more ' : ''}${noun} ${span}${atVenues(v)}.`;
 }
 
 export function timeLabel(v: Pick<View, 'from' | 'to'>): string {
@@ -129,9 +139,9 @@ function downState(v: View): Raw {
 function emptyState(v: View, now: Date): Raw {
   const week = weekDays(now);
   if (same(v.days, [week[0].date])) {
-    return html`<div class="empty"><p>Nothing left today. Even the pool's gone home.</p><a class="chip" href="${href({ ...v, days: [week[1].date] }, now)}">See tomorrow →</a></div>`;
+    return html`<div class="empty"><p>${emptyLine(v, now)}</p><a class="chip" href="${href({ ...v, days: [week[1].date] }, now)}">See tomorrow →</a></div>`;
   }
-  return html`<div class="empty"><p>Nae sessions match. Even the lifeguards are scunnered.</p><p>Try another day, a wider time, or <a href="/today">everything today</a>.</p></div>`;
+  return html`<div class="empty"><p>${emptyLine(v, now)}</p><p>Try another day, a wider time, or <a href="/today">everything today</a>.</p></div>`;
 }
 
 /**
@@ -155,7 +165,7 @@ export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw 
   ${v.what.includes('swim') || v.kids ? html`<a class="lessons-link" href="/lessons">Looking for swimming lessons? →</a>` : ''}
 </div>
 ${down ? '' : staleBanner(p.days)}
-<div id="results" data-query="${q}" data-path="${viewPath(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v)}" data-updated="${freshness(p.days, now)}">
+<div id="results" data-query="${q}" data-path="${viewPath(v, now)}" data-empty="${emptyLine(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v)}" data-updated="${freshness(p.days, now)}">
 ${shown.filter((d) => d.slots.length || d.open).map((d) => daySection(d.date, d.slots, many, v.what.length ? v.what : [...WHATS], d.open))}
 ${pending.map((date) => html`<section class="day day--pending" data-date="${date}" data-src="/_frag/day/${date}${q ? `?${q}` : ''}">
 <h2>${formatDay(date)}</h2><div class="skeleton"></div><div class="skeleton"></div>
