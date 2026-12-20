@@ -36,11 +36,15 @@ export function heading(v: View, now: Date): string {
 
 /** What was asked for, found empty: "No team sports this weekend.", "No more swimming today at Warrender Swim Centre." */
 export function emptyLine(v: View, now: Date): string {
-  const w = when(v, now), today = w === 'today';
+  // the time window too, so an empty evening doesn't read as an empty day
+  const preset = Object.entries(PRESETS).find(([, [f, t]]) => v.from === f && v.to === t)?.[0];
+  const hours = preset ? ` in the ${preset}` : v.from !== null && v.to !== null ? ` between ${pad(v.from)} and ${pad(v.to)}`
+    : v.from !== null ? ` after ${pad(v.from)}` : v.to !== null ? ` before ${pad(v.to)}` : '';
+  const w = when(v, now), today = w === 'today' && !hours;
   const noun = v.what.length ? v.what.map((x) => NOUN[x].toLowerCase()).join(' & ') + (v.kids ? ' for kids' : '') : v.kids ? 'kids & family sessions' : '';
   const span = /^on \d+ days$/.test(w) ? 'on the days you picked' : w;
-  if (!noun) return `Nothing ${today ? 'more on today' : span.startsWith('on ') ? span : `on ${span}`}${atVenues(v)}.`;
-  return `No ${today ? 'more ' : ''}${noun} ${span}${atVenues(v)}.`;
+  if (!noun) return `Nothing ${today ? 'more on today' : span.startsWith('on ') ? span : `on ${span}`}${hours}${atVenues(v)}.`;
+  return `No ${today ? 'more ' : ''}${noun} ${span}${hours}${atVenues(v)}.`;
 }
 
 export function timeLabel(v: Pick<View, 'from' | 'to'>): string {

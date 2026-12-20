@@ -375,6 +375,12 @@ describe('empty line says what was asked for', () => {
     expect(line('/today', '')).toBe('Nothing more on today.');
     expect(line('/weekend', '')).toBe('Nothing on this weekend.');
   });
+  it('names the time window, so an empty evening doesn\'t read as an empty day', () => {
+    expect(line('/', 'what=swim&from=20')).toBe('No swimming today after 20:00.');
+    expect(line('/tomorrow/swim', 'from=17')).toBe('No swimming tomorrow in the evening.');
+    expect(line('/', 'days=sat&what=gym&from=9&to=11')).toBe('No gym sessions on Sat 19 Dec between 09:00 and 11:00.');
+    expect(line('/today', 'to=12')).toBe('Nothing on today in the morning.');
+  });
   it('rides along for the browser, escaped', () => {
     expect(page('/weekend/team', '', [])).toContain('data-empty="No team sports this weekend."');
   });
