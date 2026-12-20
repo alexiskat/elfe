@@ -25,7 +25,7 @@ const SPORT_ICON: Record<string, string> = {
   swimming: icons.personSwimming, gymnastics: icons.personArmsSpread, tennis: icons.tennisBall, diving: icons.wavesArrowDown,
   athletics: icons.personRunning, football: icons.football, trampoline: icons.chevronsUp, basketball: icons.basketball,
   'multi-activity': icons.shapes, badminton: icons.feather, dance: icons.music, judo: icons.handFist, netball: icons.volleyball,
-  snowsports: icons.snowflake, padel: icons.circleDot,
+  snowsports: icons.snowflake,
 };
 export const sportIcon = (slug: string): Raw => raw(SPORT_ICON[slug] ?? icons.medal);
 
@@ -125,7 +125,7 @@ export function lessonCard(l: Lesson, tag = false, clock?: LondonClock): Raw {
   <div class="card__time"><time datetime="${l.start}">${l.start}</time><span class="until">–<time datetime="${l.end}">${l.end}</time></span></div>
   <div class="card__body">
     <h3 class="card__title">${tag ? html`<span class="kind kind--sport" data-sport="${l.sport}">${sportIcon(l.sport)}${sportLabel(l.sport)}</span>` : ''}${l.name}</h3>
-    <div class="card__meta"><span class="card__venue">${venue}</span><span class="sep"> · </span><span class="card__room">${AGE_LABEL[l.age]}${l.asn ? html` · <abbr title="For children with additional support needs">ASN</abbr>` : ''}</span>${l.note ? html`<span class="sep"> · </span><span class="card__note">${l.note}</span>` : ''}${l.provider && l.provider !== l.venue ? html`<span class="card__provider">${l.provider}</span>` : ''}${busPills(l.venueSlug)}</div>
+    <div class="card__meta"><span class="card__venue">${venue}</span><span class="sep"> · </span><span class="card__room">${AGE_LABEL[l.age]}${l.asn ? html` · <abbr title="For children with additional support needs">ASN</abbr>` : ''}</span>${l.note ? html`<span class="sep"> · </span><span class="card__note">${l.note}</span>` : ''}${l.provider ? html`<span class="card__provider">${l.provider}</span>` : ''}${busPills(l.venueSlug)}</div>
     ${lessonSpaces(l.spaces)}
   </div>
   <div class="card__actions">

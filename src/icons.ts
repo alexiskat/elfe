@@ -25,7 +25,6 @@ export const icons = {
   // Lessons & coaching sports (lucide-static 1.94.0)
   personSwimming: svg('<path d="m11 10-4 5"/><path d="M2 15q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 20q2.5 2 5 0t5 0 5 0 5 0"/><path d="M6 4s.17 4.706 5 6c.978.262 2.092.617 2.745 1C16.315 12.507 17 15 17 15"/><circle cx="14.914" cy="6.414" r="1" fill="currentColor"/>'),
   personArmsSpread: svg('<path d="M12 8v6"/><path d="m16 21-.59-1.27A32.6 32.6 0 0 0 12 14a32.6 32.6 0 0 0-3.41 5.73L8 21"/><path d="M5 6s3.5 2 7 2 7-2 7-2"/><circle cx="12" cy="4" r="1" fill="currentColor"/>'),
-  circleDot: svg('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>'), // padel: Lucide has no paddle
   tennisBall: svg('<circle cx="12" cy="12" r="10"/><path d="M2 12A10 10 0 0 0 12 2"/><path d="M22 12a10 10 0 0 0-10 10"/>'),
   wavesArrowDown: svg('<path d="M12 3v6l3-3"/><path d="M2 14c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="m9 6 3 3"/>'),
   personRunning: svg('<path d="M14 21v-3.599a2 2 0 0 0-.857-1.64l-1.886-1.314a2 2 0 0 1-.74-2.317L12 8"/><path d="M19 11h-2.173a1 1 0 0 1-.835-.45L14.904 8.9a2 2 0 0 0-1.67-.9H9.597a2 2 0 0 0-1.485.66L6 11"/><path d="M4 19h2.354a2 2 0 0 0 1.725-.988l.58-.988"/><circle cx="13" cy="4" r="1" fill="currentColor"/>'),

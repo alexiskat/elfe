@@ -268,7 +268,7 @@ export function aboutPage(): string {
 <li>Page views come from Cloudflare Web Analytics, which uses no cookies and doesn't track individuals.</li>
 </ul>
 <h2>Who runs it</h2>
-<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, Oriam, The Climbing Hangar, Alien Rock, Eden Rock, Edinburgh Sports Club or the clubs it lists.</p>
+<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, Oriam, The Climbing Hangar, Alien Rock, Eden Rock or the clubs it lists.</p>
 <p><a class="chip" href="/">See what's on today →</a></p>
 </article>`,
   });
@@ -305,7 +305,6 @@ ${source('Classes at Oriam', "Oriam's booking system (Heriot-Watt University, Ri
 <p>These change slowly, so we check them early every morning.</p>
 <ul class="sources">
 ${source('Ski and snowboard courses at Hillend', "Midlothian Council's booking system.", 'Up to a day old.')}
-${source('Padel courses at Edinburgh Sports Club', "The club's booking pages on ClubSpark. Group courses only: one-to-one lessons aren't listed.", 'Up to a day old, spaces included.')}
 ${source("The Climbing Hangar's sessions", "The Climbing Hangar's own website. They don't publish spaces, so these say “Check with venue”.", 'Up to a day old.')}
 ${source('Alien Rock and Alien Bloc events', 'Their online booking page, for events like the bouldering league. Spaces may have changed since, so these say “Check with venue”.', 'Up to a day old.')}
 </ul>
