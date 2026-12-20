@@ -1,9 +1,11 @@
 // shortcut: venues.json is a snapshot; re-run `node scripts/venues.ts` when EL adds or removes a venue
 import data from './venues.json';
+import other from './venues-other.json';
 import bus from './bus.json';
 import type { Venue } from './types';
 
-export const venues: Venue[] = data as Venue[];
+// Edinburgh Leisure's venues, then other providers' (hand-kept: climbing walls, the ski slope).
+export const venues: Venue[] = [...(data as Venue[]), ...(other as Venue[])];
 const byId = new Map(venues.map((v) => [v.postId, v]));
 const bySlug = new Map(venues.map((v) => [v.slug, v]));
 
@@ -12,11 +14,11 @@ export const venueBySlug = (slug: string): Venue | undefined => bySlug.get(slug)
 
 /** The venue dropdowns' groups, in order. Keys are venue slugs; lessons-only centres too. Anything else: 'Other'. */
 const AREAS: [string, string[]][] = [
-  ['Leith & North', ['leith-victoria-swim-centre', 'ainslie-park-leisure-centre', 'glenogle-swim-centre', 'trinity-academy-sports-campus', 'silverknowes-golf-course']],
-  ['Portobello & East', ['portobello-swim-centre', 'meadowbank-sports-centre', 'craigentinny-golf-course', 'portobello-golf-course', 'tumbles-at-portobello']],
+  ['Leith & North', ['alien-rock', 'alien-bloc', 'leith-victoria-swim-centre', 'ainslie-park-leisure-centre', 'glenogle-swim-centre', 'trinity-academy-sports-campus', 'silverknowes-golf-course']],
+  ['Portobello & East', ['climbing-hangar-edinburgh', 'portobello-swim-centre', 'meadowbank-sports-centre', 'craigentinny-golf-course', 'portobello-golf-course', 'tumbles-at-portobello']],
   ['South', ['royal-commonwealth-pool', 'warrender-swim-centre', 'meadows-tennis', 'gracemount-leisure-centre', 'braid-hills-golf-course', 'wee-braids-golf-course']],
   ['West & South West', ['dalry-swim-centre', 'drumbrae-leisure-centre', 'carrick-knowe-golf-course', 'craiglockhart-leisure-tennis-centre', 'wester-hailes-high-school', 'currie-community-high-school']],
-  ['Outskirts', ['edinburgh-international-climbing-arena', 'kirkliston-leisure-centre', 'queensferry-high-school']],
+  ['Outskirts', ['edinburgh-international-climbing-arena', 'eden-rock-edinburgh', 'midlothian-snowsports-centre', 'kirkliston-leisure-centre', 'queensferry-high-school']],
 ];
 const areaBySlug = new Map(AREAS.flatMap(([a, slugs]) => slugs.map((s) => [s, a] as const)));
 const AREA_ORDER = [...AREAS.map(([a]) => a), 'Other'];

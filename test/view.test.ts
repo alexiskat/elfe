@@ -58,7 +58,7 @@ describe('viewQuery', () => {
   it('writes a short readable query', () => {
     expect(viewQuery(view('/', 'days=mon,wed,fri&what=swim&who=kids&from=12'), wed)).toBe('days=wed,fri,mon&who=kids&from=12');
     expect(viewQuery(view('/weekend'), wed)).toBe('days=sat,sun&what=all');
-    expect(viewQuery(view('/', 'what=gym,fitness&to=17&venue=royal-commonwealth-pool'), wed)).toBe('what=fitness,gym&to=17&venue=royal-commonwealth-pool');
+    expect(viewQuery(view('/', 'what=gym,fitness&to=17&venue=royal-commonwealth-pool'), wed)).toBe('what=gym,fitness&to=17&venue=royal-commonwealth-pool');
   });
   it('round-trips', () => {
     const v = view('/', 'days=thu,sun&what=gym&who=kids&from=6&to=9&venue=royal-commonwealth-pool');
@@ -120,16 +120,16 @@ describe('free-plan budget (50 upstream calls per request)', () => {
 
   const golfIds = [3255, 3256, 3258, 3268, 3269, 3273];
   it('the 17 timetable venues as one cached day; golf courses only when golf is picked', () => {
-    expect(fetchPlan(view('/'))).toEqual({ main: true, ids: [] });
-    expect(fetchPlan(view('/', 'what=all'))).toEqual({ main: true, ids: [] });
+    expect(fetchPlan(view('/'))).toEqual({ main: true, ids: [], others: false });
+    expect(fetchPlan(view('/', 'what=all'))).toEqual({ main: true, ids: [], others: true });
     expect(fetchPlan(view('/', 'what=golf')).main).toBe(false);
     expect(fetchPlan(view('/', 'what=golf')).ids.sort()).toEqual(golfIds);
     expect(fetchPlan(view('/', 'what=swim,golf'))).toMatchObject({ main: true });
   });
   it('a few picked venues are fetched one by one, skipping ones that cannot match', () => {
-    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool'))).toEqual({ main: false, ids: [3272] });
-    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3272] });
-    expect(fetchPlan(view('/', 'what=golf&venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3255] });
+    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool'))).toEqual({ main: false, ids: [3272], others: false });
+    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3272], others: false });
+    expect(fetchPlan(view('/', 'what=golf&venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3255], others: false });
   });
   it('server-renders as many days as fit; the browser loads the rest', () => {
     // Calls = fetches + cache reads/writes (they share the quota). test/budget.test.ts checks real requests.

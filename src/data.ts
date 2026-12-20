@@ -1,14 +1,15 @@
 import { normaliseSlot } from './normalise';
+import { otherDays } from './providers';
 import type { DayData, RawSlot, Slot } from './types';
 import { venueById } from './venues';
 
-export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[] };
+export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database };
 
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
 const KEY = 'https://elfe.cc/_data';
-const TIMEOUT_MS = 4000;
+export const TIMEOUT_MS = 4000;
 const CONCURRENCY = 6;
-const UA = { 'user-agent': 'elfe.cc (unofficial timetable viewer)' };
+export const UA = { 'user-agent': 'elfe.cc (unofficial timetable viewer)' };
 
 export async function readCache<T>(cache: Cache, key: string): Promise<T | null> {
   const hit = await cache.match(key);
@@ -118,14 +119,20 @@ export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]>
   return days;
 }
 
-/** Several dates: the all-venues day (`main`) plus single venues (`ids`), merged by start time. */
-export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; ids: number[] } = { main: true, ids: [] }): Promise<DayData[]> {
+/**
+ * Several dates: the all-venues day (`main`) plus single venues (`ids`), plus other providers' sessions
+ * (`others`, fetched once for all the dates), merged by start time.
+ */
+export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; ids: number[]; others?: boolean } = { main: true, ids: [] }): Promise<DayData[]> {
+  const others = plan.others ? await otherDays(dates, deps) : null;
   return Promise.all(dates.map(async (date) => {
-    const parts = await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
+    const el = await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
+    const o = others?.get(date);
+    const parts = o ? [...el, { date, fetchedAt: '', ...o }] : el; // fetchedAt: "Updated N min ago" is Edinburgh Leisure's
     if (!parts.length) return { date, fetchedAt: deps.now().toISOString(), slots: [], staleVenues: [] };
     return {
       date,
-      fetchedAt: parts.map((p) => p.fetchedAt).sort()[0],
+      fetchedAt: parts.map((p) => p.fetchedAt).filter(Boolean).sort()[0] ?? deps.now().toISOString(),
       slots: parts.flatMap((p) => p.slots).sort(byStart),
       staleVenues: parts.flatMap((p) => p.staleVenues),
     };

@@ -8,12 +8,14 @@ What the app is for: [README](../README.md).
 browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure's public timetable API
                  │  renders HTML on the server       /wp-json/el/v1/timetable/{date,initial}
                  │  caches each day's sessions ~10 min (Cache API)
+                 │  ──► other providers (src/providers): Midlothian Snowsports, The Climbing Hangar
                  ├─ static files: public/ (app.css, app.js, fonts)
-                 └─ D1 database: anonymous daily click counts (migrations/)
+                 └─ D1 database: anonymous daily click counts, other providers' daily data (migrations/)
 ```
 
 - Data is fetched only when someone is looking, so what you see is at most about 10 minutes old.
 - No cookies, no accounts and no personal data: click counts are one daily total per button.
+- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable is cached 10 minutes like Edinburgh Leisure's; its ski courses and The Climbing Hangar's weekly timetable are fetched by a daily cron (05:00 UTC) into D1; climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
 - Lessons & coaching (`/lessons`) come from a different system, their Course Pro booking site: one public request (`/api/booking/all-classes`) lists every termly class with its weekday, time and spaces, cached 5 minutes. If it fails, the last good copy (up to a day old) is shown as stale.
 
 | Path | Role |
@@ -21,6 +23,9 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 | `src/worker.ts` | Routes: pages, `/_data/day/{date}`, `/_frag/...` fragments, `/cal/...` calendar files, sitemap |
 | `src/data.ts` | Fetches and caches the upstream timetable per venue and day |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
+| `src/providers/` | Other providers: `snow.ts` (Midlothian Snowsports timetable and courses), `hangar.ts` (Climbing Hangar's weekly timetable), `hours.ts` (hand-kept opening hours), `index.ts` (daily cron and reads) |
+| `src/render/open.ts` | The "Turn up while open" row: hours-only venues above a day's sessions |
+| `src/venues-other.json` | Other providers' venues, hand-kept (ids from 900001) |
 | `src/coaching.ts` | Fetches and caches coaching classes from Course Pro and turns them into lessons (sport, age group, day, time, spaces); drops teacher data |
 | `src/view.ts`, `src/filter.ts` | Parse the URL into filters; which sessions match |
 | `src/render/` | HTML: layout, pages, results list, Christmas layer |
@@ -39,6 +44,8 @@ npm ci
 npm run db:local   # create the local click-count database
 npm run dev        # wrangler dev, on http://localhost:8787
 ```
+
+The daily cron fills other providers' data (Climbing Hangar sessions, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` once.
 
 ```sh
 npm test           # vitest

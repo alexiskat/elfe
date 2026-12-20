@@ -1,0 +1,113 @@
+{
+ "TotalResultsCount": 5,
+ "Data": [
+  {
+   "Id": 19206,
+   "Name": "Adult Ski Beginner Plus",
+   "Location": "Snowsports",
+   "StartDate": "2027-01-10T14:00:00",
+   "TotalSessions": 4,
+   "RemainingSessions": 4,
+   "TotalCapacity": 10,
+   "AvailableCapacity": 4,
+   "MinAgeMonths": 204,
+   "MaxAgeMonths": null,
+   "SessionDurationMins": 120,
+   "PaymentPlanTemplateId": null,
+   "NextSessionStartDate": "2027-01-10T14:00:00",
+   "Language": "English (UK)",
+   "WholeCourseBookingType": 0,
+   "DirectDebitPayment": false,
+   "BlockBookingPayment": false,
+   "DaysOfWeek": [
+    0
+   ],
+   "WaitingListDisabled": false,
+   "PaymentPlanAvailable": false,
+   "StartDateFormatted": "Sun Jan 10, 2027",
+   "NextSessionStartDateFormatted": "Sun Jan 10, 2027",
+   "DaysOfWeekFormatted": "Sun"
+  },
+  {
+   "Id": 18779,
+   "Name": "Adult Ski Beginner Plus",
+   "Location": "Snowsports",
+   "StartDate": "2027-01-11T19:00:00",
+   "TotalSessions": 4,
+   "RemainingSessions": 4,
+   "TotalCapacity": 10,
+   "AvailableCapacity": 9,
+   "MinAgeMonths": 204,
+   "MaxAgeMonths": null,
+   "SessionDurationMins": 120,
+   "PaymentPlanTemplateId": null,
+   "NextSessionStartDate": "2027-01-11T19:00:00",
+   "Language": "English (UK)",
+   "WholeCourseBookingType": 0,
+   "DirectDebitPayment": false,
+   "BlockBookingPayment": false,
+   "DaysOfWeek": [
+    1
+   ],
+   "WaitingListDisabled": false,
+   "PaymentPlanAvailable": false,
+   "StartDateFormatted": "Mon Jan 11, 2027",
+   "NextSessionStartDateFormatted": "Mon Jan 11, 2027",
+   "DaysOfWeekFormatted": "Mon"
+  },
+  {
+   "Id": 18938,
+   "Name": "Adult Ski Beginner Plus",
+   "Location": "Snowsports",
+   "StartDate": "2027-01-13T19:00:00",
+   "TotalSessions": 4,
+   "RemainingSessions": 4,
+   "TotalCapacity": 10,
+   "AvailableCapacity": 9,
+   "MinAgeMonths": 204,
+   "MaxAgeMonths": null,
+   "SessionDurationMins": 120,
+   "PaymentPlanTemplateId": null,
+   "NextSessionStartDate": "2027-01-13T19:00:00",
+   "Language": "English (UK)",
+   "WholeCourseBookingType": 0,
+   "DirectDebitPayment": false,
+   "BlockBookingPayment": false,
+   "DaysOfWeek": [
+    3
+   ],
+   "WaitingListDisabled": false,
+   "PaymentPlanAvailable": false,
+   "StartDateFormatted": "Wed Jan 13, 2027",
+   "NextSessionStartDateFormatted": "Wed Jan 13, 2027",
+   "DaysOfWeekFormatted": "Wed"
+  },
+  {
+   "Id": 19186,
+   "Name": "Adult Ski Beginner Plus",
+   "Location": "Danderhall",
+   "StartDate": "2027-02-06T09:30:00",
+   "TotalSessions": 4,
+   "RemainingSessions": 4,
+   "TotalCapacity": 10,
+   "AvailableCapacity": 10,
+   "MinAgeMonths": 204,
+   "MaxAgeMonths": null,
+   "SessionDurationMins": 120,
+   "PaymentPlanTemplateId": null,
+   "NextSessionStartDate": "2027-02-06T09:30:00",
+   "Language": "English (UK)",
+   "WholeCourseBookingType": 0,
+   "DirectDebitPayment": false,
+   "BlockBookingPayment": false,
+   "DaysOfWeek": [
+    6
+   ],
+   "WaitingListDisabled": false,
+   "PaymentPlanAvailable": false,
+   "StartDateFormatted": "Sat Feb 06, 2027",
+   "NextSessionStartDateFormatted": "Sat Feb 06, 2027",
+   "DaysOfWeekFormatted": "Sat"
+  }
+ ]
+}

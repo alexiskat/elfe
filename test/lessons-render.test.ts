@@ -44,12 +44,12 @@ describe('lessons page', () => {
   it('term dates, price at booking, freshness, and where the data comes from', () => {
     expect(p).toContain('Classes run weekly through the term. This term: Mon 19 Oct – Sun 20 Dec 2026. Next term: Mon 4 Jan – Sun 4 Apr 2027. Price shown when you book.');
     expect(p).toContain('<p class="status" data-status>Updated 12 min ago</p>');
-    expect(p).toContain('come from Edinburgh Leisure&#39;s coaching booking system.');
+    expect(p).toContain('come from Edinburgh Leisure&#39;s and Midlothian Council&#39;s booking systems.');
     expect(p).not.toContain('public timetable');
   });
   it('the form works without JS and carries every filter', () => {
     expect(p).toContain('<form class="filters" action="/lessons" method="get" data-filters data-frag="/_frag/lessons"');
-    expect(count(p, 'name="sport"')).toBe(13);
+    expect(count(p, 'name="sport"')).toBe(14);
     expect(p).toMatch(/<input type="checkbox" name="sport" value="swimming" checked><span><svg class="icon"/);
     expect(count(p, 'name="days"')).toBe(7);
     for (const n of ['age', 'level', 'venue', 'from', 'to', 'spaces']) expect(p).toContain(`name="${n}"`);
@@ -91,7 +91,7 @@ describe('several sports', () => {
     expect(one).not.toContain(' disabled>');
     const three = page('sport=swimming,tennis,judo,dance');
     expect(count(three, 'name="sport" value="judo" disabled')).toBe(1); // capped at 3, in the chips' order
-    expect(count(three, ' disabled>')).toBe(10);
+    expect(count(three, ' disabled>')).toBe(11);
     expect(three).toContain('<p class="hint" id="sport-limit" data-sport-limit>Up to 3 sports at once.');
     expect(three).toContain('Swimming, Tennis &amp; Dance classes on Thursdays</h1>');
   });

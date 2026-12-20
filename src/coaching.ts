@@ -28,6 +28,12 @@ export interface Lesson {
   start: string;           // "HH:MM", local time
   end: string;
   spaces: number | null;   // spaces left; 0 or less = full (waiting list); null = class size unknown
+  // Other providers' courses (src/providers): no Course Pro booking, no Edinburgh Leisure terms, so no calendar button.
+  provider?: string;       // who runs it: "Midlothian Council"
+  book?: string;           // their booking page
+  about?: string;          // their page about these lessons
+  starts?: string;         // YYYY-MM-DD, the course's next session
+  note?: string;           // "4 sessions from Sun 10 Jan"
 }
 export interface LessonsData { fetchedAt: string; lessons: Lesson[] }
 
@@ -46,11 +52,14 @@ export const SPORTS: { group: string; slug: string; label: string; about: string
   { group: 'Dance', slug: 'dance', label: 'Dance', about: `${COACHING}dance/` },
   { group: 'Judo', slug: 'judo', label: 'Judo', about: `${COACHING}martial-arts/` },
   { group: 'Netball', slug: 'netball', label: 'Netball', about: `${COACHING}netball/` },
+  // Not Edinburgh Leisure's: Midlothian Council's ski and snowboard courses at Hillend (src/providers/snow.ts).
+  { group: 'Snowsports', slug: 'snowsports', label: 'Snowsports', about: 'https://www.midlothian.gov.uk/info/200281/snowsports_centre' },
 ];
 const slugify = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** A sport they add later still shows, under its own name, linking to the coaching overview. */
 export const sportOf = (group: string) => SPORTS.find((s) => s.group === group.trim()) ?? { group, slug: slugify(group), label: group.trim(), about: COACHING };
 export const aboutUrl = (l: Lesson) => {
+  if (l.about) return l.about;
   const s = SPORTS.find((x) => x.slug === l.sport);
   return (l.age === 'adult' && s?.aboutAdult) || s?.about || COACHING;
 };
@@ -89,9 +98,13 @@ export function normaliseLessons(raw: Record<string, unknown>, fetchedAt: string
       spaces: size ? av : null, // size 0 means they haven't set one: we can't tell if it's full
     });
   }
+  return { fetchedAt, lessons: sortLessons(lessons) };
+}
+
+/** Monday first, then start time, class name and venue: the order the page lists them in. */
+export function sortLessons(lessons: Lesson[]): Lesson[] {
   const monFirst = (d: number) => (d + 6) % 7;
-  lessons.sort((a, b) => monFirst(a.day) - monFirst(b.day) || a.start.localeCompare(b.start) || a.name.localeCompare(b.name) || a.venue.localeCompare(b.venue));
-  return { fetchedAt, lessons };
+  return lessons.sort((a, b) => monFirst(a.day) - monFirst(b.day) || a.start.localeCompare(b.start) || a.name.localeCompare(b.name) || a.venue.localeCompare(b.venue));
 }
 
 /**

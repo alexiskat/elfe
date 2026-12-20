@@ -25,6 +25,7 @@ const SPORT_ICON: Record<string, string> = {
   swimming: icons.personSwimming, gymnastics: icons.personArmsSpread, tennis: icons.tennisBall, diving: icons.wavesArrowDown,
   athletics: icons.personRunning, football: icons.football, trampoline: icons.chevronsUp, basketball: icons.basketball,
   'multi-activity': icons.shapes, badminton: icons.feather, dance: icons.music, judo: icons.handFist, netball: icons.volleyball,
+  snowsports: icons.snowflake,
 };
 export const sportIcon = (slug: string): Raw => raw(SPORT_ICON[slug] ?? icons.medal);
 
@@ -118,20 +119,21 @@ export function lessonCard(l: Lesson, tag = false, clock?: LondonClock): Raw {
   const full = l.spaces !== null && l.spaces <= 0;
   const venue = l.venueSlug ? html`<a href="/venues/${l.venueSlug}">${l.venue}</a>` : l.venue;
   const age = AGE_LABEL[l.age] + (l.asn ? ' · ASN' : '');
+  const book = l.book ?? BOOK_URL;
   // spaces for sorting: unknown last (-1 sorts as most room, as drop-in does), full as 0
-  return html`<li class="card" data-kind="${l.sport}" data-start="${l.start}" data-title="${l.name}" data-venue-name="${l.venue}" data-room="${age}" data-spaces="${l.spaces === null ? -1 : Math.max(0, l.spaces)}" data-period="${periodOf(h * 60 + m)}">
+  return html`<li class="card" data-kind="${l.sport}" data-start="${l.start}" data-title="${l.name}" data-venue-name="${l.venue}" data-room="${age}"${l.provider ? html` data-provider="${l.provider}"` : ''} data-spaces="${l.spaces === null ? -1 : Math.max(0, l.spaces)}" data-period="${periodOf(h * 60 + m)}">
   <div class="card__time"><time datetime="${l.start}">${l.start}</time><span class="until">–<time datetime="${l.end}">${l.end}</time></span></div>
   <div class="card__body">
     <h3 class="card__title">${tag ? html`<span class="kind kind--sport" data-sport="${l.sport}">${sportIcon(l.sport)}${sportLabel(l.sport)}</span>` : ''}${l.name}</h3>
-    <div class="card__meta"><span class="card__venue">${venue}</span><span class="sep"> · </span><span class="card__room">${AGE_LABEL[l.age]}${l.asn ? html` · <abbr title="For children with additional support needs">ASN</abbr>` : ''}</span>${busPills(l.venueSlug)}</div>
+    <div class="card__meta"><span class="card__venue">${venue}</span><span class="sep"> · </span><span class="card__room">${AGE_LABEL[l.age]}${l.asn ? html` · <abbr title="For children with additional support needs">ASN</abbr>` : ''}</span>${l.note ? html`<span class="sep"> · </span><span class="card__note">${l.note}</span>` : ''}${l.provider ? html`<span class="card__provider">${l.provider}</span>` : ''}${busPills(l.venueSlug)}</div>
     ${lessonSpaces(l.spaces)}
   </div>
   <div class="card__actions">
     ${full
-      ? html`<a class="btn-outline btn-waitlist" href="${BOOK_URL}" target="_blank" rel="noopener">${raw(icons.clock)}Join waitlist</a>`
-      : html`<a class="btn-book" href="${BOOK_URL}" target="_blank" rel="noopener">Book ${raw(icons.external)}</a>`}
+      ? html`<a class="btn-outline btn-waitlist" href="${book}" target="_blank" rel="noopener">${raw(icons.clock)}Join waitlist</a>`
+      : html`<a class="btn-book" href="${book}" target="_blank" rel="noopener">Book ${raw(icons.external)}</a>`}
     <a class="btn-outline" href="${aboutUrl(l)}" target="_blank" rel="noopener" aria-label="Details: about ${sportLabel(l.sport)} classes">Details</a>
-    ${clock && lessonRun(l, clock) ? html`<a class="btn-cal" href="${lessonCalPath(l)}" data-kinds="google,ics" aria-label="Add ${l.name}, ${DAY_NAME[l.day]}s at ${l.start}, to your calendar" title="Add to calendar (weekly, to the end of term)">${raw(icons.calendar)}</a>` : ''}
+    ${clock && !l.provider && lessonRun(l, clock) ? html`<a class="btn-cal" href="${lessonCalPath(l)}" data-kinds="google,ics" aria-label="Add ${l.name}, ${DAY_NAME[l.day]}s at ${l.start}, to your calendar" title="Add to calendar (weekly, to the end of term)">${raw(icons.calendar)}</a>` : ''}
   </div>
 </li>`;
 }

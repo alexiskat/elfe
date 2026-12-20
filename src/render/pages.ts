@@ -8,8 +8,9 @@ import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
 import { CHIP_ICON, CHIP_LABEL, daySection, EVENING, freshness, NOON, quickFilter, staleBanner } from './list';
+import { openRow } from './open';
 
-const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions', golf: 'Golf tee times' };
+const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions', climb: 'Climbing', snow: 'Snowsports', golf: 'Golf tee times' };
 const PRESETS = { morning: [null, NOON], afternoon: [NOON, EVENING], evening: [EVENING, null] } as const; // also the rows' time-of-day dividers
 const pad = (h: number) => String(h).padStart(2, '0') + ':00';
 const href = (v: View, now: Date) => { const q = viewQuery(v, now); return q ? `/?${q}` : '/'; };
@@ -139,7 +140,7 @@ function emptyState(v: View, now: Date): Raw {
 export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw {
   const { view: v, now } = p;
   const q = viewQuery(v, now);
-  const shown = p.days.map((d) => ({ date: d.date, slots: selectSlots(d.slots, { now }).filter((s) => matchSlot(s, v)) }));
+  const shown = p.days.map((d) => ({ date: d.date, slots: selectSlots(d.slots, { now }).filter((s) => matchSlot(s, v)), open: openRow(d.date, v, now) }));
   const pending = v.days.slice(p.days.length);
   const total = shown.reduce((n, d) => n + d.slots.length, 0);
   const many = v.days.length > 1;
@@ -154,12 +155,12 @@ export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw 
 </div>
 ${down ? '' : staleBanner(p.days)}
 <div id="results" data-query="${q}" data-path="${viewPath(v, now)}" data-time-label="${timeLabel(v)}" data-venue-label="${venueLabel(v)}" data-updated="${freshness(p.days, now)}">
-${shown.filter((d) => d.slots.length).map((d) => daySection(d.date, d.slots, many, v.what.length ? v.what : [...WHATS]))}
+${shown.filter((d) => d.slots.length || d.open).map((d) => daySection(d.date, d.slots, many, v.what.length ? v.what : [...WHATS], d.open))}
 ${pending.map((date) => html`<section class="day day--pending" data-date="${date}" data-src="/_frag/day/${date}${q ? `?${q}` : ''}">
 <h2>${formatDay(date)}</h2><div class="skeleton"></div><div class="skeleton"></div>
 <noscript><p><a href="${href({ ...v, days: [date] }, now)}">Show ${formatDay(date)}</a></p></noscript>
 </section>`)}
-${down ? downState(v) : !total && !pending.length ? emptyState(v, now) : ''}
+${down ? downState(v) : !total && !pending.length && !shown.some((d) => d.open) ? emptyState(v, now) : ''}
 </div>
 </div>`;
 }
@@ -196,11 +197,11 @@ export function homePage(p: { view: View; days: DayData[]; now: Date; path: stri
   const front = p.path === '/' && !p.venue && !viewQuery(p.view, p.now);
   return layout({
     title: front
-      ? "What's on at Edinburgh Leisure today: swimming, classes, gym and golf | elfe"
+      ? "What's on in Edinburgh today: swimming, classes, gym, climbing, skiing and golf | elfe"
       : `${h}${p.view.venues.length ? '' : ' in Edinburgh'}: ${all ? 'swims, classes and gym' : 'times and spaces'} | elfe`,
     description: front
-      ? "Today's swims, fitness classes, gym sessions and golf at Edinburgh Leisure's venues, with live spaces and a link to book."
-      : `${h}${p.venue ? ` (${p.venue.address}, ${p.venue.postcode})` : ''}: Edinburgh Leisure sessions with live spaces and a link to book.`,
+      ? "Today's swims, fitness classes, gym sessions, climbing walls, the Hillend ski slope and golf around Edinburgh, with live spaces where they're published and a link to book."
+      : `${h}${p.venue ? ` (${p.venue.address}, ${p.venue.postcode})` : ''}: sessions with spaces where they're published, and a link to book.`,
     path: p.path,
     jsonLd: p.venue ? [venueJsonLd(p.venue)] : p.path === '/' ? [websiteJsonLd()] : [],
     noindex: p.noindex,
@@ -219,13 +220,14 @@ const venueGroup = (title: string, list: Venue[]): Raw => html`<section class="v
 
 export function venuesIndexPage(): string {
   return layout({
-    title: 'Edinburgh Leisure venues: pools, gyms, sports centres and golf courses | elfe',
-    description: `All ${venues.length} Edinburgh Leisure venues with addresses, and what's on at each this week.`,
+    title: 'Edinburgh venues: pools, gyms, sports centres, climbing walls, the ski slope and golf courses | elfe',
+    description: `All ${venues.length} venues with addresses, and what's on at each this week.`,
     path: '/venues',
     jsonLd: [],
     body: html`<h1 class="page-title">Venues</h1>
 <p class="lede">${venues.length} places to get wet, sweaty or lost in a bunker. Pick one to see its week.</p>
-${venueGroup('Pools, gyms and sports centres', venues.filter((x) => !x.golf))}
+${venueGroup('Pools, gyms and sports centres', venues.filter((x) => !x.golf && !x.provider))}
+${venueGroup('Climbing walls and the ski slope', venues.filter((x) => x.provider))}
 ${venueGroup('Golf courses', venues.filter((x) => x.golf))}`,
   });
 }
@@ -238,11 +240,12 @@ export function aboutPage(): string {
     jsonLd: [],
     body: html`<article class="prose">
 <h1 class="page-title">About elfe</h1>
-<p class="lede">Edinburgh Leisure's timetable, minus the suffering. One job: what's on today, tomorrow or at the weekend, fast, on a phone. Then off you go to book.</p>
+<p class="lede">Edinburgh's timetables, minus the suffering. One job: what's on today, tomorrow or at the weekend, fast, on a phone. Then off you go to book.</p>
 <h2>Where the times come from</h2>
-<p>Every session comes from Edinburgh Leisure's public timetable, the same one their own website shows. elfe only asks when someone's looking, and keeps each answer for about 10 minutes, so what you see is at most about 10 minutes old. Spaces go fast at 6pm; their booking site has the final word.</p>
+<p>Pools, gyms, classes and golf come from Edinburgh Leisure's public timetable, the same one their own website shows. elfe only asks when someone's looking, and keeps each answer for about 10 minutes, so what you see is at most about 10 minutes old. Spaces go fast at 6pm; their booking site has the final word.</p>
+<p>The Hillend ski slope's coaster, tubing and coaching come from Midlothian Council's booking system the same way, and its ski and snowboard courses once a day. The Climbing Hangar's sessions are read from its website once a day; it doesn't publish spaces, so check with them. For Alien Rock, Alien Bloc, Eden Rock, EICA Ratho's climbing and Hillend's open practice, elfe shows the opening hours from their own pages, with the date they were last checked.</p>
 <h2>Booking</h2>
-<p>You can't book here. <em>Book</em> takes you to Edinburgh Leisure's own booking page, where your account lives. elfe never sees your login, your card or your name.</p>
+<p>You can't book here. <em>Book</em> takes you to the venue's own booking page, where your account lives. elfe never sees your login, your card or your name.</p>
 <h2>Privacy</h2>
 <ul>
 <li>No cookies and no accounts. Your light or dark choice and any filters you save are remembered on your device only.</li>
@@ -251,7 +254,7 @@ export function aboutPage(): string {
 <li>Page views come from Cloudflare Web Analytics, which uses no cookies and doesn't track individuals.</li>
 </ul>
 <h2>Who runs it</h2>
-<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure.</p>
+<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, The Climbing Hangar, Alien Rock or Eden Rock.</p>
 <p><a class="chip" href="/">See what's on today →</a></p>
 </article>`,
   });

@@ -1,0 +1,253 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import type { Deps } from '../src/data';
+import { hangarSlots, parseHangar } from '../src/providers/hangar';
+import { HOURS, hoursOn, openDuring, parseRanges } from '../src/providers/hours';
+import { otherDays, otherLessons, refreshDaily } from '../src/providers';
+import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
+import { openRow } from '../src/render/open';
+import { venueBySlug } from '../src/venues';
+import { fetchPlan, parseView, serverDayCount } from '../src/view';
+import timetable from './fixtures/snow-timetable.json';
+import courses from './fixtures/snow-courses.json';
+
+// The Hangar's page, cut down to the shape parseHangar reads: an event-type filter and seven day tabs, Monday first.
+const ev = (kind: string, title: string, time: string, about = 'A session.') =>
+  `<div class="f-grid" data-event="${kind}"><div class="panel-calendar-title match"><h6>${title}</h6><p>${time}</p></div><div class="panel-calendar-content-inner"><p>${about}</p></div></div>`;
+const empty = '<p class="empty">There are currently no events of this type on this day..</p></li>';
+const HANGAR = `<select id="filter-event-type"><option value="All events">All events</option><option value="1633">Socials</option><option value="1638">Kids&#39; session</option></select>
+<ul id="calendar-switcher" class="f-switcher">
+<li>${ev('1638', 'Squad', '17:00 - 19:00')}${empty}
+<li>${empty}
+<li>${empty}
+<li>${ev('1633', 'Hangar Women Rock', '18:00 - 19:30')}${empty}
+<li>${ev('1633', 'Fri-Gay', '18:00 - 19:00', 'Open to all abilities. Join us on the first Friday of the month.')}${empty}
+<li>${ev('1638', 'Squad', '9:30 - 11:30')}${empty}
+<li>${empty}
+</ul>`;
+
+describe('Climbing Hangar', () => {
+  const week = parseHangar(HANGAR)!;
+  it('reads the weekly sessions, their day, time and whether they are for kids', () => {
+    expect(week).toEqual([
+      { day: 1, title: 'Squad', start: '17:00', end: '19:00', kids: true },
+      { day: 4, title: 'Hangar Women Rock', start: '18:00', end: '19:30', kids: false },
+      { day: 5, title: 'Fri-Gay', start: '18:00', end: '19:00', kids: false, firstOfMonth: true },
+      { day: 6, title: 'Squad', start: '09:30', end: '11:30', kids: true },
+    ]);
+  });
+  it('gives up on a page that is not the shape it knows', () => {
+    expect(parseHangar('<html>Maintenance</html>')).toBeNull();
+    expect(parseHangar('<ul id="calendar-switcher" class="f-switcher"><li>' + empty)).toBeNull();
+  });
+  it('turns the week into dated sessions: no spaces published, so "Check with venue"', () => {
+    const [s] = hangarSlots(week, '2026-12-21'); // a Monday
+    expect(s).toMatchObject({
+      title: 'Squad', start: '2026-12-21T17:00:00.000Z', end: '2026-12-21T19:00:00.000Z', spaces: null, ask: true,
+      cats: ['climbing', 'kids-family'], provider: 'The Climbing Hangar', venueId: venueBySlug('climbing-hangar-edinburgh')!.postId,
+    });
+    expect(hangarSlots(week, '2027-07-05')[0].start).toBe('2027-07-05T16:00:00.000Z'); // BST
+  });
+  it('keeps a first-Friday session to the first Friday', () => {
+    expect(hangarSlots(week, '2027-01-01').map((s) => s.title)).toEqual(['Fri-Gay']);
+    expect(hangarSlots(week, '2027-01-08')).toEqual([]);
+  });
+});
+
+describe('Midlothian Snowsports timetable', () => {
+  const slots = normaliseSnow(timetable);
+  it('turns their rows into sessions with spaces, London time to UTC', () => {
+    expect(slots.map((s) => s.title)).toEqual(['Alpine Coaster 3 Ride Ticket', 'Snowsports Tubing Runs', 'Adult Open Coaching', 'Alpine Coaster Use']);
+    expect(slots[2]).toMatchObject({
+      id: '1767667', start: '2026-12-21T09:30:00.000Z', end: '2026-12-21T11:00:00.000Z', spaces: 26, capacity: 30,
+      cats: ['snowsports'], provider: 'Midlothian Council', venueName: 'Midlothian Snowsports Centre',
+    });
+    expect(slots[0]).toMatchObject({ spaces: 0, book: undefined }); // full: no Book button
+    expect(slots[2].book).toMatch(/^https:\/\/midlothian\.legendonlineservices\.co\.uk\//);
+    expect(JSON.stringify(slots)).not.toMatch(/instructor/i);
+  });
+  it('tags a session for under-16s (their ages are in months) as kids', () => {
+    const kid = normaliseSnow({ Results: [{ ...timetable.Results[0], AgeStart: 48, AgeEnd: 144 }] });
+    expect(kid[0].cats).toEqual(['snowsports', 'kids-family']);
+  });
+  it('skips malformed rows and survives junk', () => {
+    expect(normaliseSnow({ Results: [{ ResourceScheduleId: 1, ActivityName: 'x', start: 'soon', end: 'later' }, null] })).toEqual([]);
+    expect(normaliseSnow(null)).toEqual([]);
+  });
+});
+
+describe('Midlothian Snowsports courses', () => {
+  const all = normaliseCourses(courses);
+  it('keeps their own centre only, as lessons with a negative id, age group and next session', () => {
+    expect(all).toHaveLength(3); // the Danderhall row leaks through their filter
+    expect(all[0]).toMatchObject({
+      id: -19206, name: 'Adult Ski Beginner Plus', sport: 'snowsports', age: 'adult', day: 0, start: '14:00', end: '16:00',
+      spaces: 4, starts: '2027-01-10', note: '4 sessions from Sun 10 Jan', provider: 'Midlothian Council', venueSlug: 'midlothian-snowsports-centre',
+    });
+  });
+  it('shows each class (name, day, time) once: its soonest block still to come', () => {
+    const later = { ...all[0], id: -1, starts: '2027-03-07' };
+    const past = { ...all[1], id: -2, starts: '2026-12-01' };
+    expect(upcomingCourses([later, ...all, past], '2026-12-20').map((l) => l.id)).toEqual([-19206, -18779, -18938]);
+    expect(upcomingCourses(all, '2027-01-12').map((l) => l.id)).toEqual([-18938]);
+  });
+});
+
+describe('opening hours', () => {
+  const rock = HOURS.find((h) => h.slug === 'alien-rock')!;
+  const hillend = HOURS.find((h) => h.slug === 'midlothian-snowsports-centre')!;
+  it('reads ranges, weekdays and exceptions', () => {
+    expect(parseRanges('09:30-13:30,14:30-19:00')).toEqual([[570, 810], [870, 1140]]);
+    expect(hoursOn(rock, '2026-12-21')).toEqual([[600, 1320]]); // Monday
+    expect(hoursOn(rock, '2026-12-20')).toEqual([[600, 1140]]); // Sunday
+    expect(hoursOn(hillend, '2026-12-25')).toEqual([]);
+    expect(hoursOn(hillend, '2026-12-28')).toEqual([[840, 1260]]);
+  });
+  it('knows whether a venue is open in a window', () => {
+    expect(openDuring([[600, 1320]], 1320, 1440)).toBe(false);
+    expect(openDuring([[600, 1320]], 1260, 1440)).toBe(true);
+  });
+  it('every entry is a venue, with 7 days of well-formed hours', () => {
+    for (const h of HOURS) {
+      expect(venueBySlug(h.slug), h.slug).toBeDefined();
+      expect(h.week).toHaveLength(7);
+      for (const d of [...h.week, ...Object.values(h.except ?? {})]) expect(d).toMatch(/^(|\d\d:\d\d-\d\d:\d\d(,\d\d:\d\d-\d\d:\d\d)*)$/);
+    }
+  });
+});
+
+describe('the open row', () => {
+  const now = new Date('2026-12-21T21:30:00Z'); // Monday 21:30 in Edinburgh
+  const v = (q: string) => parseView('/', new URLSearchParams(q), now)!;
+  it('lists the climbing walls for Climb, saying which are shut now', () => {
+    const row = String(openRow('2026-12-21', v('what=climb'), now));
+    expect(row).toContain('Turn up while open');
+    expect(row).toMatch(/Alien Rock<\/a>[\s\S]*10:00–22:00[\s\S]*Open now/);
+    expect(row).toMatch(/E\.I\.C\.A\. Ratho<\/a> <span class="open__what">Climbing<\/span>[\s\S]*Closed now/); // shuts at 21:00 on Mondays
+    expect(row).not.toContain('Snowsports');
+    expect(row).toContain('Hours checked 20 Dec');
+  });
+  it('says closed, in words, on a closed day', () => {
+    expect(String(openRow('2026-12-25', v('what=snow'), now))).toMatch(/Midlothian Snowsports Centre[\s\S]*open__item--closed[\s\S]*|open__item--closed[\s\S]*Midlothian Snowsports Centre[\s\S]*>Closed</);
+  });
+  it('dims venues closed in the picked hours', () => {
+    expect(String(openRow('2026-12-22', v('what=climb&from=6&to=9'), now))).not.toContain('Open now');
+    expect(String(openRow('2026-12-22', v('what=climb&from=6&to=9'), now))).toContain('Closed at that time');
+  });
+  it('shows nothing for other activities, kids, or other venues', () => {
+    expect(openRow('2026-12-22', v('what=swim'), now)).toBe('');
+    expect(openRow('2026-12-22', v('what=climb&who=kids'), now)).toBe('');
+    expect(openRow('2026-12-22', v('what=climb&venue=royal-commonwealth-pool'), now)).toBe('');
+    expect(String(openRow('2026-12-22', v('what=all&venue=alien-bloc'), now))).toContain('Alien Bloc');
+  });
+});
+
+describe('fetch plan with other providers', () => {
+  const now = new Date('2026-12-16T12:00:00Z');
+  const v = (q: string) => parseView('/', new URLSearchParams(q), now)!;
+  it('asks other providers only for their activities or venues', () => {
+    expect(fetchPlan(v('what=climb'))).toMatchObject({ main: true, others: true }); // EICA Ratho is Edinburgh Leisure's
+    expect(fetchPlan(v('what=snow'))).toEqual({ main: false, ids: [], others: true });
+    expect(fetchPlan(v('what=swim'))).toMatchObject({ others: false });
+    expect(fetchPlan(v('what=snow&venue=royal-commonwealth-pool'))).toEqual({ main: false, ids: [], others: false });
+    expect(fetchPlan(v('what=all&venue=alien-rock'))).toEqual({ main: false, ids: [], others: true });
+  });
+  it('leaves room for them in the subrequest budget', () => {
+    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(2); // (48 - 5) / 19
+    expect(serverDayCount(v('what=snow&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(7);
+  });
+});
+
+// A D1 stand-in: one table, the two statements providers/index.ts runs.
+function fakeDb(rows: Record<string, { fetched_at: string; body: string }> = {}) {
+  const reads = { n: 0 };
+  const db = {
+    prepare: (sql: string) => ({
+      all: async () => { reads.n++; return { results: Object.entries(rows).map(([name, r]) => ({ name, ...r })) }; },
+      bind: (name: string, at: string, body: string) => ({ run: async () => { rows[name] = { fetched_at: at, body }; } }),
+      sql,
+    }),
+  };
+  return { db: db as unknown as D1Database, rows, reads };
+}
+
+const memCache = () => {
+  const store = new Map<string, Response>();
+  return { match: async (k: string) => store.get(String(k))?.clone(), put: async (k: string, r: Response) => { store.set(String(k), r.clone()); } } as unknown as Cache;
+};
+
+afterEach(() => vi.useRealTimers());
+
+describe('snowSlots', () => {
+  it('costs a cookie GET and one POST cold, nothing but a cache read warm, and keeps the last good copy on failure', async () => {
+    let calls = 0, up = true;
+    const fetch = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
+      calls++;
+      if (!up) return new Response('down', { status: 503 });
+      if (!init?.method) return new Response('', { headers: { 'set-cookie': 'ASP.NET_SessionId=abc; path=/; HttpOnly' } });
+      expect((init.headers as Record<string, string>).cookie).toBe('ASP.NET_SessionId=abc');
+      return new Response(JSON.stringify(timetable));
+    }) as unknown as typeof globalThis.fetch;
+    let t = Date.parse('2026-12-20T10:00:00Z');
+    const deps: Deps = { fetch, cache: memCache(), now: () => new Date(t), venueIds: [] };
+    expect((await snowSlots(deps)).slots).toHaveLength(4);
+    expect(calls).toBe(2);
+    expect(await snowSlots(deps)).toMatchObject({ stale: false });
+    expect(calls).toBe(2);
+    t += 11 * 60_000; up = false;
+    expect(await snowSlots(deps)).toMatchObject({ stale: true, slots: { length: 4 } });
+  });
+});
+
+describe('daily refresh and reads', () => {
+  const now = new Date('2026-12-20T05:00:00Z');
+  it('stores the Hangar week and the ski courses, and a failure keeps the last good copy', async () => {
+    const { db, rows } = fakeDb();
+    let coursesUp = true;
+    const fetch = vi.fn(async (u: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(u);
+      if (url.includes('theclimbinghangar')) return new Response(HANGAR);
+      if (!init?.method) return new Response('', { headers: { 'set-cookie': 'a=b' } });
+      return coursesUp ? new Response(JSON.stringify(courses)) : new Response('', { status: 500 });
+    }) as unknown as typeof globalThis.fetch;
+    const deps: Deps = { fetch, cache: memCache(), now: () => now, venueIds: [], db };
+    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok' });
+    expect(JSON.parse(rows.hangar.body)).toHaveLength(4);
+    expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
+    coursesUp = false;
+    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed' });
+    expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
+    expect((await otherLessons(deps)).map((l) => l.id)).toEqual([-19206, -18779, -18938]);
+  });
+
+  it('serves the stored week as sessions, in one database read, and flags it after two days', async () => {
+    const week = parseHangar(HANGAR);
+    const { db, reads } = fakeDb({ hangar: { fetched_at: '2026-12-20T05:00:00.000Z', body: JSON.stringify(week) } });
+    const fetch = vi.fn(async () => new Response('down', { status: 503 })) as unknown as typeof globalThis.fetch;
+    const at = (iso: string): Deps => ({ fetch, cache: memCache(), now: () => new Date(iso), venueIds: [], db });
+    const days = await otherDays(['2026-12-21', '2026-12-22'], at('2026-12-20T12:00:00Z'));
+    expect(reads.n).toBe(1);
+    expect(days.get('2026-12-21')!.slots.map((s) => s.title)).toEqual(['Squad']);
+    const snow = venueBySlug('midlothian-snowsports-centre')!.postId, hangar = venueBySlug('climbing-hangar-edinburgh')!.postId;
+    expect(days.get('2026-12-21')!.staleVenues).toEqual([snow]); // the slope didn't answer
+    expect((await otherDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, hangar]);
+  });
+});
+
+describe('the Climb page, end to end', () => {
+  it('shows the Hangar sessions as "Check with venue" cards, under the open row, with no calendar button', async () => {
+    const { default: worker } = await import('../src/worker');
+    const store = new Map<string, Response>();
+    vi.stubGlobal('caches', { default: { match: async (k: string) => store.get(String(k))?.clone(), put: async (k: string, r: Response) => { store.set(String(k), r.clone()); } } });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ slots: [] }))));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-21T09:00:00Z')); // Monday morning
+    const { db } = fakeDb({ hangar: { fetched_at: '2026-12-21T05:00:00.000Z', body: JSON.stringify(parseHangar(HANGAR)) } });
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    const page = await (await worker.fetch(new Request('https://elfe.cc/today/climb'), { DB: db } as never, ctx)).text();
+    vi.unstubAllGlobals();
+    expect(page).toMatch(/Turn up while open[\s\S]*<li class="card"[^>]*data-provider="The Climbing Hangar"/);
+    expect(page).toContain('Check with venue');
+    expect(page).toMatch(/Squad[\s\S]*btn-cal--none/);
+    expect(page).not.toContain('<span class="card__provider">'); // "The Climbing Hangar Edinburgh" already says who runs it
+  });
+});

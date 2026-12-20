@@ -14,7 +14,7 @@
   --color-background: #0B1220; --color-foreground: #E2E8F0;
   --color-card: #111A2E; --color-muted: #16213A; --color-muted-foreground: #94A3B8;
   --color-border: #243150; --color-control: #5B6E91; --color-ring: #93C5FD; /* control: ≥3:1 edges */
-  --color-swim: #22D3EE; --color-fitness: #F472B6; --color-gym: #A78BFA; --color-golf: #A3E635; --color-restrict: #60A5FA; /* row types; clear of the spaces colours */
+  --color-swim: #22D3EE; --color-fitness: #F472B6; --color-gym: #A78BFA; --color-golf: #A3E635; --color-climb: #E879F9; --color-snow: #E2E8F0; --color-restrict: #60A5FA; /* row types; clear of the spaces colours */
   --sport-swimming: #22D3EE; --sport-diving: #38BDF8; --sport-football: #2DD4BF; --sport-tennis: #A3E635; --sport-netball: #DCE35B; --sport-basketball: #FB923C; --sport-badminton: #60A5FA; --sport-judo: #818CF8; --sport-athletics: #A78BFA; --sport-dance: #C084FC; --sport-trampoline: #E879F9; --sport-gymnastics: #F472B6; --sport-multi-activity: #94A3B8; /* lessons: one per sport, clear of the spaces colours; always shown with icon + name */
   --font-heading: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -30,7 +30,7 @@
   --color-background: #F0F9FF; --color-foreground: #0F172A;
   --color-card: #FFFFFF; --color-muted: #F1F5FD; --color-muted-foreground: #475569;
   --color-border: #D5E1F7; --color-control: #7B8CAD; --color-ring: #2563EB;
-  --color-swim: #0E7490; --color-fitness: #BE185D; --color-gym: #6D28D9; --color-golf: #4D7C0F; --color-restrict: #1D4ED8; /* ≥4.5:1 on white */
+  --color-swim: #0E7490; --color-fitness: #BE185D; --color-gym: #6D28D9; --color-golf: #4D7C0F; --color-climb: #A21CAF; --color-snow: #334155; --color-restrict: #1D4ED8; /* ≥4.5:1 on white */
   --sport-swimming: #0E7490; --sport-diving: #0369A1; --sport-football: #0F766E; --sport-tennis: #4D7C0F; --sport-netball: #6B6F0E; --sport-basketball: #C2410C; --sport-badminton: #1D4ED8; --sport-judo: #4338CA; --sport-athletics: #6D28D9; --sport-dance: #7E22CE; --sport-trampoline: #A21CAF; --sport-gymnastics: #BE185D; --sport-multi-activity: #475569; /* ≥4.5:1 on white */
 }
 
@@ -201,6 +201,8 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .kind--fitness, .card[data-kind="fitness"], .chip--check:has(input[value="fitness"]) { --kind: var(--color-fitness); }
 .kind--gym, .card[data-kind="gym"], .chip--check:has(input[value="gym"]) { --kind: var(--color-gym); }
 .kind--golf, .card[data-kind="golf"], .chip--check:has(input[value="golf"]) { --kind: var(--color-golf); }
+.kind--climb, .card[data-kind="climb"], .chip--check:has(input[value="climb"]) { --kind: var(--color-climb); }
+.kind--snow, .card[data-kind="snow"], .chip--check:has(input[value="snow"]) { --kind: var(--color-snow); }
 .card[data-kind] { box-shadow: inset 4px 0 0 var(--kind); }
 /* Lessons: each sport has its own colour, like the timetable's four types; a sport added later falls back to muted */
 .kind--sport { --kind: var(--color-muted-foreground); min-width: 0; }
@@ -217,6 +219,7 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .card[data-kind="trampoline"], .kind[data-sport="trampoline"], .chip--check:has(input[name="sport"][value="trampoline"]) { --kind: var(--sport-trampoline); }
 .card[data-kind="gymnastics"], .kind[data-sport="gymnastics"], .chip--check:has(input[name="sport"][value="gymnastics"]) { --kind: var(--sport-gymnastics); }
 .card[data-kind="multi-activity"], .kind[data-sport="multi-activity"], .chip--check:has(input[name="sport"][value="multi-activity"]) { --kind: var(--sport-multi-activity); }
+.card[data-kind="snowsports"], .kind[data-sport="snowsports"], .chip--check:has(input[name="sport"][value="snowsports"]) { --kind: var(--color-snow); }
 .chip--check:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 .chip--check input:disabled { cursor: not-allowed; }
 .hint { margin: 0; color: var(--color-muted-foreground); font-size: 0.8125rem; }
@@ -233,6 +236,26 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .spaces--low { color: var(--color-low); background: color-mix(in srgb, var(--color-low) 14%, transparent); }
 .spaces--full { color: var(--color-full); background: color-mix(in srgb, var(--color-full) 14%, transparent); }
 .spaces--drop { color: var(--color-muted-foreground); background: var(--color-muted); }
+.spaces--ask { color: var(--color-muted-foreground); background: transparent; border: 1px dashed var(--color-border); } /* neutral: the provider doesn't say */
+/* Who runs it, when it isn't Edinburgh Leisure: a quiet label, kept on one line */
+.card__provider { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid var(--color-border); border-radius: 4px; font-size: 0.75rem; white-space: nowrap; vertical-align: 1px; }
+/* "Turn up while open": hours-only venues above a day's sessions. Closed ones stay, dimmed, and say so in words */
+.open { margin: var(--space-sm) 0 var(--space-md); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-border); border-radius: var(--radius); }
+.open__title { margin: 0 0 var(--space-xs); font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted-foreground); }
+.open__list { margin: 0; padding: 0; list-style: none; }
+.open__item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: var(--tap); padding: 4px 0; border-top: 1px solid var(--color-border); }
+.open__item:first-child { border-top: 0; }
+.open__item .kind { margin-right: 0; }
+.open__venue { flex: 1 1 12rem; font-weight: 600; }
+.open__venue a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--color-border); }
+.open__what { color: var(--color-muted-foreground); font-weight: 400; }
+.open__hours { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.open__state { font-size: 0.8125rem; font-weight: 700; white-space: nowrap; color: var(--color-ok); }
+.open__item--closed { opacity: .6; }
+.open__item--closed .open__state { color: var(--color-muted-foreground); }
+.open__site { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-size: 0.8125rem; color: var(--color-muted-foreground); white-space: nowrap; }
+.open__site svg { width: 14px; height: 14px; }
+.open__note { margin: var(--space-xs) 0 0; font-size: 0.8125rem; color: var(--color-muted-foreground); }
 .card__actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
 .btn-book {
   display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--space-md);

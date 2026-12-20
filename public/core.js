@@ -36,11 +36,11 @@ export function savedQuery(entries, q, always = 'what') {
 // Lower case, no punctuation: "rpm" finds "R.P.M.", "strength bal" finds "Strength & Bal".
 const fold = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
 
-/** Does a card (its data-* values) contain the typed text in activity, venue, room, tag or class? */
+/** Does a card (its data-* values) contain the typed text in activity, venue, room, tag, class or provider? */
 export function matchesText(c, q) {
   const t = fold(q ?? '');
   if (!t) return true;
-  return [c.title, c.venueName, c.room, c.tag ?? '', c.sub ?? ''].some((x) => fold(x).includes(t));
+  return [c.title, c.venueName, c.room, c.tag ?? '', c.sub ?? '', c.provider ?? ''].some((x) => fold(x).includes(t));
 }
 
 // Drop in (spaces -1) has no limit, so it counts as the most space.

@@ -1,0 +1,62 @@
+[
+ {
+  "postId": 900001,
+  "code": "TCH",
+  "name": "The Climbing Hangar Edinburgh",
+  "slug": "climbing-hangar-edinburgh",
+  "address": "4 East Telferton",
+  "postcode": "EH7 6XD",
+  "lat": 55.955692,
+  "lng": -3.125164,
+  "url": "https://www.theclimbinghangar.com/locations/edinburgh",
+  "provider": "The Climbing Hangar"
+ },
+ {
+  "postId": 900002,
+  "code": "ALR",
+  "name": "Alien Rock",
+  "slug": "alien-rock",
+  "address": "8 Pier Place",
+  "postcode": "EH6 4LP",
+  "lat": 55.980654,
+  "lng": -3.195634,
+  "url": "https://www.alienrock.co.uk/",
+  "provider": "Alien Rock"
+ },
+ {
+  "postId": 900003,
+  "code": "ALB",
+  "name": "Alien Bloc",
+  "slug": "alien-bloc",
+  "address": "23 Dunedin Street",
+  "postcode": "EH7 4JG",
+  "lat": 55.964741,
+  "lng": -3.192901,
+  "url": "https://www.alienrock.co.uk/bouldering/",
+  "provider": "Alien Rock"
+ },
+ {
+  "postId": 900004,
+  "code": "ERE",
+  "name": "Eden Rock Edinburgh",
+  "slug": "eden-rock-edinburgh",
+  "address": "Edgefield Road Industrial Estate, Loanhead",
+  "postcode": "EH20 9TB",
+  "lat": 55.883657,
+  "lng": -3.150382,
+  "url": "https://www.edenrockclimbing.com/edinburgh-home",
+  "provider": "Eden Rock"
+ },
+ {
+  "postId": 900005,
+  "code": "MSC",
+  "name": "Midlothian Snowsports Centre",
+  "slug": "midlothian-snowsports-centre",
+  "address": "Biggar Road, Hillend",
+  "postcode": "EH10 7DU",
+  "lat": 55.89259,
+  "lng": -3.201925,
+  "url": "https://www.midlothian.gov.uk/info/200281/snowsports_centre",
+  "provider": "Midlothian Council"
+ }
+]
