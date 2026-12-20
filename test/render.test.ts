@@ -60,6 +60,12 @@ describe('cards', () => {
     expect(p).toContain('<span class="card__room"></span>');
     expect(p).not.toContain('class="sep"');
   });
+  it('an umbrella card shows its class under the title and carries it for the text filter', () => {
+    const p = page('/today', '', [day([mk({ id: 'u', title: 'Social Sports', sub: 'Pickle<ball>' })])]);
+    expect(p).toContain('Social Sports <span class="card__sub">Pickle&lt;ball&gt;</span></h3>');
+    expect(p).toContain(' data-sub="Pickle&lt;ball&gt;"');
+    expect(page('/today', '', [day([mk({ id: 'n' })])])).not.toContain('card__sub');
+  });
   it('a tagged card shows a badge after the title and carries the tag for the text filter', () => {
     const p = page('/today', '', [day([mk({ id: 't', title: 'Swimming', tag: 'Women only' })])]);
     expect(p).toContain('Swimming <span class="tag tag--restrict">Women only</span></h3>');

@@ -136,6 +136,28 @@ describe('spaces and links', () => {
   });
 });
 
+describe('class under an umbrella title', () => {
+  const sub = (title: string, activity_name: unknown) => normaliseSlot(raw({ title, activity_name }))!.sub;
+  it('reads it from activity_name, without the day and time', () => {
+    expect(sub('Social Sports', 'Pickleball Wed 10:00')).toBe('Pickleball');
+    expect(sub('Pool Fitness Classes', 'Hydrospin Tue 18:00')).toBe('Hydrospin');
+    expect(sub('Keep Active', 'Chair Yoga Mon 11:00')).toBe('Chair Yoga');
+    expect(sub('KEEP ACTIVE', 'Strength &amp; Bal Thu 10:30')).toBe('Strength & Bal');
+    expect(sub('Gym Class', 'Get Up + Go 09:00')).toBe('Get Up + Go');
+    expect(sub('Gym Class', 'Cardio  Blast Tue 18:00')).toBe('Cardio Blast');
+  });
+  it('only for umbrella titles: a label is a staff note, sometimes wrong', () => {
+    expect(sub('Family Fun Swimming', 'Yoga Wed 10:00')).toBeUndefined();
+    expect(sub('Pilates', 'Pilates Imp Mon 10:00')).toBeUndefined();
+  });
+  it('none when the label is empty or just repeats the title', () => {
+    expect(sub('Circuits', 'Circuits Mon 18:00')).toBeUndefined();
+    expect(sub('Dance', 'Wed 10:00')).toBeUndefined();
+    expect(sub('Dance', '')).toBeUndefined();
+    expect(sub('Dance', null)).toBeUndefined();
+  });
+});
+
 describe('restriction tag', () => {
   it('reads it from activity_name when the title hides it', () => {
     expect(normaliseSlot(raw({ title: 'Swimming', activity_name: 'Women Ad Only Swim 15:30' }))!.tag).toBe('Women only');

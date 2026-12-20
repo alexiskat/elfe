@@ -10,6 +10,7 @@ export interface Slot {
   book?: string; details: string; instructor?: string;
   closed?: true;                       // a closure (pool, sauna, holiday): shown so people don't set off for nothing
   tag?: string;                        // "Women only", "Men only" or "Adults only", when the title doesn't say so
+  sub?: string;                        // the class under an umbrella title: "Pickleball" under "Social Sports"
 }
 export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[] }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received

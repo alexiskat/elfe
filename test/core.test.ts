@@ -29,6 +29,11 @@ it('text filter matches the tag too', () => {
   expect(matchesText(card(), 'women')).toBe(false);
 });
 
+it('text filter matches the class under an umbrella title', () => {
+  expect(matchesText(card({ title: 'Social Sports', sub: 'Pickleball' }), 'pickle')).toBe(true);
+  expect(matchesText(card({ title: 'Social Sports' }), 'pickle')).toBe(false);
+});
+
 describe('compareBy', () => {
   const a = card({ start: '2026-12-21T10:00:00.000Z', title: 'Bravo', venueName: 'Zeta', room: 'B', spaces: '2' });
   const b = card({ start: '2026-12-21T09:00:00.000Z', title: 'Alpha', venueName: 'Alpha', room: 'A', spaces: '9' });

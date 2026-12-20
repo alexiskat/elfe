@@ -192,6 +192,7 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
   background: color-mix(in srgb, var(--kind) 12%, transparent); color: var(--kind); font-size: 0.75rem; font-weight: 700;
 }
 .kind svg { width: 14px; height: 14px; }
+.card__sub { display: block; color: var(--color-muted-foreground); font-size: 0.875rem; font-weight: 400; }
 .card__title .tag { display: inline-block; margin-left: 6px; vertical-align: middle; font-weight: 600; white-space: nowrap; }
 /* "Women only" etc.: blue, clear of the timetable's types, spaces and links. Same as --sport-badminton, which is fine:
    sport colours are only on /lessons, where this badge never shows. ≥5.2:1 on its tint in both themes */
