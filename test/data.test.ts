@@ -1,5 +1,5 @@
 import { it, expect, describe, vi, afterEach } from 'vitest';
-import { buildDay, buildDays, buildVenue, type Deps } from '../src/data';
+import { buildDay, buildDays, buildVenue, getJson, TIMEOUT_MS, type Deps } from '../src/data';
 import dateFixture from './fixtures/date-rcp.json';
 import initialFixture from './fixtures/initial-rcp.json';
 
@@ -26,7 +26,7 @@ const okDay: Reply = async (url) => {
   return json({ ...dateFixture, slots: dateFixture.slots.map((s: any) => ({ ...s, venuePostId: String(id) })) });
 };
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('buildDay', () => {
   it('a miss calls every venue once with at most 6 in flight', async () => {
@@ -197,4 +197,34 @@ it('buildDays with a few venues fetches just those and merges them by time', asy
   expect(stats().calls).toBe(2);
   expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set([3253, 3254]));
   expect(d.slots.map((s) => s.start)).toEqual([...d.slots.map((s) => s.start)].sort());
+});
+
+describe('getJson logs why an upstream request failed', () => {
+  const URL_ = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable/date?post_id=3261&date=2026-12-20';
+  const logged = async (reply: Reply) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await getJson(makeDeps(reply).deps, URL_)).toBeNull();
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    warn.mockRestore();
+    return lines;
+  };
+  it('names the HTTP status, a bad body, a network error and the URL', async () => {
+    expect(await logged(async () => new Response('blocked', { status: 403 }))).toEqual([`elfe: upstream failed: HTTP 403: ${URL_}`]);
+    expect(await logged(async () => new Response('<html>'))).toEqual([`elfe: upstream failed: not JSON: ${URL_}`]);
+    expect(await logged(async () => { throw new TypeError('fetch failed'); })).toEqual([`elfe: upstream failed: network error (fetch failed): ${URL_}`]);
+  });
+  it('names a timeout', async () => {
+    vi.useFakeTimers();
+    const hang: Reply = (_u, signal) => new Promise((_, reject) => signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const result = getJson(makeDeps(hang).deps, URL_);
+    await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+    expect(await result).toBeNull();
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([`elfe: upstream failed: timed out after ${TIMEOUT_MS} ms: ${URL_}`]);
+  });
+  it('logs nothing when it works', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await getJson(makeDeps(okDay).deps, URL_)).not.toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
 });

@@ -18,16 +18,21 @@ export async function readCache<T>(cache: Cache, key: string): Promise<T | null>
 export const writeCache = (cache: Cache, key: string, body: unknown, maxAge: number) =>
   cache.put(key, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${maxAge}` } }));
 
-/** GET JSON from their API; null on any failure (status, non-JSON, timeout, network). */
+/**
+ * GET JSON from their API; null on any failure (status, non-JSON, timeout, network). Each failure is logged with
+ * its cause, so a "Couldn't reach" banner can be traced in the Worker's logs (403 = their firewall throttling).
+ */
 export async function getJson(deps: Deps, url: string): Promise<Record<string, unknown> | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const fail = (why: string) => { console.warn(`elfe: upstream failed: ${why}: ${url}`); return null; };
   try {
     const res = await deps.fetch(url, { headers: UA, signal: ctrl.signal });
-    if (!res.ok) return null;
-    return JSON.parse(await res.text());
-  } catch {
-    return null;
+    if (!res.ok) return fail(`HTTP ${res.status}`);
+    const text = await res.text();
+    try { return JSON.parse(text); } catch { return fail('not JSON'); }
+  } catch (e) {
+    return fail(ctrl.signal.aborted ? `timed out after ${TIMEOUT_MS} ms` : `network error (${e instanceof Error ? e.message : String(e)})`);
   } finally {
     clearTimeout(timer);
   }
