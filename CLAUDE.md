@@ -33,7 +33,7 @@ node scripts/bus.ts           # bus routes near each venue vs bustimes.org (~30 
 
 ## Gotchas
 
-- **Upstream rate limit:** Edinburgh Leisure's firewall answers 403 after ~10 quick requests. Space requests ≥3s; a 403 is throttling, not a missing page. Each failed request logs `elfe: upstream failed: <cause>: <url>` (`getJson`, `src/data.ts`): Cloudflare → Workers → elfe → Observability shows why a "Couldn't reach" banner appeared.
+- **Upstream rate limit:** Edinburgh Leisure's firewall answers 403 after ~10 quick requests. Space requests ≥3s; a 403 is throttling, not a missing page. Each failed request logs `elfe: upstream failed: <cause>: <url>` (`getJson`, `src/data.ts`; Oriam's in `src/providers/oriam.ts`): Cloudflare → Workers → elfe → Observability shows why a "Couldn't reach" banner appeared.
 - **Details links:** `active_in_time` (drop-in) post ids mostly 404 upstream, so `src/normalise.ts` links those, and ids in `DEAD_POSTS`, to the venue page. A `links` issue from the weekly check means: add the id to `DEAD_POSTS`.
 - **Times:** `gladstone` slot times are UTC, `active_in_time` are London local (`normalise.ts`).
 - **Restriction tags:** some titles hide who a session is for ("Swimming" = `activity_name` "Women Ad Only Swim 15:30"). `restriction()` in `normalise.ts` reads `activity_name` into "Women only" / "Men only" / "Adults only" (women first; men and adults need "only", since "Adult Beg 1" is a level; both women and men → no tag; no tag if the title already says it). `activity_name` is a staff label, sometimes wrong: keyword-match it, never show it.

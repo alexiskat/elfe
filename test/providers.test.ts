@@ -346,6 +346,27 @@ describe('Oriam', () => {
     t += 11 * 60_000; up = false;
     expect(await oriamSlots(deps)).toMatchObject({ stale: true, slots: { length: 3 } });
   });
+  it('logs why a refresh failed, with the path but not the query, and nothing when it worked', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const run = async (answer: (url: string) => Response) => {
+      warn.mockClear();
+      const fetch = vi.fn(async (u: RequestInfo | URL) => answer(String(u))) as unknown as typeof globalThis.fetch;
+      await oriamSlots({ fetch, cache: memCache(), now: () => new Date('2026-12-20T10:00:00Z'), venueIds: [] });
+      return warn.mock.calls.map((c) => String(c[0]));
+    };
+    const B = 'https://oriam.gladstonego.cloud';
+    const cookie = { headers: { 'set-cookie': 'Jwt=abc' } };
+    expect(await run(() => new Response('', { status: 403 }))).toEqual([`elfe: upstream failed: HTTP 403: ${B}/api/samlauthentication/anonymous`]);
+    expect(await run(() => new Response(''))).toEqual([`elfe: upstream failed: no cookie: ${B}/api/samlauthentication/anonymous`]);
+    expect(await run((u) => u.endsWith('/anonymous') ? new Response('', cookie) : new Response('<html>'))).toEqual([`elfe: upstream failed: not JSON: ${B}/api/search/activities/`]);
+    expect(await run((u) => u.endsWith('/anonymous') ? new Response('', cookie)
+      : u.includes('/search/') ? new Response(JSON.stringify(oriamActivities)) : new Response('', { status: 401 })))
+      .toEqual([`elfe: upstream failed: HTTP 401: ${B}/api/availability/V2/sessions`]);
+    expect(await run((u) => { throw new Error(`refused ${u.length}`); })).toEqual([expect.stringMatching(/^elfe: upstream failed: network error \(refused \d+\): /)]);
+    expect(await run((u) => u.endsWith('/anonymous') ? new Response('', cookie)
+      : new Response(JSON.stringify(u.includes('/search/') ? oriamActivities : oriamSessions)))).toEqual([]);
+    warn.mockRestore();
+  });
   it('takes a list with no classes as an empty week, not an outage', async () => {
     const fetch = vi.fn(async (u: RequestInfo | URL) => String(u).endsWith('/anonymous')
       ? new Response('', { headers: { 'set-cookie': 'Jwt=abc' } })
