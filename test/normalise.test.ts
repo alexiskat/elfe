@@ -145,13 +145,19 @@ describe('class under an umbrella title', () => {
     expect(sub('KEEP ACTIVE', 'Strength &amp; Bal Thu 10:30')).toBe('Strength & Bal');
     expect(sub('Gym Class', 'Get Up + Go 09:00')).toBe('Get Up + Go');
     expect(sub('Gym Class', 'Cardio  Blast Tue 18:00')).toBe('Cardio Blast');
+    expect(sub('Yoga', 'Hatha Yoga Mon 09:30')).toBe('Hatha Yoga');
+    expect(sub('Cycling', 'R.P.M. Tue 18:15')).toBe('R.P.M.');
+    expect(sub('Pilates', 'Piloxing Thu 19:00')).toBe('Piloxing');
+    expect(sub('Pilates', 'Pilates Improver Mon18:25')).toBe('Pilates Improver');
+    expect(sub('Yoga', 'Sunrise Yoga Sat 07:00')).toBe('Sunrise Yoga'); // "Sun" only as a whole word
   });
   it('only for umbrella titles: a label is a staff note, sometimes wrong', () => {
     expect(sub('Family Fun Swimming', 'Yoga Wed 10:00')).toBeUndefined();
-    expect(sub('Pilates', 'Pilates Imp Mon 10:00')).toBeUndefined();
+    expect(sub('Zumba', 'Zumba Toning Sun 10:00')).toBeUndefined();
   });
   it('none when the label is empty or just repeats the title', () => {
     expect(sub('Circuits', 'Circuits Mon 18:00')).toBeUndefined();
+    expect(sub('Yoga', 'Yoga Wed 19:00')).toBeUndefined();
     expect(sub('Dance', 'Wed 10:00')).toBeUndefined();
     expect(sub('Dance', '')).toBeUndefined();
     expect(sub('Dance', null)).toBeUndefined();
