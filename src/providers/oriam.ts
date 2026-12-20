@@ -87,7 +87,8 @@ export function oriamSlots(deps: Deps): Promise<{ slots: Slot[]; stale: boolean 
     if (!ids.length) return null;
     const today = londonDate(deps.now());
     const raw = await json(await get(deps, `/api/availability/V2/sessions?webBookableOnly=true&siteIds=ORIAM&activityIds=${ids.map(encodeURIComponent).join(',')}`
-      + `&dateFrom=${today}T00:00:00.000Z&dateTo=${addDays(today, 7)}T23:59:59.999Z`, cookie));
+      // from the day before in UTC: in summer a London 00:30 class is 23:30 UTC the day before (otherDays sorts by London date)
+      + `&dateFrom=${addDays(today, -1)}T23:00:00.000Z&dateTo=${addDays(today, 7)}T23:59:59.999Z`, cookie));
     return Array.isArray(raw) ? normaliseOriam(raw) : null;
   });
 }

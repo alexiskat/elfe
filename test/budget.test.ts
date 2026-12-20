@@ -17,7 +17,13 @@ beforeEach(() => {
     match: async (k: string) => { calls++; return store.get(String(k))?.clone(); },
     put: async (k: string, r: Response) => { calls++; store.set(String(k), r.clone()); },
   } });
-  vi.stubGlobal('fetch', vi.fn(async () => { calls++; return new Response(JSON.stringify({ date: '2026-12-16', slots: [] })); }));
+  // Every answer sets a cookie and Oriam's activity list has a class, so the ski slope and Oriam each take their
+  // longest path (cookie, then their data), as they do live.
+  vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => {
+    calls++;
+    const body = String(u).includes('/search/activities/') ? [{ id: 'CL1', name: 'Yoga', description: '' }] : { date: '2026-12-16', slots: [] };
+    return new Response(JSON.stringify(body), { headers: { 'set-cookie': 'a=b; path=/' } });
+  }));
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-16T12:00:00Z')); // a Wednesday
 });
@@ -44,8 +50,16 @@ it.each([
   '/today/climb', '/weekend/snow', `/?${ALL_DAYS}&what=climb,snow`, `/?${ALL_DAYS}&what=all&venue=alien-rock,midlothian-snowsports-centre,royal-commonwealth-pool`,
   '/venues/midlothian-snowsports-centre', '/venues/climbing-hangar-edinburgh', '/_frag/day/2026-12-20?what=climb,snow,swim,golf',
   '/lessons?sport=snowsports', `/?${ALL_DAYS}&what=climb,snow,golf`,
+  '/today/fitness', `/?${ALL_DAYS}&what=fitness`, `/?${ALL_DAYS}&what=fitness,swim,golf`, '/venues/oriam', '/_frag/day/2026-12-20?what=fitness,golf',
 ])('a cold %s stays within the free-plan budget', async (path) => {
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
+});
+
+it('counts the ski slope and Oriam on their longest path, not stopped early', async () => {
+  await cold('/today/fitness');
+  const urls = vi.mocked(globalThis.fetch).mock.calls.map(([u]) => String(u));
+  expect(urls.some((u) => u.includes('/availability/V2/sessions'))).toBe(true); // Oriam: cookie, list, week
+  expect(urls.filter((u) => u.includes('legendonlineservices'))).toHaveLength(2); // ski slope: cookie, timetable
 });
 
 describe('getLessons', () => {

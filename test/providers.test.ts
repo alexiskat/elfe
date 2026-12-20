@@ -331,7 +331,7 @@ describe('Oriam', () => {
     const deps: Deps = { fetch, cache: memCache(), now: () => new Date(t), venueIds: [] };
     expect((await oriamSlots(deps)).slots).toHaveLength(3);
     expect(urls).toHaveLength(3);
-    expect(urls[2]).toContain('dateFrom=2026-12-20T00:00:00.000Z&dateTo=2026-12-27T23:59:59.999Z');
+    expect(urls[2]).toContain('dateFrom=2026-12-19T23:00:00.000Z&dateTo=2026-12-27T23:59:59.999Z'); // London midnight in BST is 23:00 UTC
     expect(urls[2]).not.toContain('PIT5AS'); // pitch hire isn't asked for
     expect(await oriamSlots(deps)).toMatchObject({ stale: false });
     expect(urls).toHaveLength(3);
