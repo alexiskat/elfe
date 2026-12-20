@@ -96,10 +96,11 @@ export function oriamSlots(deps: Deps): Promise<{ slots: Slot[]; stale: boolean 
     if (!Array.isArray(list)) return list === null ? null : fail('not a list', LIST);
     const ids = classIds(list);
     if (!ids.length) return []; // no classes on (a holiday break): an answer, not an outage
-    const now = deps.now();
+    const today = londonDate(deps.now());
     const raw = await json(await get(deps, `${WEEK}?webBookableOnly=true&siteIds=ORIAM&activityIds=${ids.map(encodeURIComponent).join(',')}`
-      // from now: they answer 400 to a start in the past, and classes already started aren't shown anyway
-      + `&dateFrom=${now.toISOString()}&dateTo=${addDays(londonDate(now), 7)}T23:59:59.999Z`, cookie), WEEK);
+      // from 00:00 UTC on London's today, so earlier classes still show, like Edinburgh Leisure's. Not earlier: they answer
+      // 400 "DateFrom cannot be in the past" to yesterday, so in summer London's 00:00–01:00 is left out (no classes then)
+      + `&dateFrom=${today}T00:00:00.000Z&dateTo=${addDays(today, 7)}T23:59:59.999Z`, cookie), WEEK);
     return Array.isArray(raw) ? normaliseOriam(raw) : raw === null ? null : fail('not a list', WEEK);
   });
 }

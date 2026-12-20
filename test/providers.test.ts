@@ -339,8 +339,8 @@ describe('Oriam', () => {
     const deps: Deps = { fetch, cache: memCache(), now: () => new Date(t), venueIds: [] };
     expect((await oriamSlots(deps)).slots).toHaveLength(3);
     expect(urls).toHaveLength(3);
-    // from now, never the past: Oriam answers 400 "DateFrom cannot be in the past" (PR #31 sent 23:00 the day before)
-    expect(urls[2]).toContain('dateFrom=2026-12-20T10:00:00.000Z&dateTo=2026-12-27T23:59:59.999Z');
+    // from today, never the day before: Oriam answers 400 "DateFrom cannot be in the past" (#31 sent 23:00 the day before)
+    expect(urls[2]).toContain('dateFrom=2026-12-20T00:00:00.000Z&dateTo=2026-12-27T23:59:59.999Z');
     expect(urls[2]).not.toContain('PIT5AS'); // pitch hire isn't asked for
     expect(await oriamSlots(deps)).toMatchObject({ stale: false });
     expect(urls).toHaveLength(3);
@@ -367,6 +367,17 @@ describe('Oriam', () => {
     expect(await run((u) => u.endsWith('/anonymous') ? new Response('', cookie)
       : new Response(JSON.stringify(u.includes('/search/') ? oriamActivities : oriamSessions)))).toEqual([]);
     warn.mockRestore();
+  });
+  it('asks from London\'s today in summer too, never yesterday', async () => {
+    const urls: string[] = [];
+    const fetch = vi.fn(async (u: RequestInfo | URL) => {
+      urls.push(String(u));
+      return String(u).endsWith('/anonymous') ? new Response('', { headers: { 'set-cookie': 'Jwt=abc' } })
+        : new Response(JSON.stringify(String(u).includes('/search/') ? oriamActivities : []));
+    }) as unknown as typeof globalThis.fetch;
+    // 00:30 on 1 July in London is 23:30 UTC on 30 June
+    await oriamSlots({ fetch, cache: memCache(), now: () => new Date('2027-06-30T23:30:00Z'), venueIds: [] });
+    expect(urls[2]).toContain('dateFrom=2027-07-01T00:00:00.000Z&dateTo=2027-07-08T23:59:59.999Z');
   });
   it('takes a list with no classes as an empty week, not an outage', async () => {
     const fetch = vi.fn(async (u: RequestInfo | URL) => String(u).endsWith('/anonymous')
