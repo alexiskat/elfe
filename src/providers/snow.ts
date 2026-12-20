@@ -108,7 +108,7 @@ const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}
 const ageOf = (min: number | null, max: number | null): Lesson['age'] =>
   min !== null && min >= KIDS_MONTHS ? 'adult' : max !== null && max > 0 && max <= 60 ? 'under5' : 'junior';
 
-/** One page of their course search → lessons (one per course), with the date of its next session. */
+/** One page of their course search → lessons (one per course and weekday it runs), with the date of its next session. */
 export function normaliseCourses(raw: unknown): Lesson[] {
   const rows = raw && typeof raw === 'object' && Array.isArray((raw as { Data?: unknown }).Data) ? (raw as { Data: Record<string, unknown>[] }).Data : [];
   const v = venue();
@@ -120,11 +120,12 @@ export function normaliseCourses(raw: unknown): Lesson[] {
     if (id === null || !name || !LOCAL.test(next) || dur === null || dur <= 0 || !days.length) continue;
     const startMins = +next.slice(11, 13) * 60 + +next.slice(14, 16);
     const total = num(c.TotalCapacity), left = num(c.AvailableCapacity), sessions = num(c.RemainingSessions);
-    out.push({
-      id: -id, // negative: never the same as an Edinburgh Leisure class id
+    // shortcut: every weekday gets the next session's start time; fine while their multi-day courses keep one time
+    for (const day of days) out.push({
+      id: -(id * 10 + day), // negative: never the same as an Edinburgh Leisure class id; one per weekday
       name, sport: 'snowsports', age: ageOf(num(c.MinAgeMonths), num(c.MaxAgeMonths)), asn: false,
       venue: v.name, venueSlug: v.slug, lat: v.lat, lng: v.lng,
-      day: days[0], start: hhmm(startMins), end: hhmm(startMins + dur),
+      day, start: hhmm(startMins), end: hhmm(startMins + dur),
       spaces: total ? left : null,
       provider: PROVIDER, book: SNOW_BOOK, about: LESSONS_PAGE,
       starts: next.slice(0, 10),
@@ -152,14 +153,14 @@ export async function fetchCourses(deps: Deps): Promise<Lesson[] | null> {
 }
 
 /**
- * Courses worth showing on `today`: those whose next session is still to come, and of the same class (name, day,
- * time) only the soonest, since their blocks repeat through the season.
+ * Courses worth showing on `today`: those whose next session is still to come, and of the same class (name, age
+ * group, day, time) only the soonest, since their blocks repeat through the season.
  */
 export function upcomingCourses(lessons: Lesson[], today: string): Lesson[] {
   const best = new Map<string, Lesson>();
   for (const l of lessons) {
     if (!l.starts || l.starts < today) continue;
-    const k = `${l.name}|${l.day}|${l.start}`;
+    const k = `${l.name}|${l.age}|${l.day}|${l.start}`;
     const b = best.get(k);
     if (!b || l.starts < b.starts!) best.set(k, l);
   }
