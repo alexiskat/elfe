@@ -37,7 +37,7 @@ export function savedQuery(entries, q, always = 'what') {
 export function matchesText(c, q) {
   if (!q) return true;
   const t = q.toLowerCase();
-  return [c.title, c.venueName, c.room, c.tag ?? ''].some((x) => x.toLowerCase().includes(t));
+  return [c.title, c.venueName, c.room, c.tag ?? '', c.sub ?? ''].some((x) => x.toLowerCase().includes(t));
 }
 
 // Drop in (spaces -1) has no limit, so it counts as the most space.
