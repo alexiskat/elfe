@@ -2,6 +2,7 @@ name: ci
 on:
   pull_request:
   push:
+    paths-ignore: ['**.md', 'docs/**'] # can't change the site: no redeploy. PRs still check them
   workflow_dispatch:
 
 permissions:
