@@ -83,7 +83,7 @@ describe('Midlothian Snowsports courses', () => {
   it('keeps their own centre only, as lessons with a negative id, age group and next session', () => {
     expect(all).toHaveLength(3); // the Danderhall row leaks through their filter
     expect(all[0]).toMatchObject({
-      id: -192060, name: 'Adult Ski Beginner Plus', sport: 'snowsports', age: 'adult', day: 0, start: '14:00', end: '16:00',
+      id: -19206, name: 'Adult Ski Beginner Plus', sport: 'snowsports', age: 'adult', day: 0, start: '14:00', end: '16:00',
       spaces: 4, starts: '2027-01-10', note: '4 sessions from Sun 10 Jan', provider: 'Midlothian Council', venueSlug: 'midlothian-snowsports-centre',
     });
   });
@@ -91,12 +91,12 @@ describe('Midlothian Snowsports courses', () => {
     const later = { ...all[0], id: -1, starts: '2027-03-07' };
     const past = { ...all[1], id: -2, starts: '2026-12-01' };
     const kids = { ...all[0], id: -3, age: 'junior' as const }; // same name, day and time, another age group: both stay
-    expect(upcomingCourses([later, ...all, past, kids], '2026-12-20').map((l) => l.id)).toEqual([-192060, -187791, -189383, -3]);
-    expect(upcomingCourses(all, '2027-01-12').map((l) => l.id)).toEqual([-189383]);
+    expect(upcomingCourses([later, ...all, past, kids], '2026-12-20').map((l) => l.id)).toEqual([-19206, -18779, -18938, -3]);
+    expect(upcomingCourses(all, '2027-01-12').map((l) => l.id)).toEqual([-18938]);
   });
-  it('lists a course on every weekday it runs', () => {
-    const twice = normaliseCourses({ Data: [{ ...courses.Data[0], DaysOfWeek: [2, 4] }] });
-    expect(twice.map((l) => [l.id, l.day])).toEqual([[-192062, 2], [-192064, 4]]);
+  it('lists a multi-day course once, on its next session\'s weekday and time', () => {
+    const twice = normaliseCourses({ Data: [{ ...courses.Data[0], DaysOfWeek: [0, 4], NextSessionStartDate: '2027-01-14T18:00:00' }] });
+    expect(twice.map((l) => [l.day, l.start])).toEqual([[4, '18:00']]); // Thursday
   });
 });
 
@@ -226,7 +226,7 @@ describe('daily refresh and reads', () => {
     coursesUp = false;
     expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed' });
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
-    expect((await otherLessons(deps)).map((l) => l.id)).toEqual([-192060, -187791, -189383]);
+    expect((await otherLessons(deps)).map((l) => l.id)).toEqual([-19206, -18779, -18938]);
   });
 
   it('serves the stored week as sessions, in one database read, and flags it after two days', async () => {
