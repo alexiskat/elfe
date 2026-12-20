@@ -221,8 +221,6 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .card[data-kind="gymnastics"], .kind[data-sport="gymnastics"], .chip--check:has(input[name="sport"][value="gymnastics"]) { --kind: var(--sport-gymnastics); }
 .card[data-kind="multi-activity"], .kind[data-sport="multi-activity"], .chip--check:has(input[name="sport"][value="multi-activity"]) { --kind: var(--sport-multi-activity); }
 .card[data-kind="snowsports"], .kind[data-sport="snowsports"], .chip--check:has(input[name="sport"][value="snowsports"]) { --kind: var(--color-snow); }
-/* Padel shares tennis's colour on purpose: both racket sports, every hue clear of the spaces colours is taken, and the name always shows. */
-.card[data-kind="padel"], .kind[data-sport="padel"], .chip--check:has(input[name="sport"][value="padel"]) { --kind: var(--sport-tennis); }
 .chip--check:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 .chip--check input:disabled { cursor: not-allowed; }
 .hint { margin: 0; color: var(--color-muted-foreground); font-size: 0.8125rem; }
