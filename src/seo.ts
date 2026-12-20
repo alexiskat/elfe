@@ -41,7 +41,7 @@ export function sitemapXml(now: Date): string {
   const url = (p: string, lastmod?: string) => `<url><loc>${SITE}${p}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...timetables.map((p) => url(p, today)), url('/lessons'), url('/venues'), url('/about')].join('\n')}
+${[...timetables.map((p) => url(p, today)), url('/lessons'), url('/venues'), url('/sources'), url('/about')].join('\n')}
 </urlset>
 `;
 }
@@ -84,7 +84,8 @@ Example, kids' swimming this weekend in the afternoon at two pools: ${SITE}/?day
 - [Everything this weekend](${SITE}/weekend)
 - [Kids and family this weekend](${SITE}/weekend/kids)
 - [Venues](${SITE}/venues): every venue with address and map position
-- [About](${SITE}/about): what elfe is, the data source and freshness
+- [Data sources](${SITE}/sources): where each timetable comes from and how fresh it is
+- [About](${SITE}/about): what elfe is, privacy, booking
 
 ## Venues
 

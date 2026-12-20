@@ -75,6 +75,7 @@
 
 /* Snowman standing at the right end of the footer */
 .site-footer { position: relative; }
+.site-footer p { padding-right: 64px; } /* text and links never run under him */
 .xmas-snowman { position: absolute; right: 0; bottom: 0; width: 56px; height: 70px; pointer-events: none; }
 .xmas-snowman__snow { fill: var(--xmas-white); }
 .xmas-snowman__hat { fill: var(--color-control); }

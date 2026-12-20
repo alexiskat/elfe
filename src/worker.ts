@@ -4,7 +4,7 @@ import { selectSlots } from './filter';
 import { parseHit, recordHit } from './hits';
 import { googleUrl, ics, lessonGoogleUrl, lessonIcs, outlookUrl } from './ics';
 import { daySection } from './render/list';
-import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from './render/pages';
+import { aboutPage, homePage, notFoundPage, resultsArea, sourcesPage, venuesIndexPage } from './render/pages';
 import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
 import { openRow } from './render/open';
@@ -187,6 +187,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (pathname === '/today/swim') return Response.redirect('https://elfe.cc/' + url.search, 301);
     if (pathname === '/venues') return html(venuesIndexPage());
     if (pathname === '/about') return html(aboutPage());
+    if (pathname === '/sources') return html(sourcesPage());
     if (pathname === '/lessons') return html(lessonsPage({ view: parseLessonView(searchParams, now), data: await allLessons(deps), now, noindex: url.search !== '' }));
     const view = parseView(pathname, searchParams, now);
     const venue = pathname.startsWith('/venues/') ? venueBySlug(pathname.split('/')[2]) : undefined; // the page's own venue, even if ?venue= overrides the filter
