@@ -96,10 +96,10 @@ export function oriamSlots(deps: Deps): Promise<{ slots: Slot[]; stale: boolean 
     if (!Array.isArray(list)) return list === null ? null : fail('not a list', LIST);
     const ids = classIds(list);
     if (!ids.length) return []; // no classes on (a holiday break): an answer, not an outage
-    const today = londonDate(deps.now());
+    const now = deps.now();
     const raw = await json(await get(deps, `${WEEK}?webBookableOnly=true&siteIds=ORIAM&activityIds=${ids.map(encodeURIComponent).join(',')}`
-      // from the day before in UTC: in summer a London 00:30 class is 23:30 UTC the day before (otherDays sorts by London date)
-      + `&dateFrom=${addDays(today, -1)}T23:00:00.000Z&dateTo=${addDays(today, 7)}T23:59:59.999Z`, cookie), WEEK);
+      // from now: they answer 400 to a start in the past, and classes already started aren't shown anyway
+      + `&dateFrom=${now.toISOString()}&dateTo=${addDays(londonDate(now), 7)}T23:59:59.999Z`, cookie), WEEK);
     return Array.isArray(raw) ? normaliseOriam(raw) : raw === null ? null : fail('not a list', WEEK);
   });
 }
