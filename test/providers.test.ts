@@ -5,12 +5,13 @@ import { edenSlots } from '../src/providers/eden';
 import { hangarSlots, parseHangar } from '../src/providers/hangar';
 import { cleanTitle, forKids, parseEden, type EdenClass } from '../scripts/eden';
 import { HOURS, hoursOn, openDuring, parseRanges } from '../src/providers/hours';
-import { CRON_SOURCES, otherDays, otherLessons, refreshDaily } from '../src/providers';
+import { CRON_SOURCES, cronCost, otherLessons, PROVIDERS, providerDays, providersCost, refreshDaily } from '../src/providers';
+import { sourcesPage } from '../src/render/pages';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
 import { classIds, normaliseOriam, ORIAM_BOOK, oriamSlots } from '../src/providers/oriam';
 import { TEAMS, teamSlots } from '../src/providers/teams';
 import { openRow } from '../src/render/open';
-import { venueBySlug } from '../src/venues';
+import { venueBySlug, venues } from '../src/venues';
 import { realLocal } from '../src/normalise';
 import { fetchPlan, parseView, serverDayCount } from '../src/view';
 import timetable from './fixtures/snow-timetable.json';
@@ -257,15 +258,20 @@ describe('the open row', () => {
 describe('fetch plan with other providers', () => {
   const now = new Date('2026-12-16T12:00:00Z');
   const v = (q: string) => parseView('/', new URLSearchParams(q), now)!;
+  const names = (q: string) => fetchPlan(v(q)).providers.map((p) => p.name);
   it('asks other providers only for their activities or venues', () => {
-    expect(fetchPlan(v('what=climb'))).toMatchObject({ main: true, others: true }); // EICA Ratho is Edinburgh Leisure's
-    expect(fetchPlan(v('what=snow'))).toEqual({ main: false, ids: [], others: true });
-    expect(fetchPlan(v('what=swim'))).toMatchObject({ others: false });
-    expect(fetchPlan(v('what=snow&venue=royal-commonwealth-pool'))).toEqual({ main: false, ids: [], others: false });
-    expect(fetchPlan(v('what=all&venue=alien-rock'))).toEqual({ main: false, ids: [], others: true });
+    expect(fetchPlan(v('what=climb')).main).toBe(true); // EICA Ratho is Edinburgh Leisure's
+    expect(names('what=climb')).toEqual(['The Climbing Hangar', 'Alien Rock', 'Eden Rock']);
+    expect(fetchPlan(v('what=snow'))).toMatchObject({ main: false, ids: [] });
+    expect(names('what=snow')).toEqual(['Midlothian Council']);
+    expect(names('what=fitness')).toEqual(['Oriam']);
+    expect(names('what=swim')).toEqual([]);
+    expect(names('what=snow&venue=royal-commonwealth-pool')).toEqual([]);
+    expect(fetchPlan(v('what=all&venue=alien-rock'))).toMatchObject({ main: false, ids: [] });
+    expect(names('what=all&venue=alien-rock')).toEqual(['Alien Rock']);
   });
   it('leaves room for them in the subrequest budget', () => {
-    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(2); // (48 - 5) / 19
+    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(2); // (48 - 10) / 19: 10 = every provider's cost (4 + 5) + 1 daily read
     expect(serverDayCount(v('what=snow&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(7);
   });
 });
@@ -492,17 +498,17 @@ describe('daily refresh and reads', () => {
     });
     const fetch = vi.fn(async () => new Response('down', { status: 503 })) as unknown as typeof globalThis.fetch;
     const at = (iso: string): Deps => ({ fetch, cache: memCache(), now: () => new Date(iso), venueIds: [], db });
-    const days = await otherDays(['2026-12-21', '2026-12-22'], at('2026-12-20T12:00:00Z'));
+    const days = await providerDays(['2026-12-21', '2026-12-22'], at('2026-12-20T12:00:00Z'));
     expect(reads.n).toBe(1);
     expect(days.get('2026-12-21')!.slots.map((s) => s.title)).toContain('Squad'); // with Eden Rock's snapshot, which changes weekly
     // Boxing Day: Eden Rock and the Hangar are shut (hours.ts), so their weekly classes don't show
-    const boxing = await otherDays(['2026-12-26'], at('2026-12-20T12:00:00Z'));
+    const boxing = await providerDays(['2026-12-26'], at('2026-12-20T12:00:00Z'));
     expect(boxing.get('2026-12-26')!.slots.filter((s) => s.provider !== 'Midlothian Council')).toEqual([]);
     expect(edenSlots('2026-12-26').length).toBeGreaterThan(0); // they would without the closure (snapshot of Dec 2026)
     const snow = venueBySlug('midlothian-snowsports-centre')!.postId, hangar = venueBySlug('climbing-hangar-edinburgh')!.postId;
     const oriam = venueBySlug('oriam')!.postId;
     expect(days.get('2026-12-21')!.staleVenues).toEqual([snow, oriam]); // the slope and Oriam didn't answer
-    expect((await otherDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, oriam, hangar]);
+    expect((await providerDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, oriam, hangar]);
   });
 });
 
@@ -536,7 +542,7 @@ describe('the cron, through the Worker', () => {
     const DB = { prepare: () => ({ all: async () => ({ results: Object.entries(rows).map(([name, r]) => ({ name, fetched_at: r.fetched_at })) }) }) };
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
     const res = await worker.fetch(new Request('https://elfe.cc/_data/daily'), { DB } as never, ctx);
-    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z' });
+    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, snowCourses: null }); // every row the cron writes
     expect((await worker.fetch(new Request('https://elfe.cc/_data/daily'), {} as never, ctx)).status).toBe(503);
     vi.unstubAllGlobals();
   });
@@ -558,5 +564,70 @@ describe('the Climb page, end to end', () => {
     expect(page).toContain('Check with venue');
     expect(page).toMatch(/Squad[\s\S]*btn-cal--none/);
     expect(page).not.toContain('<span class="card__provider">'); // "The Climbing Hangar Edinburgh" already says who runs it
+  });
+});
+
+describe('provider registry', () => {
+  it('gives every other-provider venue exactly one registered provider, and only real venues', () => {
+    const other = venues.filter((v) => v.provider).map((v) => v.slug).sort();
+    const claimed = PROVIDERS.flatMap((p) => p.venues);
+    expect([...claimed].sort()).toEqual(other); // each once, none missing, none made up
+  });
+
+  it('names every provider on the Data sources page', () => {
+    const page = String(sourcesPage());
+    for (const p of PROVIDERS) expect(page, p.name).toContain(p.name);
+  });
+
+  it('keeps each provider within its declared cost on its longest path, cold', async () => {
+    for (const p of PROVIDERS) {
+      let n = 0;
+      const store = new Map<string, Response>();
+      const cache = { match: async (k: string) => { n++; return store.get(k)?.clone(); }, put: async (k: string, r: Response) => { n++; store.set(k, r.clone()); } } as unknown as Cache;
+      // every answer works and sets a cookie, so each live provider takes every step (cookie, list, data)
+      const fetch = vi.fn(async (u: RequestInfo | URL, init?: RequestInit) => {
+        n++;
+        const url = String(u);
+        const body = url.includes('legendonline') ? (init?.method ? timetable : '') : url.includes('/search/activities/') ? oriamActivities : url.includes('/availability/') ? oriamSessions : '';
+        return new Response(typeof body === 'string' ? body : JSON.stringify(body), { headers: { 'set-cookie': 'S=1; path=/' } });
+      }) as unknown as typeof globalThis.fetch;
+      const deps: Deps = { fetch, cache, now: () => new Date('2026-12-20T10:00:00Z'), venueIds: [] };
+      const r = await p.sessions(['2026-12-21'], deps, undefined);
+      expect(r.stale, p.name).toBe(false);
+      expect(n, p.name).toBeLessThanOrEqual(p.cost);
+    }
+    expect(providersCost(PROVIDERS)).toBe(10); // 4 + 5 + one daily read: what a page with every provider leaves room for
+  });
+
+  it('keeps each daily refresh within its declared cost, and each cron run within the free plan', async () => {
+    for (const cron of Object.keys(CRON_SOURCES)) expect(cronCost(cron), cron).toBeLessThanOrEqual(50);
+    const writes = { n: 0 };
+    const { db } = fakeDb();
+    const counted = { prepare: (sql: string) => { const s = db.prepare(sql); return { bind: (...a: unknown[]) => { const b = s.bind(...a); return { all: b.all, run: async () => { writes.n++; return b.run(); } }; } }; } } as unknown as D1Database;
+    for (const p of PROVIDERS.filter((x) => x.daily)) {
+      let n = 0;
+      writes.n = 0;
+      const fetch = vi.fn(async (u: RequestInfo | URL) => { n++; const url = String(u); return new Response(url.includes('theclimbinghangar') ? HANGAR : url.includes('/e/') ? EVENT : AGENDA); }) as unknown as typeof globalThis.fetch;
+      const deps: Deps = { fetch, cache: memCache(), now: () => new Date('2027-01-25T05:00:00Z'), venueIds: [], db: counted };
+      expect(await refreshDaily(deps, [p.daily!.row]), p.name).toEqual({ [p.daily!.row]: 'ok' });
+      expect(n + writes.n, p.name).toBeLessThanOrEqual(p.daily!.cost);
+    }
+  });
+
+  it('answers a calendar link from the session\'s own provider only', async () => {
+    const { default: worker } = await import('../src/worker');
+    const store = new Map<string, Response>();
+    let n = 0;
+    vi.stubGlobal('caches', { default: { match: async (k: string) => { n++; return store.get(String(k))?.clone(); }, put: async (k: string, r: Response) => { n++; store.set(String(k), r.clone()); } } });
+    vi.stubGlobal('fetch', vi.fn(async () => { n++; return new Response('down', { status: 503 }); }));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-20T10:00:00Z'));
+    const date = '2026-12-21';
+    const s = edenSlots(date)[0];
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    const res = await worker.fetch(new Request(`https://elfe.cc/cal/${date}/${s.venueId}/${s.id}.ics`), {} as never, ctx);
+    vi.useRealTimers(); vi.unstubAllGlobals();
+    expect(res.status).toBe(404); // Eden Rock's classes are "Check with venue": no calendar button
+    expect(n).toBe(0); // and finding that out asked nobody: not the ski slope, not Oriam
   });
 });

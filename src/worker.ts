@@ -8,7 +8,7 @@ import { aboutPage, homePage, notFoundPage, resultsArea, sourcesPage, venuesInde
 import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
 import { openRow } from './render/open';
-import { CRON_SOURCES, dailyAges, otherDays, otherLessons, refreshDaily } from './providers';
+import { CRON_SOURCES, dailyAges, otherLessons, providerDays, providerOf, refreshDaily } from './providers';
 import { slack } from './slack';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
@@ -165,8 +165,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     m = pathname.match(/^\/cal\/([^/]+)\/(\d+)\/([\w-]+)(\.ics|\/google|\/outlook|\/office)$/);
     if (m) {
       const venue = venueById(+m[2]);
-      if (!venue || !inHorizon(m[1], now)) return html(notFoundPage(), 404);
-      const slots = venue.provider ? (await otherDays([m[1]], deps)).get(m[1])!.slots : (await buildDay(m[1], deps, venue.postId)).slots;
+      const owner = venue?.provider ? providerOf(venue) : undefined; // ask only that provider: Eden Rock costs nothing, Oriam up to 5
+      if (!venue || !inHorizon(m[1], now) || (venue.provider && !owner)) return html(notFoundPage(), 404);
+      const slots = owner ? (await providerDays([m[1]], deps, [owner])).get(m[1])!.slots : (await buildDay(m[1], deps, venue.postId)).slots;
       const slot = slots.find((s) => s.id === m![3] && s.venueId === venue.postId);
       if (!slot || slot.closed || slot.ask) return html(notFoundPage(), 404); // no calendar button on these: nothing to look up
       if (m[4] === '/google') return Response.redirect(googleUrl(slot, venue), 302);

@@ -5,6 +5,7 @@
 import type { Slot } from '../types';
 import { londonLocalToUtcIso, realLocal } from '../normalise';
 import { venueBySlug } from '../venues';
+import type { Provider } from './provider';
 
 export interface TeamSession {
   slug: string;     // their own id, stable: the calendar route takes [\w-]
@@ -63,3 +64,9 @@ export function teamSlots(date: string, list: TeamSession[] = TEAMS): Slot[] {
       };
     });
 }
+
+/** Several clubs, one hand-kept list: the Data sources page lists them under "Team sports". */
+export const TEAM_SPORTS: Provider = {
+  name: 'Team sports', venues: [...new Set(TEAMS.map((t) => t.venue))], activities: ['team'], method: 'hand-kept', cost: 0,
+  sessions: async (dates) => ({ slots: dates.flatMap((d) => teamSlots(d)), stale: false }),
+};

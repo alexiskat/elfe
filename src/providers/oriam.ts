@@ -3,11 +3,13 @@
 // activity list, one for a week of sessions. No login. Classes only (fitness, walking football, pickleball, tennis
 // and squash coaching): court and pitch hire is ~900 slots a day, a different thing from a session.
 // Their comments on a class can carry staff contact details: never read, stored or shown.
-import { TIMEOUT_MS, UA, type Deps } from '../data';
+import type { Deps } from '../data';
+import { TIMEOUT_MS, UA } from '../upstream';
 import { addDays, londonDate } from '../time';
 import type { Slot } from '../types';
 import { venueBySlug } from '../venues';
 import { liveSlots } from './live';
+import type { Provider } from './provider';
 
 const BASE = 'https://oriam.gladstonego.cloud';
 export const ORIAM_BOOK = `${BASE}/book`;
@@ -104,3 +106,12 @@ export function oriamSlots(deps: Deps): Promise<{ slots: Slot[]; stale: boolean 
     return Array.isArray(raw) ? normaliseOriam(raw) : raw === null ? null : fail('not a list', WEEK);
   });
 }
+
+export const ORIAM: Provider = {
+  name: PROVIDER, venues: ['oriam'], activities: ['fitness'], method: 'live',
+  cost: 5, // cache read, cookie, activity list, the week, cache write (live.ts)
+  sessions: async (dates, deps) => {
+    const { slots, stale } = await oriamSlots(deps);
+    return { slots: slots.filter((s) => dates.includes(londonDate(new Date(s.start)))), stale };
+  },
+};

@@ -29,11 +29,16 @@ export function lessonsProblems(status: number, html: string): string[] {
   return problems;
 }
 
-/** Other providers' daily data (src/providers): each source stored, and within 48 h, so a cron that died is noticed. */
-export const DAILY = ['hangar', 'alien', 'snowCourses'];
+/**
+ * Other providers' daily data (src/providers): each row stored, and within 48 h, so a cron that died is noticed.
+ * The site lists every row its crons write (null if never stored), so a new daily provider is checked too.
+ */
 export function dailyProblems(ages: unknown, now: Date): string[] {
   if (!ages || typeof ages !== 'object') return ['no answer'];
-  return DAILY.flatMap((k) => {
+  if ('error' in ages) return [`no daily data: ${String((ages as { error: unknown }).error)}`];
+  const rows = Object.keys(ages);
+  if (!rows.length) return ['no daily rows listed'];
+  return rows.flatMap((k) => {
     const at = (ages as Record<string, unknown>)[k];
     if (typeof at !== 'string') return [`${k}: never refreshed (run the cron: docs/ci.md)`];
     const hours = (now.getTime() - Date.parse(at)) / 3_600_000;
