@@ -310,11 +310,17 @@ describe('Oriam', () => {
     expect(normaliseOriam([bad({ availability: {} })])[0]).toMatchObject({ spaces: null, ask: true }); // no figure: "Check with venue"
     const twoRooms = { ...row, locations: [row.locations[0], { ...row.locations[0], locationNameToDisplay: 'Studio 2' }] };
     expect(new Set(normaliseOriam([twoRooms]).map((s) => s.id)).size).toBe(2); // same class, same time, two rooms
+    expect(normaliseOriam([{ ...row, id: 'CL1/../x?.y z' }])[0].id).toMatch(/^oriam-CL1xyz-\d{12}$/); // calendar route: [\w-] only
   });
   it('asks only for classes, not hire, parties, staff-only or students-only activities', () => {
     expect(new Set(oriamActivities.filter((a) => classIds(oriamActivities).includes(a.id)).map((a) => a.name)))
       .toEqual(new Set(['Walking Football', 'Les Mills Body Pump', 'Pickleball Drop-In']));
     expect(classIds(null)).toEqual([]);
+    const many = Array.from({ length: 400 }, (_, i) => ({ id: `C${i}`, name: 'Yoga', description: '' }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(classIds(many)).toHaveLength(150); // the sessions URL stays short
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
   it('gets the anonymous cookie, then the activity list and a week of classes with it: 3 fetches cold, none warm', async () => {
     const urls: string[] = [];

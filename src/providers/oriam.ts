@@ -16,6 +16,7 @@ const KEY = 'https://elfe.cc/_oriam';
 const HEADERS = { 'x-use-sso': '1', accept: 'application/json' }; // what their own page sends
 // shortcut: hire and staff-only activities picked out by name, so their week stays ~50 KB; a renamed one only makes it bigger
 const NOT_CLASS = /Pay & Play|1:1|Box League|Party|Active Rez|COACHES ONLY/i;
+const MAX_IDS = 150; // one URL; 51 in Dec 2026
 
 async function get(deps: Deps, path: string, cookie?: string): Promise<Response | null> {
   const ctrl = new AbortController();
@@ -45,9 +46,12 @@ const iso = (v: unknown) => {
 
 /** The ids of their web-bookable activities that are classes, from their activity list. */
 export function classIds(raw: unknown): string[] {
-  return (Array.isArray(raw) ? raw : []).map(obj)
+  const ids = (Array.isArray(raw) ? raw : []).map(obj)
     .filter((a) => str(a.id) && !NOT_CLASS.test(`${str(a.name)} ${str(a.description)}`))
     .map((a) => str(a.id));
+  // shortcut: past MAX_IDS the rest are left out (so the request URL stays short); split into two requests if it's ever hit
+  if (ids.length > MAX_IDS) console.warn(`elfe: Oriam lists ${ids.length} classes; asking for ${MAX_IDS}`);
+  return ids.slice(0, MAX_IDS);
 }
 
 /** Their sessions → elfe's. Untrusted: a malformed row is skipped. */
@@ -55,7 +59,7 @@ export function normaliseOriam(raw: unknown): Slot[] {
   const v = venueBySlug('oriam')!;
   const out: Slot[] = [];
   for (const a of (Array.isArray(raw) ? raw : []).map(obj)) {
-    const id = str(a.id), title = str(a.name);
+    const id = str(a.id).replace(/[^\w-]/g, ''), title = str(a.name); // id: into a calendar path, [\w-] only
     if (a.typeInd !== 'class' || !id || !title) continue;
     const cap = num(obj(a.capacity).maxInCentreBookees);
     for (const [room, l] of (Array.isArray(a.locations) ? a.locations : []).map(obj).entries()) {
