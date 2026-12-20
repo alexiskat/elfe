@@ -9,6 +9,7 @@ import { CRON_SOURCES, otherDays, otherLessons, refreshDaily } from '../src/prov
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
 import { openRow } from '../src/render/open';
 import { venueBySlug } from '../src/venues';
+import { realLocal } from '../src/normalise';
 import { fetchPlan, parseView, serverDayCount } from '../src/view';
 import timetable from './fixtures/snow-timetable.json';
 import courses from './fixtures/snow-courses.json';
@@ -44,6 +45,13 @@ it('has festive closures for the climbing walls', () => {
   for (const slug of ['climbing-hangar-edinburgh', 'eden-rock-edinburgh']) for (const d of ['2026-12-25', '2026-12-26', '2027-01-01']) expect(at(slug, d)).toEqual([]);
 });
 
+it('realLocal accepts only real local times', () => {
+  expect(realLocal('2026-12-25 10:00')).toBe(true);
+  expect(realLocal('2026-12-25T23:59:59')).toBe(true);
+  expect(realLocal('2028-02-29 10:00')).toBe(true);
+  for (const bad of ['2026-02-31 10:00', '2027-02-29 10:00', '2026-12-25 24:00', '2026-13-01 10:00', '2026-12-25', 'soon']) expect(realLocal(bad), bad).toBe(false);
+});
+
 describe('Alien Rock (Bookwhen)', () => {
   it('reads the agenda: code, title, London date and start', () => {
     expect(parseAgenda(AGENDA)).toEqual([
@@ -52,6 +60,8 @@ describe('Alien Rock (Bookwhen)', () => {
     ]);
     expect(parseAgenda('<table id="agenda_list"></table>')).toEqual([]); // no events: a real answer
     expect(parseAgenda('<html>maintenance</html>')).toBeNull();
+    const broken = AGENDA.replace(/(data-event="ev-sttl2[^>]*>[\s\S]*?)class="summary"/, '$1class="other"');
+    expect(parseAgenda(broken)!.map((e) => [e.code, e.title])).toEqual([['ev-slevk-20270129193000', '#3 January & more']]);
   });
   it('reads an event: end time, which wall, spaces from its header only', () => {
     expect(parseEvent(EVENT)).toEqual({ end: '19:00', venue: 'alien-bloc', spaces: 96 });

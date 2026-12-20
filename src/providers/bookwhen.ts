@@ -26,9 +26,10 @@ const text = (s: string) => s.replace(/<[^>]*>/g, ' ').replace(/&(#39|[a-z]+);/g
 export function parseAgenda(page: string): Omit<BookwhenEvent, 'end' | 'venue' | 'spaces'>[] | null {
   if (!page.includes('data-hook="agenda_list_item"')) return page.includes('agenda_list') ? [] : null;
   const out = [];
-  for (const m of page.matchAll(/data-event="(ev-[a-z0-9]+-(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\d{2})"[\s\S]*?class="summary">([\s\S]*?)<\/td>/g)) {
-    const title = text(m[7]);
-    if (title) out.push({ code: m[1], title, date: `${m[2]}-${m[3]}-${m[4]}`, start: `${m[5]}:${m[6]}` });
+  for (const row of page.split('data-hook="agenda_list_item"').slice(1)) { // one row each, so a broken row can't borrow the next one's title
+    const m = row.match(/^[^>]*data-event="(ev-[a-z0-9]+-(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\d{2})"[\s\S]*?class="summary">([\s\S]*?)<\/td>/);
+    const title = m ? text(m[7]) : '';
+    if (m && title) out.push({ code: m[1], title, date: `${m[2]}-${m[3]}-${m[4]}`, start: `${m[5]}:${m[6]}` });
   }
   return out;
 }

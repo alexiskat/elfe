@@ -14,7 +14,9 @@ const londonParts = new Intl.DateTimeFormat('en-GB', {
 
 /** "YYYY-MM-DD HH:MM:SS" in Europe/London → ISO UTC. */
 /** A real local time, "YYYY-MM-DD HH:MM[:SS]" (or with T): londonLocalToUtcIso throws on anything else, so check upstream values first. */
-export const realLocal = (s: string) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])[ T]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(s);
+export const realLocal = (s: string) =>
+  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])[ T]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(s)
+  && new Date(s.slice(0, 10) + 'T00:00:00Z').toISOString().slice(0, 10) === s.slice(0, 10); // 31 Feb would roll over to March
 
 export function londonLocalToUtcIso(local: string): string {
   const asUtc = Date.parse(local.replace(' ', 'T') + 'Z');
