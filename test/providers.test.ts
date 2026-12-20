@@ -346,6 +346,14 @@ describe('Oriam', () => {
     t += 11 * 60_000; up = false;
     expect(await oriamSlots(deps)).toMatchObject({ stale: true, slots: { length: 3 } });
   });
+  it('takes a list with no classes as an empty week, not an outage', async () => {
+    const fetch = vi.fn(async (u: RequestInfo | URL) => String(u).endsWith('/anonymous')
+      ? new Response('', { headers: { 'set-cookie': 'Jwt=abc' } })
+      : new Response(JSON.stringify(oriamActivities.filter((a) => a.name.includes('Pay & Play'))))) as unknown as typeof globalThis.fetch;
+    const deps: Deps = { fetch, cache: memCache(), now: () => new Date('2026-12-20T10:00:00Z'), venueIds: [] };
+    expect(await oriamSlots(deps)).toEqual({ slots: [], stale: false });
+    expect(fetch).toHaveBeenCalledTimes(2); // no week asked for
+  });
 });
 
 describe('snowSlots', () => {

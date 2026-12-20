@@ -87,8 +87,10 @@ export function oriamSlots(deps: Deps): Promise<{ slots: Slot[]; stale: boolean 
     const anon = await get(deps, '/api/samlauthentication/anonymous');
     const cookie = anon?.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
     if (!cookie) return null;
-    const ids = classIds(await json(await get(deps, '/api/search/activities/?siteIds=ORIAM&webBookableOnly=true', cookie)));
-    if (!ids.length) return null;
+    const list = await json(await get(deps, '/api/search/activities/?siteIds=ORIAM&webBookableOnly=true', cookie));
+    if (!Array.isArray(list)) return null;
+    const ids = classIds(list);
+    if (!ids.length) return []; // no classes on (a holiday break): an answer, not an outage
     const today = londonDate(deps.now());
     const raw = await json(await get(deps, `/api/availability/V2/sessions?webBookableOnly=true&siteIds=ORIAM&activityIds=${ids.map(encodeURIComponent).join(',')}`
       // from the day before in UTC: in summer a London 00:30 class is 23:30 UTC the day before (otherDays sorts by London date)
