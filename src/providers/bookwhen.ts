@@ -3,7 +3,7 @@
 // Read by the daily cron (index.ts): the agenda, then the events of the next 8 days. Their weekly courses
 // aren't published anywhere: booked by phone.
 import type { Slot } from '../types';
-import { londonLocalToUtcIso } from '../normalise';
+import { londonLocalToUtcIso, realLocal } from '../normalise';
 import { venueBySlug } from '../venues';
 
 export const BOOKWHEN = 'https://bookwhen.com/alienbookings';
@@ -50,7 +50,7 @@ export function parseEvent(page: string): Pick<BookwhenEvent, 'end' | 'venue' | 
 
 /** One date's events as sessions. Spaces are a day old at most, so they show as "Check with venue". */
 export function bookwhenSlots(events: BookwhenEvent[], date: string): Slot[] {
-  return events.filter((e) => e.date === date).map((e) => {
+  return events.filter((e) => e.date === date && realLocal(`${date} ${e.start}`) && realLocal(`${date} ${e.end}`)).map((e) => {
     const v = venueBySlug(e.venue)!;
     return {
       id: e.code, title: e.title, group: 'Climbing', venueId: v.postId, venueName: v.name, room: '',

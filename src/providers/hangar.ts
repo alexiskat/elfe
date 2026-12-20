@@ -2,7 +2,7 @@
 // It changes rarely ("our standard monthly timetable"), so the daily cron reads it once (index.ts) and each
 // request turns the weekly pattern into dated sessions. Spaces aren't published: every session is "Check with venue".
 import type { Slot } from '../types';
-import { londonLocalToUtcIso } from '../normalise';
+import { londonLocalToUtcIso, realLocal } from '../normalise';
 import { venueBySlug } from '../venues';
 
 export const HANGAR_URL = 'https://www.theclimbinghangar.com/locations/edinburgh';
@@ -54,7 +54,7 @@ export function hangarSlots(week: WeeklySession[], date: string): Slot[] {
   const d = new Date(date + 'T00:00:00Z');
   const v = venue();
   return week
-    .filter((w) => w.day === d.getUTCDay() && (!w.firstOfMonth || d.getUTCDate() <= 7))
+    .filter((w) => w.day === d.getUTCDay() && (!w.firstOfMonth || d.getUTCDate() <= 7) && realLocal(`${date} ${w.start}`) && realLocal(`${date} ${w.end}`))
     .map((w) => ({
       id: `tch-${w.start.replace(':', '')}-${w.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       title: w.title, group: 'Climbing', venueId: v.postId, venueName: v.name, room: '',

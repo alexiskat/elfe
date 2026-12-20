@@ -5,7 +5,7 @@
 // Instructor names come in both: never read, stored or shown.
 import type { Lesson } from '../coaching';
 import { readCache, TIMEOUT_MS, UA, writeCache, type Deps } from '../data';
-import { londonLocalToUtcIso } from '../normalise';
+import { londonLocalToUtcIso, realLocal } from '../normalise';
 import { addDays, formatDay, londonDate } from '../time';
 import type { Slot } from '../types';
 import { venueBySlug } from '../venues';
@@ -48,7 +48,6 @@ async function post(deps: Deps, cookie: string, path: string, form: Record<strin
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-const LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 const KIDS_MONTHS = 16 * 12;
 
 /** Their timetable rows → sessions. Untrusted: a malformed row is skipped. */
@@ -59,7 +58,7 @@ export function normaliseSnow(raw: unknown): Slot[] {
   for (const r of rows) {
     if (!r || typeof r !== 'object') continue;
     const id = num(r.ResourceScheduleId), title = str(r.ActivityName), start = str(r.start), end = str(r.end);
-    if (id === null || !title || !LOCAL.test(start) || !LOCAL.test(end)) continue;
+    if (id === null || !title || !realLocal(start) || !realLocal(end)) continue;
     const spaces = num(r.AvailableSlots), cap = num(r.Capacity), ageEnd = num(r.AgeEnd);
     const kids = ageEnd !== null && ageEnd > 0 && ageEnd < KIDS_MONTHS;
     out.push({
@@ -120,7 +119,7 @@ export function normaliseCourses(raw: unknown): Lesson[] {
     if (!c || typeof c !== 'object' || str(c.Location) !== 'Snowsports') continue; // their location filter lets other centres through
     const id = num(c.Id), name = str(c.Name), next = str(c.NextSessionStartDate), dur = num(c.SessionDurationMins);
     const days = Array.isArray(c.DaysOfWeek) ? c.DaysOfWeek.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6) : [];
-    if (id === null || !name || !LOCAL.test(next) || dur === null || dur <= 0 || !days.length) continue;
+    if (id === null || !name || !realLocal(next) || dur === null || dur <= 0 || !days.length) continue;
     const startMins = +next.slice(11, 13) * 60 + +next.slice(14, 16);
     const total = num(c.TotalCapacity), left = num(c.AvailableCapacity), sessions = num(c.RemainingSessions);
     out.push({
@@ -137,7 +136,7 @@ export function normaliseCourses(raw: unknown): Lesson[] {
   return out;
 }
 
-const PAGE = 20, MAX_PAGES = 40;
+const PAGE = 20, MAX_PAGES = 30; // ~22 pages in Dec 2026; 30 keeps the whole daily cron under 50 subrequests (index.ts)
 
 /** Every snowsports course, for the daily cron. null on any failure, so the last good copy stays. ~1 + 22 fetches. */
 export async function fetchCourses(deps: Deps): Promise<Lesson[] | null> {

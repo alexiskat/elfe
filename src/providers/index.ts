@@ -72,8 +72,8 @@ async function fetchAlien(deps: Deps): Promise<BookwhenEvent[] | null> {
 
 /**
  * The daily cron: refetch the slow providers and store what parsed. A failure keeps the last good copy, and
- * one provider failing doesn't stop the others. ≤ ~37 subrequests (1 Hangar page, 1 + ~22 for ski courses,
- * 1 + at most 12 for Alien Rock's events).
+ * one provider failing doesn't stop the others. At most 48 subrequests: 1 Hangar page, 1 + 30 for ski
+ * courses (~22 today), 1 + 12 for Alien Rock's events, and 3 database writes.
  */
 export async function refreshDaily(deps: Deps): Promise<Record<string, 'ok' | 'failed'>> {
   if (!deps.db) return {};

@@ -58,6 +58,7 @@ describe('Alien Rock (Bookwhen)', () => {
     expect(full.book).toBeUndefined();
     expect(full.spaces).toBe(0);
     expect(full.ask).toBeUndefined();
+    expect(bookwhenSlots([{ ...e, end: '25:00' }], '2027-01-29')).toEqual([]); // "13pm", say: skipped, not a crash
   });
 });
 
@@ -99,11 +100,15 @@ describe('Eden Rock (Wix snapshot)', () => {
     expect(edenSlots('2026-12-28', [c])).toEqual([]); // a Monday off their list (Christmas)
     expect(edenSlots('2026-12-28', [{ ...c, dates: undefined }])).toHaveLength(1);
     expect(edenSlots('2027-02-15', [{ ...c, dates: undefined }])).toEqual([]); // after the series
+    expect(edenSlots('2027-01-04', [{ ...c, end: '25:00' }])).toEqual([]);
   });
 });
 
 describe('Climbing Hangar', () => {
   const week = parseHangar(HANGAR)!;
+  it('skips a stored session whose time is not a real time', () => {
+    expect(hangarSlots([{ day: 1, title: 'Bad', start: '99:00', end: '19:00', kids: false }], '2026-12-21')).toEqual([]);
+  });
   it('reads the weekly sessions, their day, time and whether they are for kids', () => {
     expect(week).toEqual([
       { day: 1, title: 'Squad', start: '17:00', end: '19:00', kids: true },
@@ -152,6 +157,8 @@ describe('Midlothian Snowsports timetable', () => {
   it('skips malformed rows and survives junk', () => {
     expect(normaliseSnow({ Results: [{ ResourceScheduleId: 1, ActivityName: 'x', start: 'soon', end: 'later' }, null] })).toEqual([]);
     expect(normaliseSnow(null)).toEqual([]);
+    // digits that aren't a time would throw in the UTC conversion and take every page down
+    expect(normaliseSnow({ Results: [{ ...timetable.Results[0], start: '2026-12-25T99:00:00' }, { ...timetable.Results[0], end: '2026-13-01T10:00' }] })).toEqual([]);
   });
 });
 
