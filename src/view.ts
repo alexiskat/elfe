@@ -5,7 +5,7 @@ import { londonMinutes, weekDays, windowDates } from './time';
 import { venueBySlug, venues } from './venues';
 import type { Slot, Venue, WindowName } from './types';
 
-export const WHATS = ['swim', 'gym', 'fitness', 'climb', 'snow', 'golf'] as const;
+export const WHATS = ['swim', 'gym', 'fitness', 'team', 'climb', 'snow', 'golf'] as const;
 export type What = (typeof WHATS)[number];
 export interface View {
   days: string[];      // YYYY-MM-DD, in date order, within the next 7 days
@@ -105,18 +105,18 @@ export function matchSlot(s: Slot, v: View): boolean {
 // Free plan: 50 subrequests per request, and every Cache API read/write counts as one too.
 // main = Edinburgh Leisure's 17 leisure venues, cached together as one day. Golf courses are only fetched when golf is picked.
 // A few picked venues are fetched one by one; more than that costs the same as `main`.
-// others = other providers (climbing walls, the ski slope, Oriam): one read for the whole request, not per day (src/providers).
+// others = other providers (climbing walls, the ski slope, Oriam, team sports): one read for the whole request, not per day (src/providers).
 const FEW = 5;
 const CALL_BUDGET = 48;
 const ID_COST = 4; // one venue's day: read the all-venues day, read its own, fetch, write
 export const OTHERS_COST = 10; // ski slope: cache read, 2 fetches, cache write; Oriam: the same with 3 fetches; daily data: 1 database read
 export const MAIN_VENUES = venues.filter((x) => !x.golf && !x.provider);
 export interface FetchPlan { main: boolean; ids: number[]; others: boolean }
-const OTHER_WHATS: What[] = ['climb', 'snow', 'fitness']; // fitness: Oriam's classes
+const OTHER_WHATS: What[] = ['climb', 'snow', 'fitness', 'team']; // fitness: Oriam's classes
 
 export function fetchPlan(v: View): FetchPlan {
   const golf = v.what.includes('golf');
-  const el = !v.what.length || v.what.some((w) => w !== 'golf' && w !== 'snow'); // Ratho's climbing is Edinburgh Leisure's
+  const el = !v.what.length || v.what.some((w) => w !== 'golf' && w !== 'snow' && w !== 'team'); // Ratho's climbing is Edinburgh Leisure's
   const wanted = (x: Venue) => !x.provider && (x.golf ? golf : el);
   const others = (!v.what.length || v.what.some((w) => OTHER_WHATS.includes(w))) && (!v.venues.length || v.venues.some((x) => x.provider));
   if (v.venues.length && v.venues.length <= FEW) return { main: false, ids: v.venues.filter(wanted).map((x) => x.postId), others };

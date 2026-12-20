@@ -12,6 +12,7 @@
  "drumbrae-leisure-centre": ["1", "17", "21", "26"],
  "eden-rock-edinburgh": ["37", "37A"],
  "glenogle-swim-centre": ["24", "29", "36"],
+ "goldenacre": ["8", "9", "14", "21", "23", "27"],
  "gracemount-leisure-centre": ["7", "11", "18", "28", "31", "37A"],
  "kirkliston-leisure-centre": ["16", "71"],
  "leith-victoria-swim-centre": ["7", "10", "14", "16", "17", "21", "25", "35", "36", "49", "Tram"],
@@ -24,6 +25,8 @@
  "royal-commonwealth-pool": ["2", "3", "5", "7", "8", "14", "18", "29", "30", "31", "33", "37", "47", "47B", "49"],
  "silverknowes-golf-course": ["16", "27", "29", "37"],
  "trinity-academy-sports-campus": ["7", "11", "14", "21"],
+ "tynecastle-park": ["1", "2", "3", "4", "22", "22A", "25", "33", "34", "35", "38", "44", "Tram"],
  "warrender-swim-centre": ["5", "9", "24"],
- "wester-hailes-high-school": ["3", "18", "20", "21", "30", "33"]
+ "wester-hailes-high-school": ["3", "18", "20", "21", "30", "33"],
+ "world-of-football-corn-exchange": ["4", "20", "22", "22A", "34", "35", "44"]
 }

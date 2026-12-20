@@ -15,7 +15,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 
 - Data is fetched only when someone is looking, so what you see is at most about 10 minutes old.
 - No cookies, no accounts and no personal data: click counts are one daily total per button.
-- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable and Oriam's classes are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable and Alien Rock's events (Bookwhen) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
+- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable and Oriam's classes are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable and Alien Rock's events (Bookwhen) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`, and team sports that only publish a weekly slot on a web page in `src/providers/teams.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
 - Lessons & coaching (`/lessons`) come from a different system, their Course Pro booking site: one public request (`/api/booking/all-classes`) lists every termly class with its weekday, time and spaces, cached 5 minutes. If it fails, the last good copy (up to a day old) is shown as stale.
 
 | Path | Role |
@@ -24,7 +24,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 | `src/data.ts` | Fetches and caches the upstream timetable per venue and day |
 | `src/slack.ts` | Posts an alert to Slack #elfe when a daily refresh fails (secret `SLACK_WEBHOOK_URL`, [ci.md](ci.md)) |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
-| `src/providers/` | Other providers: `live.ts` (10-minute cache for live timetables), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `index.ts` (daily cron and reads) |
+| `src/providers/` | Other providers: `live.ts` (10-minute cache for live timetables), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `teams.ts` (hand-kept weekly team sessions), `index.ts` (daily cron and reads) |
 | `src/render/open.ts` | The "Turn up while open" row: hours-only venues above a day's sessions |
 | `src/venues-other.json` | Other providers' venues, hand-kept (ids from 900001) |
 | `src/coaching.ts` | Fetches and caches coaching classes from Course Pro and turns them into lessons (sport, age group, day, time, spaces); drops teacher data |
