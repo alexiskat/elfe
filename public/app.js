@@ -164,7 +164,14 @@ document.addEventListener('click', (e) => {
 
 /* Days past the server's per-request budget arrive as placeholders: load each one as its own request. */
 let token = 0;
-const EMPTY = '<div class="empty"><p>Nothing matches. Even the lifeguards are bored.</p><p>Try another day, a wider time, or <a href="/today">everything today</a>.</p></div>';
+// The server's line for this view ("No team sports this weekend."), as text: it carries names from upstream.
+const empty = () => {
+  const d = document.createElement('div');
+  d.className = 'empty';
+  d.innerHTML = '<p></p><p>Try another day, a wider time, or <a href="/today">everything today</a>.</p>';
+  d.firstChild.textContent = $('#results')?.dataset.empty || 'Nothing matches.';
+  return d;
+};
 
 async function fillPending(t) {
   await Promise.all($$('#results .day--pending').map(async (slot) => {
@@ -188,7 +195,7 @@ async function fillPending(t) {
   const n = $$('#results li.card').length;
   const count = $('[data-count]');
   if (count?.textContent === '…') count.textContent = String(n);
-  if (!n && !$('#results .day, #results .empty')) $('#results')?.insertAdjacentHTML('beforeend', EMPTY);
+  if (!n && !$('#results .day, #results .empty')) $('#results')?.append(empty());
   apply();
 }
 
