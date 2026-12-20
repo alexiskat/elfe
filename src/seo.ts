@@ -1,5 +1,5 @@
 // What search engines and AI assistants read: robots.txt, sitemap.xml, llms.txt and the home page's JSON-LD.
-import { CHIP_CATS } from './filter';
+import { CHIP_CATS } from './activities';
 import { SITE } from './render/layout';
 import { londonDate } from './time';
 import { venues } from './venues';

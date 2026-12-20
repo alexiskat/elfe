@@ -1,15 +1,11 @@
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
-import { CHIP_CATS } from '../filter';
+import { CHIP_CATS, CHIP_ICON, CHIP_LABEL, type Chip } from '../activities';
 import { calPath } from '../ics';
 import { formatDay, formatTime, londonMinutes } from '../time';
 import { BUS, venueById } from '../venues';
-import type { Chip, DayData, Slot } from '../types';
+import type { DayData, Slot } from '../types';
 
-export const CHIP_LABEL: Record<Chip, string> = { swim: 'Swim', fitness: 'Fitness', gym: 'Gym', team: 'Team sports', climb: 'Climb', snow: 'Snow', golf: 'Golf', kids: 'Kids' };
-export const CHIP_ICON: Record<Chip, Raw> = {
-  swim: raw(icons.waves), fitness: raw(icons.activity), gym: raw(icons.dumbbell), team: raw(icons.football), climb: raw(icons.mountain), snow: raw(icons.snowflake), golf: raw(icons.flag), kids: raw(icons.baby),
-};
 
 const LOW = 3; // "3 spaces left" or fewer shows as a warning badge
 
