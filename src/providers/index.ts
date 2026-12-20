@@ -19,6 +19,7 @@ import { HANGAR } from './hangar';
 import { HOURS, hoursOn } from './hours';
 import { ORIAM } from './oriam';
 import type { DailyRefresh, Provider } from './provider';
+import { ESC_COURSES } from './esc';
 import { SNOW, SNOW_COURSES, upcomingCourses } from './snow';
 import { TEAM_SPORTS } from './teams';
 
@@ -29,7 +30,7 @@ const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read
 
 /** What the daily cron refreshes: registered providers' rows, and ski courses for /lessons. */
-const JOBS: DailyRefresh<unknown>[] = [...PROVIDERS.flatMap((p) => (p.daily ? [p.daily] : [])), SNOW_COURSES];
+const JOBS: DailyRefresh<unknown>[] = [...PROVIDERS.flatMap((p) => (p.daily ? [p.daily] : [])), SNOW_COURSES, ESC_COURSES];
 
 interface Daily { fetchedAt: string; body: unknown }
 
@@ -120,6 +121,9 @@ export async function providerDays(dates: string[], deps: Deps, providers: Provi
 
 /** Ski and snowboard courses for /lessons, from the daily copy. */
 export async function otherLessons(deps: Deps): Promise<Lesson[]> {
-  const { snowCourses } = await readDaily(deps.db, [SNOW_COURSES.row]);
-  return upcomingCourses((snowCourses?.body as Lesson[] | undefined) ?? [], londonDate(deps.now()));
+  const rows = await readDaily(deps.db, [SNOW_COURSES.row, ESC_COURSES.row]);
+  const today = londonDate(deps.now());
+  const body = (row: string) => (rows[row]?.body as Lesson[] | undefined) ?? [];
+  // Ski courses repeat one course per start date, so keep the next of each; padel groups at the same time are separate groups.
+  return [...upcomingCourses(body(SNOW_COURSES.row), today), ...body(ESC_COURSES.row).filter((l) => !!l.starts && l.starts >= today)];
 }
