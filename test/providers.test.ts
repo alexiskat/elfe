@@ -7,12 +7,15 @@ import { cleanTitle, forKids, parseEden, type EdenClass } from '../scripts/eden'
 import { HOURS, hoursOn, openDuring, parseRanges } from '../src/providers/hours';
 import { CRON_SOURCES, otherDays, otherLessons, refreshDaily } from '../src/providers';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
+import { classIds, normaliseOriam, ORIAM_BOOK, oriamSlots } from '../src/providers/oriam';
 import { openRow } from '../src/render/open';
 import { venueBySlug } from '../src/venues';
 import { realLocal } from '../src/normalise';
 import { fetchPlan, parseView, serverDayCount } from '../src/view';
 import timetable from './fixtures/snow-timetable.json';
 import courses from './fixtures/snow-courses.json';
+import oriamSessions from './fixtures/oriam-sessions.json';
+import oriamActivities from './fixtures/oriam-activities.json';
 
 // The Hangar's page, cut down to the shape parseHangar reads: an event-type filter and seven day tabs, Monday first.
 const ev = (kind: string, title: string, time: string, about = 'A session.') =>
@@ -288,6 +291,71 @@ const memCache = () => {
 
 afterEach(() => vi.useRealTimers());
 
+describe('Oriam', () => {
+  it('keeps classes only, with spaces, room and Book, and no Book when full', () => {
+    const slots = normaliseOriam(oriamSessions);
+    expect(slots.map((s) => s.title)).toEqual(['Walking Football', 'Les Mills Body Pump', 'Pickleball Drop-In']); // not the pitch hire
+    expect(slots[0]).toMatchObject({ spaces: 0, capacity: 28, book: undefined, room: 'Academy Synthetic 1', provider: 'Oriam', cats: ['fitness-classes'] });
+    expect(slots[0].start).toBe('2026-12-21T12:30:00.000Z');
+    expect(slots[0].id).toBe('oriam-ORI1ASYN1230826-202612211230'); // stable, and fits the calendar route
+    expect(slots[0].end).toBe('2026-12-21T13:30:00.000Z'); // their 13:29:59, to the minute
+    expect(slots[1]).toMatchObject({ book: ORIAM_BOOK, venueId: venueBySlug('oriam')!.postId });
+    expect(slots[1].spaces).toBeGreaterThan(0);
+  });
+  it('skips malformed rows and times', () => {
+    const row = oriamSessions[1];
+    const bad = (s: object) => ({ ...row, locations: [{ ...row.locations[0], slots: [{ ...row.locations[0].slots[0], ...s }] }] });
+    expect(normaliseOriam([bad({ startTime: '2026-12-21T99:00:00Z' }), bad({ endTime: 'later' }), bad({ endTime: row.locations[0].slots[0].startTime }), null, { typeInd: 'class' }])).toEqual([]);
+    expect(normaliseOriam({ not: 'a list' })).toEqual([]);
+    expect(normaliseOriam([bad({ availability: {} })])[0]).toMatchObject({ spaces: null, ask: true }); // no figure: "Check with venue"
+    const twoRooms = { ...row, locations: [row.locations[0], { ...row.locations[0], locationNameToDisplay: 'Studio 2' }] };
+    expect(new Set(normaliseOriam([twoRooms]).map((s) => s.id)).size).toBe(2); // same class, same time, two rooms
+    expect(normaliseOriam([{ ...row, id: 'CL1/../x?.y z' }])[0].id).toMatch(/^oriam-CL1xyz-\d{12}$/); // calendar route: [\w-] only
+  });
+  it('asks only for classes, not hire, parties, staff-only or students-only activities', () => {
+    expect(new Set(oriamActivities.filter((a) => classIds(oriamActivities).includes(a.id)).map((a) => a.name)))
+      .toEqual(new Set(['Walking Football', 'Les Mills Body Pump', 'Pickleball Drop-In']));
+    expect(classIds(null)).toEqual([]);
+    const many = Array.from({ length: 400 }, (_, i) => ({ id: `C${i}`, name: 'Yoga', description: '' }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(classIds(many)).toHaveLength(150); // the sessions URL stays short
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+  it('gets the anonymous cookie, then the activity list and a week of classes with it: 3 fetches cold, none warm', async () => {
+    const urls: string[] = [];
+    let up = true;
+    const fetch = vi.fn(async (u: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(u);
+      urls.push(url);
+      if (!up) return new Response('down', { status: 503 });
+      const h = init!.headers as Record<string, string>;
+      expect(h['x-use-sso']).toBe('1');
+      if (url.endsWith('/anonymous')) return new Response('', { headers: { 'set-cookie': 'Jwt=abc; path=/; secure; httponly' } });
+      expect(h.cookie).toBe('Jwt=abc');
+      return new Response(JSON.stringify(url.includes('/search/activities/') ? oriamActivities : oriamSessions));
+    }) as unknown as typeof globalThis.fetch;
+    let t = Date.parse('2026-12-20T10:00:00Z');
+    const deps: Deps = { fetch, cache: memCache(), now: () => new Date(t), venueIds: [] };
+    expect((await oriamSlots(deps)).slots).toHaveLength(3);
+    expect(urls).toHaveLength(3);
+    expect(urls[2]).toContain('dateFrom=2026-12-19T23:00:00.000Z&dateTo=2026-12-27T23:59:59.999Z'); // London midnight in BST is 23:00 UTC
+    expect(urls[2]).not.toContain('PIT5AS'); // pitch hire isn't asked for
+    expect(await oriamSlots(deps)).toMatchObject({ stale: false });
+    expect(urls).toHaveLength(3);
+    t += 11 * 60_000; up = false;
+    expect(await oriamSlots(deps)).toMatchObject({ stale: true, slots: { length: 3 } });
+  });
+  it('takes a list with no classes as an empty week, not an outage', async () => {
+    const fetch = vi.fn(async (u: RequestInfo | URL) => String(u).endsWith('/anonymous')
+      ? new Response('', { headers: { 'set-cookie': 'Jwt=abc' } })
+      : new Response(JSON.stringify(oriamActivities.filter((a) => a.name.includes('Pay & Play'))))) as unknown as typeof globalThis.fetch;
+    const deps: Deps = { fetch, cache: memCache(), now: () => new Date('2026-12-20T10:00:00Z'), venueIds: [] };
+    expect(await oriamSlots(deps)).toEqual({ slots: [], stale: false });
+    expect(fetch).toHaveBeenCalledTimes(2); // no week asked for
+  });
+});
+
 describe('snowSlots', () => {
   it('costs a cookie GET and one POST cold, nothing but a cache read warm, and keeps the last good copy on failure', async () => {
     let calls = 0, up = true;
@@ -372,8 +440,9 @@ describe('daily refresh and reads', () => {
     expect(boxing.get('2026-12-26')!.slots.filter((s) => s.provider !== 'Midlothian Council')).toEqual([]);
     expect(edenSlots('2026-12-26').length).toBeGreaterThan(0); // they would without the closure (snapshot of Dec 2026)
     const snow = venueBySlug('midlothian-snowsports-centre')!.postId, hangar = venueBySlug('climbing-hangar-edinburgh')!.postId;
-    expect(days.get('2026-12-21')!.staleVenues).toEqual([snow]); // the slope didn't answer
-    expect((await otherDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, hangar]);
+    const oriam = venueBySlug('oriam')!.postId;
+    expect(days.get('2026-12-21')!.staleVenues).toEqual([snow, oriam]); // the slope and Oriam didn't answer
+    expect((await otherDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, oriam, hangar]);
   });
 });
 

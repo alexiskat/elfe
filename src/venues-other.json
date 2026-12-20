@@ -58,5 +58,17 @@
   "lng": -3.201925,
   "url": "https://www.midlothian.gov.uk/info/200281/snowsports_centre",
   "provider": "Midlothian Council"
+ },
+ {
+  "postId": 900006,
+  "code": "ORI",
+  "name": "Oriam",
+  "slug": "oriam",
+  "address": "Heriot-Watt University, Riccarton",
+  "postcode": "EH14 4AS",
+  "lat": 55.909255,
+  "lng": -3.315767,
+  "url": "https://oriamscotland.com/",
+  "provider": "Oriam"
  }
 ]

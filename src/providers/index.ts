@@ -1,5 +1,6 @@
 // Providers other than Edinburgh Leisure. Each picks how its data stays fresh (docs/adr/0001):
-// - live spaces, cached 10 minutes and refreshed when someone looks: the ski slope's timetable (snow.ts)
+// - live spaces, cached 10 minutes and refreshed when someone looks (live.ts): the ski slope's timetable (snow.ts),
+//   Oriam's classes (oriam.ts)
 // - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
 //   Alien Rock's events (bookwhen.ts)
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
@@ -13,6 +14,7 @@ import { BOOKWHEN, bookwhenSlots, parseAgenda, parseEvent, type BookwhenEvent } 
 import { edenSlots } from './eden';
 import { hangarSlots, HANGAR_URL, parseHangar, type WeeklySession } from './hangar';
 import { HOURS, hoursOn } from './hours';
+import { oriamSlots } from './oriam';
 import { fetchCourses, snowSlots, upcomingCourses } from './snow';
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
@@ -120,14 +122,15 @@ export async function dailyAges(db: D1Database): Promise<Record<string, string>>
 const stale = (d: Daily<unknown> | undefined, now: Date) => !d || now.getTime() - Date.parse(d.fetchedAt) > STALE_MS;
 
 /**
- * Other providers' sessions for each date, and the venues whose data may be out of date. One cache read plus at
- * most 3 fetches/writes for the ski slope, and one database read: OTHERS_COST in view.ts.
+ * Other providers' sessions for each date, and the venues whose data may be out of date. Live timetables: the ski
+ * slope (cache read, 2 fetches, cache write) and Oriam (cache read, 3 fetches, cache write); one database read: OTHERS_COST in view.ts.
  */
 export async function otherDays(dates: string[], deps: Deps): Promise<Map<string, { slots: Slot[]; staleVenues: number[] }>> {
-  const [snow, { hangar, alien }] = await Promise.all([snowSlots(deps), readDaily(deps.db, ['hangar', 'alien'])]);
+  const [snow, oriam, { hangar, alien }] = await Promise.all([snowSlots(deps), oriamSlots(deps), readDaily(deps.db, ['hangar', 'alien'])]);
   const now = deps.now();
   const staleVenues = [
     ...(snow.stale ? [venueBySlug('midlothian-snowsports-centre')!.postId] : []),
+    ...(oriam.stale ? [venueBySlug('oriam')!.postId] : []),
     ...(deps.db && stale(hangar, now) ? [venueBySlug('climbing-hangar-edinburgh')!.postId] : []),
     ...(deps.db && stale(alien, now) ? [venueBySlug('alien-rock')!.postId, venueBySlug('alien-bloc')!.postId] : []),
   ];
@@ -137,7 +140,7 @@ export async function otherDays(dates: string[], deps: Deps): Promise<Map<string
   return new Map(dates.map((date) => {
     const closed = shut(date);
     const slots = [
-      ...snow.slots.filter((s) => londonDate(new Date(s.start)) === date),
+      ...[...snow.slots, ...oriam.slots].filter((s) => londonDate(new Date(s.start)) === date),
       ...hangarSlots(hangar?.body ?? [], date),
       ...bookwhenSlots(alien?.body ?? [], date),
       ...edenSlots(date),
