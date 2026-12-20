@@ -9,8 +9,9 @@ import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
 import { CHIP_ICON, CHIP_LABEL, daySection, EVENING, freshness, NOON, quickFilter, staleBanner } from './list';
 import { openRow } from './open';
+import { TEAMS } from '../providers/teams';
 
-const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions', climb: 'Climbing', snow: 'Snowsports', golf: 'Golf tee times' };
+const NOUN: Record<What, string> = { swim: 'Swimming', fitness: 'Fitness classes', gym: 'Gym sessions', team: 'Team sports', climb: 'Climbing', snow: 'Snowsports', golf: 'Golf tee times' };
 const PRESETS = { morning: [null, NOON], afternoon: [NOON, EVENING], evening: [EVENING, null] } as const; // also the rows' time-of-day dividers
 const pad = (h: number) => String(h).padStart(2, '0') + ':00';
 const href = (v: View, now: Date) => { const q = viewQuery(v, now); return q ? `/?${q}` : '/'; };
@@ -227,7 +228,7 @@ export function venuesIndexPage(): string {
     body: html`<h1 class="page-title">Venues</h1>
 <p class="lede">${venues.length} places to get wet, sweaty or lost in a bunker. Pick one to see its week.</p>
 ${venueGroup('Pools, gyms and sports centres', venues.filter((x) => !x.golf && !x.provider))}
-${venueGroup('Climbing walls, the ski slope and Oriam', venues.filter((x) => x.provider))}
+${venueGroup('Climbing, skiing and other sports', venues.filter((x) => x.provider))}
 ${venueGroup('Golf courses', venues.filter((x) => x.golf))}`,
   });
 }
@@ -253,11 +254,14 @@ export function aboutPage(): string {
 <li>Page views come from Cloudflare Web Analytics, which uses no cookies and doesn't track individuals.</li>
 </ul>
 <h2>Who runs it</h2>
-<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, Oriam, The Climbing Hangar, Alien Rock or Eden Rock.</p>
+<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, Oriam, The Climbing Hangar, Alien Rock, Eden Rock or the clubs it lists.</p>
 <p><a class="chip" href="/">See what's on today →</a></p>
 </article>`,
   });
 }
+
+/** The oldest date a hand-kept team session was checked, as "20 December 2026". */
+const teamsChecked = () => new Date(TEAMS.map((t) => t.checked).sort()[0] + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
 
 // One source, in plain words: what you see on elfe, who it comes from, how fresh it is.
 const source = (what: string, from: string, fresh: string) =>
@@ -301,6 +305,7 @@ ${source('The list of Edinburgh Leisure venues', "Edinburgh Leisure's website: n
 <h2>Typed in by hand</h2>
 <ul class="sources">
 ${source('Opening hours of the climbing walls', 'Copied from each venue\'s own website: EICA Ratho, The Climbing Hangar, Alien Rock, Alien Bloc and Eden Rock, plus open practice at the Hillend ski slope.', 'The date we last checked is shown next to them. Holiday hours change at short notice: where a venue doesn\'t publish its Christmas hours, we assume it\'s closed on Christmas Day, Boxing Day and New Year\'s Day.')}
+${source('Team sports: walking football, touch rugby and pick-up football', 'Copied from each organiser\'s own page: Heart of Midlothian FC, the Scottish Touch Association\'s Edinburgh page (Galaxy Scotland) and Footy Addicts. They don\'t publish spaces, so these say “Check with venue”.', `Last checked ${teamsChecked()}. Clubs change times between seasons, so check their page before you go.`)}
 ${source('Bus routes near each venue', 'Kept by hand, and checked every month against bustimes.org, which uses public bus data.', 'Up to a month old.')}
 ${source('Lesson term dates', "Typed in each term from Edinburgh Leisure's term dates.", 'Updated once a term.')}
 </ul>

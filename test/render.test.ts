@@ -263,7 +263,7 @@ describe('page shell', () => {
   });
   it('search box with an icon, and the low-key disclaimer', () => {
     expect(page()).toMatch(/<div class="quickfilter" hidden>[\s\S]*<svg[\s\S]*<input id="qf" type="search"/);
-    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls it lists.");
+    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls and clubs it lists.");
   });
 });
 
@@ -305,8 +305,8 @@ describe('venues index', () => {
   const p = venuesIndexPage();
   it('links every venue, leisure and golf in their own groups, with address and postcode', () => {
     expect(count(p, 'href="/venues/')).toBe(venues.length);
-    expect(venues.length).toBe(29); // 23 Edinburgh Leisure + 5 climbing walls and the ski slope + Oriam
-    expect(p).toMatch(/<h2[^>]*>Climbing walls, the ski slope and Oriam<\/h2>[\s\S]*Alien Rock[\s\S]*Oriam/);
+    expect(venues.length).toBe(32); // 23 Edinburgh Leisure + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds
+    expect(p).toMatch(/<h2[^>]*>Climbing, skiing and other sports<\/h2>[\s\S]*Alien Rock[\s\S]*Oriam[\s\S]*Goldenacre/);
     expect(p).toMatch(/<h1[^>]*>Venues<\/h1>/);
     expect(p).toMatch(/<h2[^>]*>[^<]*<\/h2>[\s\S]*Royal Commonwealth Pool[\s\S]*<h2[^>]*>Golf courses<\/h2>[\s\S]*Braid Hills Golf Course/);
     expect(p).toContain('Dalkeith Road, EH16 5BB');
@@ -333,7 +333,7 @@ describe('data sources page', () => {
   const p = sourcesPage();
   it('names every source and how fresh it is, in plain words, and is linked from every footer', () => {
     expect(p).toMatch(/<h1[^>]*>Where our times come from<\/h1>/);
-    for (const s of ["Edinburgh Leisure&#39;s online timetable", "Oriam&#39;s booking system", "Midlothian Council&#39;s booking system", "The Climbing Hangar&#39;s own website", 'bouldering league', "Eden Rock&#39;s own booking website", 'bustimes.org', 'Christmas Day, Boxing Day and New Year&#39;s Day']) expect(p, s).toContain(s);
+    for (const s of ["Last checked 20 December 2026", "Footy Addicts", "Edinburgh Leisure&#39;s online timetable", "Oriam&#39;s booking system", "Midlothian Council&#39;s booking system", "The Climbing Hangar&#39;s own website", 'bouldering league', "Eden Rock&#39;s own booking website", 'bustimes.org', 'Christmas Day, Boxing Day and New Year&#39;s Day']) expect(p, s).toContain(s);
     for (const f of ['At most 10 minutes old', 'At most 5 minutes old', 'Up to a day old', 'Up to a week old', 'Up to a month old']) expect(p, f).toContain(f);
     expect(p).not.toMatch(/\b(API|cron|cache|D1|JSON|scrap)/i); // for people, not developers
     expect(p).toContain('<link rel="canonical" href="https://elfe.cc/sources">');

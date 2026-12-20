@@ -14,7 +14,7 @@
   --color-background: #0B1220; --color-foreground: #E2E8F0;
   --color-card: #111A2E; --color-muted: #16213A; --color-muted-foreground: #94A3B8;
   --color-border: #243150; --color-control: #5B6E91; --color-ring: #93C5FD; /* control: ≥3:1 edges */
-  --color-swim: #22D3EE; --color-fitness: #F472B6; --color-gym: #A78BFA; --color-golf: #A3E635; --color-climb: #E879F9; --color-snow: #E2E8F0; --color-restrict: #60A5FA; /* row types; clear of the spaces colours */
+  --color-swim: #22D3EE; --color-fitness: #F472B6; --color-gym: #A78BFA; --color-golf: #A3E635; --color-team: #2DD4BF; --color-climb: #E879F9; --color-snow: #E2E8F0; --color-restrict: #60A5FA; /* row types; clear of the spaces colours */
   --sport-swimming: #22D3EE; --sport-diving: #38BDF8; --sport-football: #2DD4BF; --sport-tennis: #A3E635; --sport-netball: #DCE35B; --sport-basketball: #FB923C; --sport-badminton: #60A5FA; --sport-judo: #818CF8; --sport-athletics: #A78BFA; --sport-dance: #C084FC; --sport-trampoline: #E879F9; --sport-gymnastics: #F472B6; --sport-multi-activity: #94A3B8; /* lessons: one per sport, clear of the spaces colours; always shown with icon + name */
   --font-heading: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -30,7 +30,7 @@
   --color-background: #F0F9FF; --color-foreground: #0F172A;
   --color-card: #FFFFFF; --color-muted: #F1F5FD; --color-muted-foreground: #475569;
   --color-border: #D5E1F7; --color-control: #7B8CAD; --color-ring: #2563EB;
-  --color-swim: #0E7490; --color-fitness: #BE185D; --color-gym: #6D28D9; --color-golf: #4D7C0F; --color-climb: #A21CAF; --color-snow: #334155; --color-restrict: #1D4ED8; /* ≥4.5:1 on white */
+  --color-swim: #0E7490; --color-fitness: #BE185D; --color-gym: #6D28D9; --color-golf: #4D7C0F; --color-team: #0F766E; --color-climb: #A21CAF; --color-snow: #334155; --color-restrict: #1D4ED8; /* ≥4.5:1 on white */
   --sport-swimming: #0E7490; --sport-diving: #0369A1; --sport-football: #0F766E; --sport-tennis: #4D7C0F; --sport-netball: #6B6F0E; --sport-basketball: #C2410C; --sport-badminton: #1D4ED8; --sport-judo: #4338CA; --sport-athletics: #6D28D9; --sport-dance: #7E22CE; --sport-trampoline: #A21CAF; --sport-gymnastics: #BE185D; --sport-multi-activity: #475569; /* ≥4.5:1 on white */
 }
 
@@ -201,6 +201,7 @@ fieldset.pills--sports { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: t
 .kind--fitness, .card[data-kind="fitness"], .chip--check:has(input[value="fitness"]) { --kind: var(--color-fitness); }
 .kind--gym, .card[data-kind="gym"], .chip--check:has(input[value="gym"]) { --kind: var(--color-gym); }
 .kind--golf, .card[data-kind="golf"], .chip--check:has(input[value="golf"]) { --kind: var(--color-golf); }
+.kind--team, .card[data-kind="team"], .chip--check:has(input[value="team"]) { --kind: var(--color-team); } /* = --sport-football on /lessons: same meaning */
 .kind--climb, .card[data-kind="climb"], .chip--check:has(input[value="climb"]) { --kind: var(--color-climb); }
 .kind--snow, .card[data-kind="snow"], .chip--check:has(input[value="snow"]) { --kind: var(--color-snow); }
 .card[data-kind] { box-shadow: inset 4px 0 0 var(--kind); }

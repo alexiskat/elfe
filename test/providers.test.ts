@@ -8,6 +8,7 @@ import { HOURS, hoursOn, openDuring, parseRanges } from '../src/providers/hours'
 import { CRON_SOURCES, otherDays, otherLessons, refreshDaily } from '../src/providers';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
 import { classIds, normaliseOriam, ORIAM_BOOK, oriamSlots } from '../src/providers/oriam';
+import { TEAMS, teamSlots } from '../src/providers/teams';
 import { openRow } from '../src/render/open';
 import { venueBySlug } from '../src/venues';
 import { realLocal } from '../src/normalise';
@@ -290,6 +291,32 @@ const memCache = () => {
 };
 
 afterEach(() => vi.useRealTimers());
+
+describe('team sports (hand-kept)', () => {
+  const titles = (date: string) => teamSlots(date).map((s) => `${s.provider}: ${s.title}`);
+  it('puts each weekly session on its weekday, in London time, as "Check with venue" with their page to join', () => {
+    const tue = teamSlots('2027-01-05');
+    expect(tue).toHaveLength(1);
+    expect(tue[0]).toMatchObject({ title: 'Walking Football', tag: 'Over 50s', spaces: null, ask: true, cats: ['team-sports'], start: '2027-01-05T13:00:00.000Z', book: 'https://www.heartsfc.co.uk/pages/walking-football' });
+    expect(teamSlots('2027-07-07').find((s) => s.provider === 'Galaxy Scotland')!.start).toBe('2027-07-07T17:30:00.000Z'); // 18:30 BST
+  });
+  it('keeps to seasons and first dates', () => {
+    expect(titles('2026-12-24')).toEqual([]); // Thursday walking football: March to October only
+    expect(titles('2027-03-04')).toEqual(['Heart of Midlothian FC: Walking Football']);
+    expect(titles('2026-12-23')).toEqual(['Galaxy Scotland: Touch Rugby']); // Footy Addicts are back on 6 Jan
+    expect(titles('2027-01-06')).toEqual(['Galaxy Scotland: Touch Rugby', 'Footy Addicts: 7-a-side Football']);
+  });
+  it('has real venues, calendar-safe ids, their pages and a checked date, and no contact details', () => {
+    for (const t of TEAMS) {
+      expect(venueBySlug(t.venue), t.slug).toBeTruthy();
+      expect(t.slug).toMatch(/^[\w-]+$/);
+      expect(t.url).toMatch(/^https:\/\//);
+      expect(t.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(JSON.stringify(t)).not.toMatch(/@|\b0\d{3,4} ?\d{3}/); // link their page; never an email or phone
+    }
+    expect(new Set(TEAMS.map((t) => t.slug)).size).toBe(TEAMS.length);
+  });
+});
 
 describe('Oriam', () => {
   it('keeps classes only, with spaces, room and Book, and no Book when full', () => {

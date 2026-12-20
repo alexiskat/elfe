@@ -5,6 +5,7 @@
 //   Alien Rock's events (bookwhen.ts)
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
 // - opening hours only, hand-kept: hours.ts
+// - weekly team sessions published only as a web page, hand-kept: teams.ts
 import type { Lesson } from '../coaching';
 import { TIMEOUT_MS, UA, type Deps } from '../data';
 import { addDays, londonDate } from '../time';
@@ -15,6 +16,7 @@ import { edenSlots } from './eden';
 import { hangarSlots, HANGAR_URL, parseHangar, type WeeklySession } from './hangar';
 import { HOURS, hoursOn } from './hours';
 import { oriamSlots } from './oriam';
+import { teamSlots } from './teams';
 import { fetchCourses, snowSlots, upcomingCourses } from './snow';
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
@@ -144,6 +146,7 @@ export async function otherDays(dates: string[], deps: Deps): Promise<Map<string
       ...hangarSlots(hangar?.body ?? [], date),
       ...bookwhenSlots(alien?.body ?? [], date),
       ...edenSlots(date),
+      ...teamSlots(date),
     ];
     return [date, { slots: slots.filter((s) => !closed.has(s.venueId)), staleVenues }];
   }));

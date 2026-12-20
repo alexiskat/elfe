@@ -70,5 +70,41 @@
   "lng": -3.315767,
   "url": "https://oriamscotland.com/",
   "provider": "Oriam"
+ },
+ {
+  "postId": 900007,
+  "code": "WOF",
+  "name": "World of Football Corn Exchange",
+  "slug": "world-of-football-corn-exchange",
+  "address": "Corn Exchange, New Market Road",
+  "postcode": "EH14 1RJ",
+  "lat": 55.927512,
+  "lng": -3.247376,
+  "url": "https://worldoffootball.com/corn-exchange/",
+  "provider": "World of Football"
+ },
+ {
+  "postId": 900008,
+  "code": "TYN",
+  "name": "Tynecastle Park",
+  "slug": "tynecastle-park",
+  "address": "Gorgie Road",
+  "postcode": "EH11 2NL",
+  "lat": 55.93902,
+  "lng": -3.232271,
+  "url": "https://www.heartsfc.co.uk/",
+  "provider": "Heart of Midlothian FC"
+ },
+ {
+  "postId": 900009,
+  "code": "GLD",
+  "name": "Goldenacre",
+  "slug": "goldenacre",
+  "address": "Goldenacre Playing Fields, Bangholm Terrace",
+  "postcode": "EH3 5QL",
+  "lat": 55.969878,
+  "lng": -3.203267,
+  "url": "https://touch.scot/edinburgh/",
+  "provider": "George Heriot's School"
  }
 ]

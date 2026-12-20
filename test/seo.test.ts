@@ -35,8 +35,8 @@ describe('sitemap.xml', () => {
     for (const u of ['/', '/today', '/weekend', '/weekend/swim', '/tomorrow/kids', '/lessons', '/venues', '/venues/royal-commonwealth-pool', '/sources', '/about']) {
       expect(locs).toContain('https://elfe.cc' + u);
     }
-    // 1 home + 3 windows + 21 window x chip - /today/swim (301s to /) + lessons + venues index + each venue + sources + about
-    expect(locs.length).toBe(1 + 3 + 20 + 1 + 1 + venues.length + 1 + 1);
+    // 1 home + 3 windows + 24 window x chip - /today/swim (301s to /) + lessons + venues index + each venue + sources + about
+    expect(locs.length).toBe(1 + 3 + 23 + 1 + 1 + venues.length + 1 + 1);
     expect(new Set(locs).size).toBe(locs.length);
   });
   it('leaves out redirects', () => expect(locs).not.toContain('https://elfe.cc/today/swim'));

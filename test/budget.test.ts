@@ -50,7 +50,7 @@ it.each([
   '/today/climb', '/weekend/snow', `/?${ALL_DAYS}&what=climb,snow`, `/?${ALL_DAYS}&what=all&venue=alien-rock,midlothian-snowsports-centre,royal-commonwealth-pool`,
   '/venues/midlothian-snowsports-centre', '/venues/climbing-hangar-edinburgh', '/_frag/day/2026-12-20?what=climb,snow,swim,golf',
   '/lessons?sport=snowsports', `/?${ALL_DAYS}&what=climb,snow,golf`,
-  '/today/fitness', `/?${ALL_DAYS}&what=fitness`, `/?${ALL_DAYS}&what=fitness,swim,golf`, '/venues/oriam', '/_frag/day/2026-12-20?what=fitness,golf',
+  '/today/fitness', `/?${ALL_DAYS}&what=fitness`, '/weekend/team', `/?${ALL_DAYS}&what=team,swim`, '/venues/goldenacre', `/?${ALL_DAYS}&what=fitness,swim,golf`, '/venues/oriam', '/_frag/day/2026-12-20?what=fitness,golf',
 ])('a cold %s stays within the free-plan budget', async (path) => {
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
 });

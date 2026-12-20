@@ -68,7 +68,7 @@ ${x(XMAS_SNOW)}
 ${p.body}
 </main>
 <footer class="site-footer">
-  <p>${p.path === '/lessons' ? "Classes and spaces come from Edinburgh Leisure's and Midlothian Council's booking systems." : "Times and spaces come from each venue's own timetable or booking system."} Book on their site. elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls it lists. <a href="/venues">Venues</a> · <a href="/sources">Data sources</a> · <a href="/about">About</a></p>
+  <p>${p.path === '/lessons' ? "Classes and spaces come from Edinburgh Leisure's and Midlothian Council's booking systems." : "Times and spaces come from each venue's own timetable or booking system."} Book on their site. elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls and clubs it lists. <a href="/venues">Venues</a> · <a href="/sources">Data sources</a> · <a href="/about">About</a></p>
   ${x(XMAS_SNOWMAN)}
 </footer>
 </div>

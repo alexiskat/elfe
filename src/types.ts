@@ -1,4 +1,4 @@
-export type Chip = 'swim' | 'fitness' | 'gym' | 'climb' | 'snow' | 'golf' | 'kids';
+export type Chip = 'swim' | 'fitness' | 'gym' | 'team' | 'climb' | 'snow' | 'golf' | 'kids';
 export type WindowName = 'today' | 'tomorrow' | 'weekend';
 // postId: Edinburgh Leisure's WordPress id; other providers' venues get ids from 900001 up (src/venues-other.json).
 export interface Venue { postId: number; code: string; name: string; slug: string; address: string; postcode: string; lat: number; lng: number; url: string; golf?: true; provider?: string }
