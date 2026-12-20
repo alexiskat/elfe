@@ -1,9 +1,11 @@
 // The Climbing Hangar Edinburgh: its location page carries a weekly timetable as HTML (Monday to Sunday tabs).
-// It changes rarely ("our standard monthly timetable"), so the daily cron reads it once (index.ts) and each
+// It changes rarely ("our standard monthly timetable"), so the daily cron reads it once and each
 // request turns the weekly pattern into dated sessions. Spaces aren't published: every session is "Check with venue".
 import type { Slot } from '../types';
 import { londonLocalToUtcIso, realLocal } from '../normalise';
 import { venueBySlug } from '../venues';
+import { page } from './page';
+import type { Provider } from './provider';
 
 export const HANGAR_URL = 'https://www.theclimbinghangar.com/locations/edinburgh';
 export const PROVIDER = 'The Climbing Hangar';
@@ -63,3 +65,16 @@ export function hangarSlots(week: WeeklySession[], date: string): Slot[] {
       book: `${HANGAR_URL}#calendar`, details: HANGAR_URL, provider: PROVIDER, ask: true as const,
     }));
 }
+
+export const HANGAR: Provider<WeeklySession[]> = {
+  name: PROVIDER, venues: ['climbing-hangar-edinburgh'], activities: ['climb'], method: 'daily', cost: 0,
+  daily: {
+    row: 'hangar', cron: '0 5 * * *', cost: 2, // the page, the write
+    refresh: async (deps) => {
+      const html = await page(deps, HANGAR_URL);
+      const week = html ? parseHangar(html) : null;
+      return week?.length ? week : null; // an empty week is a layout we don't read, not a closed wall
+    },
+  },
+  sessions: async (dates, _deps, week) => ({ slots: dates.flatMap((d) => hangarSlots(week ?? [], d)), stale: false }),
+};

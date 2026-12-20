@@ -6,6 +6,7 @@ import { londonLocalToUtcIso, realLocal } from '../normalise';
 import { venueBySlug } from '../venues';
 import type { EdenClass } from '../../scripts/eden';
 import classes from './eden.json';
+import type { Provider } from './provider';
 
 export const PROVIDER = 'Eden Rock';
 const SITE = 'https://www.edenrockclimbing.com';
@@ -23,3 +24,8 @@ export function edenSlots(date: string, list: EdenClass[] = classes as EdenClass
       book: `${SITE}/booking-calendar/${c.slug}`, details: `${SITE}/service-page/${c.slug}`, provider: PROVIDER, ask: true as const,
     }));
 }
+
+export const EDEN: Provider = {
+  name: PROVIDER, venues: ['eden-rock-edinburgh'], activities: ['climb'], method: 'snapshot', cost: 0,
+  sessions: async (dates) => ({ slots: dates.flatMap((d) => edenSlots(d)), stale: false }),
+};

@@ -1,16 +1,17 @@
 import { cached, peekFresh, type Policy } from './cache';
 import { normaliseSlot } from './normalise';
-import { otherDays } from './providers';
+import { providerDays } from './providers';
+import type { Provider } from './providers/provider';
 import type { DayData, RawSlot, Slot } from './types';
+import { TIMEOUT_MS, UA } from './upstream';
 import { venueById } from './venues';
+export { TIMEOUT_MS, UA };
 
 export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database };
 
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
 const KEY = 'https://elfe.cc/_data';
-export const TIMEOUT_MS = 4000;
 const CONCURRENCY = 6;
-export const UA = { 'user-agent': 'elfe.cc (unofficial timetable viewer)' };
 
 /**
  * GET JSON from their API; null on any failure (status, non-JSON, timeout, network). Each failure is logged with
@@ -109,10 +110,10 @@ export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]>
 
 /**
  * Several dates: the all-venues day (`main`) plus single venues (`ids`), plus other providers' sessions
- * (`others`, fetched once for all the dates), merged by start time.
+ * (`providers`, fetched once for all the dates), merged by start time.
  */
-export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; ids: number[]; others?: boolean } = { main: true, ids: [] }): Promise<DayData[]> {
-  const others = plan.others ? await otherDays(dates, deps) : null;
+export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; ids: number[]; providers?: Provider[] } = { main: true, ids: [] }): Promise<DayData[]> {
+  const others = plan.providers?.length ? await providerDays(dates, deps, plan.providers) : null;
   return Promise.all(dates.map(async (date) => {
     const el = await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
     const o = others?.get(date);

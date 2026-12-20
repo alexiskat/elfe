@@ -1,10 +1,14 @@
 // Alien Rock and Alien Bloc: events (the bouldering league and the like) booked on Bookwhen. Their agenda page
 // lists every event (code, title, start); each event's page adds the end time, the venue and spaces left.
-// Read by the daily cron (index.ts): the agenda, then the events of the next 8 days. Their weekly courses
+// Read by the daily cron: the agenda, then the events of the next 8 days. Their weekly courses
 // aren't published anywhere: booked by phone.
+import type { Deps } from '../data';
 import type { Slot } from '../types';
 import { londonLocalToUtcIso, realLocal } from '../normalise';
+import { addDays, londonDate } from '../time';
 import { venueBySlug } from '../venues';
+import { page } from './page';
+import type { Provider } from './provider';
 
 export const BOOKWHEN = 'https://bookwhen.com/alienbookings';
 export const PROVIDER = 'Alien Rock';
@@ -61,3 +65,30 @@ export function bookwhenSlots(events: BookwhenEvent[], date: string): Slot[] {
     };
   });
 }
+
+const MAX_EVENTS = 12; // event pages read per run: the next 8 days rarely have more than a handful
+
+/** Alien Rock's events of the next 8 days: the agenda, then each event's page. null on any failure. */
+async function fetchAlien(deps: Deps): Promise<BookwhenEvent[] | null> {
+  const agenda = await page(deps, BOOKWHEN);
+  const list = agenda ? parseAgenda(agenda) : null;
+  if (!list) return null;
+  const today = londonDate(deps.now()), last = addDays(today, 8);
+  const out: BookwhenEvent[] = [];
+  const soon = list.filter((x) => x.date >= today && x.date <= last);
+  // shortcut: past 12 events in 8 days the latest are dropped without a stale warning; they post ~4 a term
+  if (soon.length > MAX_EVENTS) console.warn(`elfe: Alien Rock has ${soon.length} events this week; reading ${MAX_EVENTS}`);
+  for (const e of soon.slice(0, MAX_EVENTS)) {
+    const html = await page(deps, `${BOOKWHEN}/e/${e.code}`);
+    const more = html ? parseEvent(html) : null;
+    if (!more) return null;
+    out.push({ ...e, ...more });
+  }
+  return out; // [] is a real answer: no events this week
+}
+
+export const ALIEN: Provider<BookwhenEvent[]> = {
+  name: PROVIDER, venues: ['alien-rock', 'alien-bloc'], activities: ['climb'], method: 'daily', cost: 0,
+  daily: { row: 'alien', cron: '0 5 * * *', cost: 1 + MAX_EVENTS + 1, refresh: fetchAlien }, // agenda, event pages, the write
+  sessions: async (dates, _deps, events) => ({ slots: dates.flatMap((d) => bookwhenSlots(events ?? [], d)), stale: false }),
+};

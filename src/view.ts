@@ -2,6 +2,8 @@
 // The path is the starting point ("/", "/weekend", "/tomorrow/fitness"); query params override it.
 import { CHIP_CATS, isChip, NOT_IN_ALL, WHATS, type What } from './activities';
 import { londonMinutes, weekDays, windowDates } from './time';
+import { providersCost, providersFor } from './providers';
+import type { Provider } from './providers/provider';
 import { venueBySlug, venues } from './venues';
 import type { Slot, Venue, WindowName } from './types';
 
@@ -104,28 +106,28 @@ export function matchSlot(s: Slot, v: View): boolean {
 // Free plan: 50 subrequests per request, and every Cache API read/write counts as one too.
 // main = Edinburgh Leisure's 17 leisure venues, cached together as one day. Golf courses are only fetched when golf is picked.
 // A few picked venues are fetched one by one; more than that costs the same as `main`.
-// others = other providers (climbing walls, the ski slope, Oriam, team sports): one read for the whole request, not per day (src/providers).
+// providers = the other providers serving the view (src/providers): fetched once for the whole request, not per day.
 const FEW = 5;
 const CALL_BUDGET = 48;
 const ID_COST = 4; // one venue's day: read the all-venues day, read its own, fetch, write
-export const OTHERS_COST = 10; // ski slope: cache read, 2 fetches, cache write; Oriam: the same with 3 fetches; daily data: 1 database read
 export const MAIN_VENUES = venues.filter((x) => !x.golf && !x.provider);
-export interface FetchPlan { main: boolean; ids: number[]; others: boolean }
-const OTHER_WHATS: What[] = ['climb', 'snow', 'fitness', 'team']; // fitness: Oriam's classes
+export interface FetchPlan { main: boolean; ids: number[]; providers: Provider[] }
+// Edinburgh Leisure's own Activities (golf: its courses, fetched one by one only when picked). Ratho's climbing is theirs.
+const EL: What[] = ['swim', 'gym', 'fitness', 'climb'];
 
 export function fetchPlan(v: View): FetchPlan {
   const golf = v.what.includes('golf');
-  const el = !v.what.length || v.what.some((w) => w !== 'golf' && w !== 'snow' && w !== 'team'); // Ratho's climbing is Edinburgh Leisure's
+  const el = !v.what.length || v.what.some((w) => EL.includes(w));
   const wanted = (x: Venue) => !x.provider && (x.golf ? golf : el);
-  const others = (!v.what.length || v.what.some((w) => OTHER_WHATS.includes(w))) && (!v.venues.length || v.venues.some((x) => x.provider));
-  if (v.venues.length && v.venues.length <= FEW) return { main: false, ids: v.venues.filter(wanted).map((x) => x.postId), others };
+  const providers = providersFor(v.what, v.venues);
+  if (v.venues.length && v.venues.length <= FEW) return { main: false, ids: v.venues.filter(wanted).map((x) => x.postId), providers };
   const picked = v.venues.length ? v.venues : venues;
-  return { main: el && picked.some((x) => !x.golf && !x.provider), ids: golf ? picked.filter((x) => x.golf).map((x) => x.postId) : [], others };
+  return { main: el && picked.some((x) => !x.golf && !x.provider), ids: golf ? picked.filter((x) => x.golf).map((x) => x.postId) : [], providers };
 }
 
 /** How many of the picked days the server renders itself; the browser fetches the rest one request per day. */
 export function serverDayCount(v: View): number {
   const p = fetchPlan(v);
   const perDay = (p.main ? MAIN_VENUES.length + 2 : 0) + p.ids.length * ID_COST; // main: read, 17 fetches, write
-  return perDay ? Math.max(1, Math.floor((CALL_BUDGET - (p.others ? OTHERS_COST : 0)) / perDay)) : v.days.length;
+  return perDay ? Math.max(1, Math.floor((CALL_BUDGET - providersCost(p.providers)) / perDay)) : v.days.length;
 }

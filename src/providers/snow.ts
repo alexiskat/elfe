@@ -4,12 +4,14 @@
 // - Courses (ski and snowboard lessons): ~20 pages, too many per visit, so fetched daily by the cron (index.ts).
 // Instructor names come in both: never read, stored or shown.
 import type { Lesson } from '../coaching';
-import { TIMEOUT_MS, UA, type Deps } from '../data';
+import type { Deps } from '../data';
+import { TIMEOUT_MS, UA } from '../upstream';
 import { londonLocalToUtcIso, realLocal } from '../normalise';
 import { addDays, formatDay, londonDate } from '../time';
 import type { Slot } from '../types';
 import { venueBySlug } from '../venues';
 import { liveSlots } from './live';
+import type { DailyRefresh, Provider } from './provider';
 
 const BASE = 'https://midlothian.legendonlineservices.co.uk/enterprise';
 export const SNOW_BOOK = `${BASE}/bookingscentre/membertimetable`;
@@ -121,7 +123,7 @@ export function normaliseCourses(raw: unknown): Lesson[] {
   return out;
 }
 
-const PAGE = 20, MAX_PAGES = 30; // ~22 pages in Dec 2026; 30 keeps the whole daily cron under 50 subrequests (index.ts)
+const PAGE = 20, MAX_PAGES = 30; // ~22 pages in Dec 2026; 30 keeps its cron run under 50 subrequests (SNOW_COURSES.cost)
 
 /** Every snowsports course, for the daily cron. null on any failure, so the last good copy stays. ~1 + 22 fetches. */
 export async function fetchCourses(deps: Deps): Promise<Lesson[] | null> {
@@ -152,3 +154,18 @@ export function upcomingCourses(lessons: Lesson[], today: string): Lesson[] {
   }
   return [...best.values()];
 }
+
+export const SNOW: Provider = {
+  name: PROVIDER, venues: ['midlothian-snowsports-centre'], activities: ['snow'], method: 'live',
+  cost: 4, // cache read, session cookie, the timetable, cache write (live.ts)
+  sessions: async (dates, deps) => {
+    const { slots, stale } = await snowSlots(deps);
+    return { slots: slots.filter((s) => dates.includes(londonDate(new Date(s.start)))), stale };
+  },
+};
+
+/** Ski and snowboard courses: daily, for /lessons, beside the registry (lessons have no provider seam yet). */
+export const SNOW_COURSES: DailyRefresh<Lesson[]> = {
+  row: 'snowCourses', cron: '30 5 * * *', cost: 1 + MAX_PAGES + 1, // session cookie, the pages, the write
+  refresh: async (deps) => { const list = await fetchCourses(deps); return list?.length ? list : null; },
+};

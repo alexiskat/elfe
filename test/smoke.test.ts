@@ -30,11 +30,12 @@ describe('daily data freshness (smoke --daily)', () => {
     expect(dailyProblems({ hangar: '2026-12-22T05:00:00.000Z', alien: '2026-12-22T05:00:00.000Z', snowCourses: '2026-12-21T05:30:00.000Z' }, now)).toEqual([]);
   });
   it('names a source that is old or was never stored', () => {
-    expect(dailyProblems({ hangar: '2026-12-20T05:00:00.000Z', alien: '2026-12-22T05:00:00.000Z' }, now)).toEqual([
+    expect(dailyProblems({ hangar: '2026-12-20T05:00:00.000Z', alien: '2026-12-22T05:00:00.000Z', snowCourses: null }, now)).toEqual([
       'hangar: last refreshed 2026-12-20T05:00:00.000Z, over 48 h ago',
       'snowCourses: never refreshed (run the cron: docs/ci.md)',
     ]);
-    expect(dailyProblems({ error: 'no database' }, now)).toHaveLength(3);
+    expect(dailyProblems({ error: 'no database' }, now)).toEqual(['no daily data: no database']);
+    expect(dailyProblems({}, now)).toEqual(['no daily rows listed']);
     expect(dailyProblems(null, now)).toEqual(['no answer']);
   });
 });

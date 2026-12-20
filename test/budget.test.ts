@@ -56,7 +56,7 @@ it.each([
 });
 
 it('counts the ski slope and Oriam on their longest path, not stopped early', async () => {
-  await cold('/today/fitness');
+  await cold('/?what=all');
   const urls = vi.mocked(globalThis.fetch).mock.calls.map(([u]) => String(u));
   expect(urls.some((u) => u.includes('/availability/V2/sessions'))).toBe(true); // Oriam: cookie, list, week
   expect(urls.filter((u) => u.includes('legendonlineservices'))).toHaveLength(2); // ski slope: cookie, timetable
