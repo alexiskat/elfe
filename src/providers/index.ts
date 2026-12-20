@@ -122,6 +122,8 @@ export async function providerDays(dates: string[], deps: Deps, providers: Provi
 /** Ski and snowboard courses for /lessons, from the daily copy. */
 export async function otherLessons(deps: Deps): Promise<Lesson[]> {
   const rows = await readDaily(deps.db, [SNOW_COURSES.row, ESC_COURSES.row]);
-  const all = [SNOW_COURSES, ESC_COURSES].flatMap((j) => (rows[j.row]?.body as Lesson[] | undefined) ?? []);
-  return upcomingCourses(all, londonDate(deps.now()));
+  const today = londonDate(deps.now());
+  const body = (row: string) => (rows[row]?.body as Lesson[] | undefined) ?? [];
+  // Ski courses repeat one course per start date, so keep the next of each; padel groups at the same time are separate groups.
+  return [...upcomingCourses(body(SNOW_COURSES.row), today), ...body(ESC_COURSES.row).filter((l) => !!l.starts && l.starts >= today)];
 }

@@ -678,6 +678,22 @@ describe('Edinburgh Sports Club padel courses', () => {
     warn.mockRestore();
   });
 
+  it('reads the age from the title when there is no age range', () => {
+    const raw = structuredClone(escCourses) as { searchResults: { item: Record<string, unknown> }[] };
+    raw.searchResults[0].item.ageRange = null;
+    raw.searchResults[2].item.ageRange = null;
+    const l = normaliseEsc(raw);
+    expect([l[0].age, l[2].age]).toEqual(['adult', 'junior']); // "Adult Group Padel…", "Junior Padel Coaching (6-9 yrs)"
+  });
+
+  it('keeps two groups with the same name and time as two cards', async () => {
+    const two = normaliseEsc(escCourses).slice(0, 1);
+    two.push({ ...two[0], id: two[0].id - 1, spaces: 0 });
+    const { db } = fakeDb({ escCourses: { fetched_at: '2026-12-21T05:00:00Z', body: JSON.stringify(two) } });
+    const l = await otherLessons({ fetch: vi.fn() as unknown as typeof globalThis.fetch, cache: memCache(), now: () => new Date('2026-12-21T10:00:00Z'), venueIds: [], db });
+    expect(l.map((x) => x.spaces)).toEqual([4, 0]);
+  });
+
   it('adds them to /lessons beside the ski courses', async () => {
     const { db } = fakeDb({ escCourses: { fetched_at: '2026-12-21T05:00:00Z', body: JSON.stringify(normaliseEsc(escCourses)) } });
     const l = await otherLessons({ fetch: vi.fn() as unknown as typeof globalThis.fetch, cache: memCache(), now: () => new Date('2026-12-21T10:00:00Z'), venueIds: [], db });

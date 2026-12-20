@@ -21,8 +21,10 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : n
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 /** "Padel Juniors with <coach>" → "Padel Juniors": a name never reaches the page. */
 export const courseName = (s: string) => s.replace(/\s+with\s+.*$/i, '').trim();
-const ageOf = (min: number | null, max: number | null): Lesson['age'] =>
-  min !== null && min >= 18 ? 'adult' : max !== null && max < 5 ? 'under5' : 'junior';
+/** Their age range; with none, the title says it ("Junior Padel…", "(6-9 yrs)"), else it's an adult course. */
+const ageOf = (min: number | null, max: number | null, name: string): Lesson['age'] =>
+  min === null && max === null ? (/junior|kids|child|\byrs\b|years/i.test(name) ? 'junior' : 'adult')
+    : min !== null && min >= 18 ? 'adult' : max !== null && max < 5 ? 'under5' : 'junior';
 
 /** Their search answer → group padel courses. Untrusted: a malformed row is skipped. */
 export function normaliseEsc(raw: unknown): Lesson[] {
@@ -45,7 +47,7 @@ export function normaliseEsc(raw: unknown): Lesson[] {
     const geo = ((c.location as { geo?: unknown } | null)?.geo ?? {}) as { latitude?: unknown; longitude?: unknown };
     out.push({
       id: -(1e10 + parseInt(id.slice(0, 8), 16)), // negative and past the ski courses' ids: never an Edinburgh Leisure class id
-      name, sport: 'padel', age: ageOf(num(age?.minValue), num(age?.maxValue)), asn: false,
+      name, sport: 'padel', age: ageOf(num(age?.minValue), num(age?.maxValue), name), asn: false,
       venue: ESC_PROVIDER, venueSlug: null, lat: num(geo.latitude), lng: num(geo.longitude),
       day: new Date(date + 'T00:00:00Z').getUTCDay(), start, end,
       spaces: total ? left : null,
