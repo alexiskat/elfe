@@ -12,6 +12,7 @@ import { venueBySlug } from '../venues';
 import { BOOKWHEN, bookwhenSlots, parseAgenda, parseEvent, type BookwhenEvent } from './bookwhen';
 import { edenSlots } from './eden';
 import { hangarSlots, HANGAR_URL, parseHangar, type WeeklySession } from './hangar';
+import { HOURS, hoursOn } from './hours';
 import { fetchCourses, snowSlots, upcomingCourses } from './snow';
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
@@ -124,15 +125,19 @@ export async function otherDays(dates: string[], deps: Deps): Promise<Map<string
     ...(deps.db && stale(hangar, now) ? [venueBySlug('climbing-hangar-edinburgh')!.postId] : []),
     ...(deps.db && stale(alien, now) ? [venueBySlug('alien-rock')!.postId, venueBySlug('alien-bloc')!.postId] : []),
   ];
-  return new Map(dates.map((date) => [date, {
-    slots: [
+  // Weekly patterns don't know holidays: a venue whose hand-kept hours say it's shut that day has no sessions.
+  // Not for hours with a label (Ratho's climbing, the slope's open practice): the rest of the venue may be open.
+  const shut = (date: string) => new Set(HOURS.filter((h) => !h.label && !hoursOn(h, date).length).map((h) => venueBySlug(h.slug)!.postId));
+  return new Map(dates.map((date) => {
+    const closed = shut(date);
+    const slots = [
       ...snow.slots.filter((s) => londonDate(new Date(s.start)) === date),
       ...hangarSlots(hangar?.body ?? [], date),
       ...bookwhenSlots(alien?.body ?? [], date),
       ...edenSlots(date),
-    ],
-    staleVenues,
-  }]));
+    ];
+    return [date, { slots: slots.filter((s) => !closed.has(s.venueId)), staleVenues }];
+  }));
 }
 
 /** Ski and snowboard courses for /lessons, from the daily copy. */

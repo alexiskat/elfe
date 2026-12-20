@@ -36,6 +36,14 @@ ${row('ev-sttl2-20270129163000', '#3 January comp')}${row('ev-slevk-202701291930
 const EVENT = `<h1> #3 January comp </h1><div class="event_header_info"> Friday, 29 January &#39;27 &nbsp; <span class="time_span">4:30pm – 7pm <span class="timezone_label">GMT</span></span></div>
 <div class="event_header_info"> alien bloc, 23 Dunedin Street, Edinburgh </div><div class="event_header_info"><span>96 spaces available</span></div><div class="left_column">Other comps: 3 spaces available</div>`;
 
+it('has festive closures for the climbing walls', () => {
+  const at = (slug: string, date: string) => hoursOn(HOURS.find((h) => h.slug === slug)!, date);
+  expect(at('alien-rock', '2026-12-26')).toEqual([]);
+  expect(at('alien-bloc', '2026-12-26')).toEqual([[600, 1140]]);
+  expect(at('alien-rock', '2026-12-24')).toEqual([[600, 1140]]);
+  for (const slug of ['climbing-hangar-edinburgh', 'eden-rock-edinburgh']) for (const d of ['2026-12-25', '2026-12-26', '2027-01-01']) expect(at(slug, d)).toEqual([]);
+});
+
 describe('Alien Rock (Bookwhen)', () => {
   it('reads the agenda: code, title, London date and start', () => {
     expect(parseAgenda(AGENDA)).toEqual([
@@ -334,6 +342,10 @@ describe('daily refresh and reads', () => {
     const days = await otherDays(['2026-12-21', '2026-12-22'], at('2026-12-20T12:00:00Z'));
     expect(reads.n).toBe(1);
     expect(days.get('2026-12-21')!.slots.map((s) => s.title)).toContain('Squad'); // with Eden Rock's snapshot, which changes weekly
+    // Boxing Day: Eden Rock and the Hangar are shut (hours.ts), so their weekly classes don't show
+    const boxing = await otherDays(['2026-12-26'], at('2026-12-20T12:00:00Z'));
+    expect(boxing.get('2026-12-26')!.slots.filter((s) => s.provider !== 'Midlothian Council')).toEqual([]);
+    expect(edenSlots('2026-12-26').length).toBeGreaterThan(0); // they would without the closure (snapshot of Dec 2026)
     const snow = venueBySlug('midlothian-snowsports-centre')!.postId, hangar = venueBySlug('climbing-hangar-edinburgh')!.postId;
     expect(days.get('2026-12-21')!.staleVenues).toEqual([snow]); // the slope didn't answer
     expect((await otherDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, hangar]);

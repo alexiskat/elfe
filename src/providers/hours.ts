@@ -14,6 +14,8 @@ export interface Hours {
 }
 
 const weekdays = (mf: string, sat: string, sun = sat) => [sun, mf, mf, mf, mf, mf, sat];
+// Where a venue publishes no festive hours (checked 2026-12-20): assumed shut on Christmas, Boxing Day and New Year's Day.
+const ASSUMED_CLOSED = { '2026-12-25': '', '2026-12-26': '', '2027-01-01': '' };
 
 export const HOURS: Hours[] = [
   // Edinburgh Leisure's, but its timetable lists no climbing: only the climbing walls' hours say when to go.
@@ -27,10 +29,21 @@ export const HOURS: Hours[] = [
   {
     slug: 'climbing-hangar-edinburgh', what: 'climb', checked: '2026-12-20', source: 'https://www.theclimbinghangar.com/locations/edinburgh',
     week: ['09:00-19:00', '10:00-22:00', '10:00-22:00', '06:30-22:00', '10:00-22:00', '06:30-21:00', '09:00-19:00'],
+    except: ASSUMED_CLOSED,
   },
-  { slug: 'alien-rock', what: 'climb', checked: '2026-12-20', source: 'https://www.alienrock.co.uk/', week: weekdays('10:00-22:00', '10:00-19:00') },
-  { slug: 'alien-bloc', what: 'climb', checked: '2026-12-20', source: 'https://www.alienrock.co.uk/bouldering/', week: weekdays('10:00-22:00', '10:00-19:00') },
-  { slug: 'eden-rock-edinburgh', what: 'climb', checked: '2026-12-20', source: 'https://www.edenrockclimbing.com/contact-edinburgh', week: weekdays('10:00-22:00', '10:00-20:00') },
+  // Festive hours: the "December opening hours" image on their home page.
+  {
+    slug: 'alien-rock', what: 'climb', checked: '2026-12-20', source: 'https://www.alienrock.co.uk/', week: weekdays('10:00-22:00', '10:00-19:00'),
+    except: { '2026-12-24': '10:00-19:00', '2026-12-25': '', '2026-12-26': '', '2026-12-31': '10:00-19:00', '2027-01-01': '' },
+  },
+  {
+    slug: 'alien-bloc', what: 'climb', checked: '2026-12-20', source: 'https://www.alienrock.co.uk/bouldering/', week: weekdays('10:00-22:00', '10:00-19:00'),
+    except: { '2026-12-24': '10:00-19:00', '2026-12-25': '', '2026-12-31': '10:00-19:00', '2027-01-01': '' },
+  },
+  {
+    slug: 'eden-rock-edinburgh', what: 'climb', checked: '2026-12-20', source: 'https://www.edenrockclimbing.com/contact-edinburgh', week: weekdays('10:00-22:00', '10:00-20:00'),
+    except: ASSUMED_CLOSED,
+  },
   {
     slug: 'midlothian-snowsports-centre', what: 'snow', label: 'Open practice', checked: '2026-12-20',
     source: 'https://www.midlothian.gov.uk/info/200281/snowsports_centre/788/practice_tickets',
