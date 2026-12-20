@@ -1,8 +1,10 @@
 import { it, expect } from 'vitest';
 import { BUS, byArea, venues, venueById, venueBySlug } from '../src/venues';
 
-it('has the 17 timetable venues and the 6 golf courses', () => {
-  expect(venues.filter((v) => !v.golf).length).toBe(17);
+it('has the 17 timetable venues, the 6 golf courses and 5 other providers\' venues', () => {
+  expect(venues.filter((v) => !v.golf && !v.provider).length).toBe(17);
+  expect(venues.filter((v) => v.provider).map((v) => v.slug)).toEqual(['climbing-hangar-edinburgh', 'alien-rock', 'alien-bloc', 'eden-rock-edinburgh', 'midlothian-snowsports-centre']);
+  expect(new Set(venues.map((v) => v.postId)).size).toBe(venues.length);
   expect(venues.filter((v) => v.golf).map((v) => v.slug).sort()).toEqual([
     'braid-hills-golf-course', 'carrick-knowe-golf-course', 'craigentinny-golf-course',
     'portobello-golf-course', 'silverknowes-golf-course', 'wee-braids-golf-course',
@@ -25,8 +27,8 @@ it('every venue has finite coordinates', () => {
   }
 });
 
-it('two days of every venue, golf included, stays within the free plan 50-call limit', () => {
-  expect(venues.length * 2).toBeLessThanOrEqual(48);
+it('two days of every Edinburgh Leisure venue, golf included, stays within the free plan 50-call limit', () => {
+  expect(venues.filter((v) => !v.provider).length * 2).toBeLessThanOrEqual(48);
 });
 
 it('puts every venue in an area, so none falls into Other', () => {

@@ -1,6 +1,7 @@
-export type Chip = 'swim' | 'fitness' | 'gym' | 'golf' | 'kids';
+export type Chip = 'swim' | 'fitness' | 'gym' | 'climb' | 'snow' | 'golf' | 'kids';
 export type WindowName = 'today' | 'tomorrow' | 'weekend';
-export interface Venue { postId: number; code: string; name: string; slug: string; address: string; postcode: string; lat: number; lng: number; url: string; golf?: true }
+// postId: Edinburgh Leisure's WordPress id; other providers' venues get ids from 900001 up (src/venues-other.json).
+export interface Venue { postId: number; code: string; name: string; slug: string; address: string; postcode: string; lat: number; lng: number; url: string; golf?: true; provider?: string }
 export interface Slot {
   id: string; title: string; group: string; venueId: number; venueName: string; room: string;
   start: string; end: string;          // ISO UTC, e.g. "2027-07-01T13:00:00.000Z"
@@ -11,11 +12,14 @@ export interface Slot {
   closed?: true;                       // a closure (pool, sauna, holiday): shown so people don't set off for nothing
   tag?: string;                        // "Women only", "Men only" or "Adults only", when the title doesn't say so
   sub?: string;                        // the class under an umbrella title: "Pickleball" under "Social Sports"
+  provider?: string;                   // who runs it, when not Edinburgh Leisure: "The Climbing Hangar"
+  ask?: true;                          // "Check with venue": the provider doesn't publish spaces (spaces is null)
 }
 export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[] }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received
 export interface Env {
   ASSETS: Fetcher;
-  DB?: D1Database;          // click counts (migrations/); absent in tests
+  DB?: D1Database;          // click counts and other providers' daily data (migrations/); absent in tests
   CF_BEACON_TOKEN?: string; // Cloudflare Web Analytics site token, set at deploy
+  SLACK_WEBHOOK_URL?: string; // secret: cron failures post to #elfe (src/slack.ts)
 }

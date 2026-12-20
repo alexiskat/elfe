@@ -184,7 +184,7 @@ describe('results head', () => {
     const home = page();
     expect(home).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
     // the front page's link preview covers the whole site, not its default Swim filter
-    expect(home).toContain('<title>What&#39;s on at Edinburgh Leisure today: swimming, classes, gym and golf | elfe</title>');
+    expect(home).toContain('<title>What&#39;s on in Edinburgh today: swimming, classes, gym, climbing, skiing and golf | elfe</title>');
     expect(home).not.toMatch(/Unofficial/i);
     expect(home).toContain('<link rel="canonical" href="https://elfe.cc/">');
     expect(home).toContain('<html lang="en-GB" data-theme="dark">');
@@ -263,7 +263,7 @@ describe('page shell', () => {
   });
   it('search box with an icon, and the low-key disclaimer', () => {
     expect(page()).toMatch(/<div class="quickfilter" hidden>[\s\S]*<svg[\s\S]*<input id="qf" type="search"/);
-    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure.");
+    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure, Midlothian Council or the climbing walls it lists.");
   });
 });
 
@@ -305,7 +305,8 @@ describe('venues index', () => {
   const p = venuesIndexPage();
   it('links every venue, leisure and golf in their own groups, with address and postcode', () => {
     expect(count(p, 'href="/venues/')).toBe(venues.length);
-    expect(venues.length).toBe(23);
+    expect(venues.length).toBe(28); // 23 Edinburgh Leisure + 5 climbing walls and the ski slope
+    expect(p).toMatch(/<h2[^>]*>Climbing walls and the ski slope<\/h2>[\s\S]*Alien Rock/);
     expect(p).toMatch(/<h1[^>]*>Venues<\/h1>/);
     expect(p).toMatch(/<h2[^>]*>[^<]*<\/h2>[\s\S]*Royal Commonwealth Pool[\s\S]*<h2[^>]*>Golf courses<\/h2>[\s\S]*Braid Hills Golf Course/);
     expect(p).toContain('Dalkeith Road, EH16 5BB');

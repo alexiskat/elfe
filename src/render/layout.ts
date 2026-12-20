@@ -40,7 +40,7 @@ ${p.noindex ? raw('<meta name="robots" content="noindex">') : ''}
 <meta property="og:image" content="${SITE}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="elfe: what's on at Edinburgh Leisure today, with live spaces">
+<meta property="og:image:alt" content="elfe: what's on in Edinburgh today, with live spaces">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1220">
 ${THEME_BOOT}
@@ -61,14 +61,14 @@ ${x(XMAS_SNOW)}
   ${p.status ? html`<p class="status" data-status>${p.status}</p>` : ''}
   <nav class="switcher" aria-label="Sections"><a href="/"${cur(timetable)}>Timetable</a><a href="/lessons"${cur(p.path === '/lessons')}>Lessons &amp; coaching</a></nav>
   <button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>${raw(icons.sun)}${raw(icons.moon)}</button>
-  <p class="tagline">Edinburgh Leisure's timetable, minus the suffering.</p>
+  <p class="tagline">Edinburgh's timetables, minus the suffering.</p>
   ${x(XMAS_HEADER)}
 </header>
 <main id="main">
 ${p.body}
 </main>
 <footer class="site-footer">
-  <p>${p.path === '/lessons' ? "Classes and spaces come from Edinburgh Leisure's coaching booking system." : "Times and spaces come from Edinburgh Leisure's public timetable."} Book on their site. elfe isn't affiliated with Edinburgh Leisure. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
+  <p>${p.path === '/lessons' ? "Classes and spaces come from Edinburgh Leisure's and Midlothian Council's booking systems." : "Times and spaces come from each venue's own timetable or booking system."} Book on their site. elfe isn't affiliated with Edinburgh Leisure, Midlothian Council or the climbing walls it lists. <a href="/venues">Venues</a> · <a href="/about">About</a></p>
   ${x(XMAS_SNOWMAN)}
 </footer>
 </div>

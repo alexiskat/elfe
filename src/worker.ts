@@ -1,4 +1,4 @@
-import { getLessons } from './coaching';
+import { getLessons, sortLessons } from './coaching';
 import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
 import { parseHit, recordHit } from './hits';
@@ -6,19 +6,30 @@ import { googleUrl, ics, lessonGoogleUrl, lessonIcs, outlookUrl } from './ics';
 import { daySection } from './render/list';
 import { aboutPage, homePage, notFoundPage, resultsArea, venuesIndexPage } from './render/pages';
 import { lessonRun, londonClock, parseLessonView } from './lessons';
-import { lessonsPage, lessonsResults } from './render/lessons';
+import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
+import { openRow } from './render/open';
+import { CRON_SOURCES, dailyAges, otherDays, otherLessons, refreshDaily } from './providers';
+import { slack } from './slack';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { venueById, venueBySlug } from './venues';
 import { fetchPlan, MAIN_VENUES, matchSlot, parseView, serverDayCount, WHATS, type View } from './view';
 import type { Env } from './types';
 
-export const makeDeps = (): Deps => ({
+export const makeDeps = (env?: Env): Deps => ({
   fetch: (i, init) => fetch(i, init),
   cache: caches.default,
   now: () => new Date(),
   venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched one by one, only when golf is picked
+  db: env?.DB,
 });
+
+/** Edinburgh Leisure's coaching classes plus other providers' courses (ski and snowboard, from the daily copy). */
+async function allLessons(deps: Deps): Promise<LessonsResult> {
+  const [el, others] = await Promise.all([getLessons(deps), otherLessons(deps)]);
+  if (!others.length) return el;
+  return { fetchedAt: el?.fetchedAt ?? deps.now().toISOString(), stale: el?.stale ?? true, lessons: sortLessons([...(el?.lessons ?? []), ...others]) };
+}
 
 const html = (body: string, status = 200) =>
   new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': status === 200 ? 'public, max-age=60' : 'no-store' } });
@@ -71,6 +82,16 @@ async function withBeacon(res: Response, token: string | undefined, pathname: st
 }
 
 export default {
+  // Daily, 05:00 and 05:30 UTC (wrangler.jsonc): other providers' slow-changing data into D1, split by CRON_SOURCES.
+  // Locally: wrangler dev --test-scheduled, then /__scheduled?cron=0+5+*+*+* and ?cron=30+5+*+*+*.
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(refreshDaily(makeDeps(env), CRON_SOURCES[event.cron]).then(async (r) => {
+      console.log('elfe: daily refresh', event.cron, JSON.stringify(r));
+      const failed = Object.keys(r).filter((k) => r[k] === 'failed');
+      if (failed.length) await slack(env.SLACK_WEBHOOK_URL, `:warning: elfe daily refresh failed: ${failed.join(', ')} (cron \`${event.cron}\`). The site keeps the last good copy; it shows "may be out of date" after 48 h.`);
+    }));
+  },
+
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(req.url);
     const res = await route(req, env, ctx);
@@ -85,7 +106,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     const url = new URL(req.url);
     if (url.hostname === 'www.elfe.cc') return Response.redirect(`https://elfe.cc${url.pathname}${url.search}`, 301); // one canonical host
     const { pathname, searchParams } = url;
-    const deps = makeDeps();
+    const deps = makeDeps(env);
     const now = deps.now();
 
     if (pathname === '/_hit') {
@@ -101,7 +122,10 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     let m = pathname.match(/^\/_data\/day\/([^/]+)$/);
     if (m) return inHorizon(m[1], now) ? data(await buildDay(m[1], deps)) : data({ error: 'not found' }, 404);
     m = pathname.match(/^\/_data\/venue\/(\d+)$/);
-    if (m) return venueById(+m[1]) ? data(await buildVenue(+m[1], deps)) : data({ error: 'not found' }, 404);
+    if (m) return venueById(+m[1]) && !venueById(+m[1])!.provider ? data(await buildVenue(+m[1], deps)) : data({ error: 'not found' }, 404);
+
+    // When each daily source was last refreshed: the smoke check alerts when one is over 48 h old (a cron that died silently).
+    if (pathname === '/_data/daily') return env.DB ? data(await dailyAges(env.DB)) : data({ error: 'no database' }, 503);
 
     m = pathname.match(/^\/_frag\/day\/([^/]+)$/);
     if (m) {
@@ -109,7 +133,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       const v = parseView('/', searchParams, now)!;
       const [day] = await buildDays([m[1]], deps, fetchPlan(v));
       const slots = selectSlots(day.slots, { now }).filter((s) => matchSlot(s, v));
-      return frag(slots.length ? String(daySection(day.date, slots, true, v.what.length ? v.what : [...WHATS])) : '');
+      const open = openRow(day.date, v, now);
+      return frag(slots.length || open ? String(daySection(day.date, slots, true, v.what.length ? v.what : [...WHATS], open)) : '');
     }
     if (pathname === '/_frag/results') {
       const v = parseView('/', searchParams, now)!;
@@ -117,7 +142,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     }
 
     if (pathname === '/_frag/lessons') {
-      return frag(String(lessonsResults({ view: parseLessonView(searchParams, now), data: await getLessons(deps), now })));
+      return frag(String(lessonsResults({ view: parseLessonView(searchParams, now), data: await allLessons(deps), now })));
     }
 
     // One coaching class for a calendar, repeating weekly to the end of its term: .ics file or Google's add-event page.
@@ -141,8 +166,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (m) {
       const venue = venueById(+m[2]);
       if (!venue || !inHorizon(m[1], now)) return html(notFoundPage(), 404);
-      const slot = (await buildDay(m[1], deps, venue.postId)).slots.find((s) => s.id === m![3] && s.venueId === venue.postId);
-      if (!slot || slot.closed) return html(notFoundPage(), 404); // a closure has no calendar button: nothing to go to
+      const slots = venue.provider ? (await otherDays([m[1]], deps)).get(m[1])!.slots : (await buildDay(m[1], deps, venue.postId)).slots;
+      const slot = slots.find((s) => s.id === m![3] && s.venueId === venue.postId);
+      if (!slot || slot.closed || slot.ask) return html(notFoundPage(), 404); // no calendar button on these: nothing to look up
       if (m[4] === '/google') return Response.redirect(googleUrl(slot, venue), 302);
       if (m[4] === '/outlook') return Response.redirect(outlookUrl(slot, venue, 'personal'), 302);
       if (m[4] === '/office') return Response.redirect(outlookUrl(slot, venue, 'work'), 302);
@@ -161,7 +187,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (pathname === '/today/swim') return Response.redirect('https://elfe.cc/' + url.search, 301);
     if (pathname === '/venues') return html(venuesIndexPage());
     if (pathname === '/about') return html(aboutPage());
-    if (pathname === '/lessons') return html(lessonsPage({ view: parseLessonView(searchParams, now), data: await getLessons(deps), now, noindex: url.search !== '' }));
+    if (pathname === '/lessons') return html(lessonsPage({ view: parseLessonView(searchParams, now), data: await allLessons(deps), now, noindex: url.search !== '' }));
     const view = parseView(pathname, searchParams, now);
     const venue = pathname.startsWith('/venues/') ? venueBySlug(pathname.split('/')[2]) : undefined; // the page's own venue, even if ?venue= overrides the filter
     if (view) return html(homePage({ view, days: await serverDays(view, deps), now, path: pathname, noindex: url.search !== '', venue }));

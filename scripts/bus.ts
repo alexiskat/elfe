@@ -51,7 +51,7 @@ if ((import.meta as { main?: boolean }).main) { // run directly (Node ≥24.2), 
   const proc = (globalThis as unknown as { process: { exitCode?: number; getBuiltinModule(m: string): { readFileSync(u: URL, e: string): string } } }).process;
   const { readFileSync } = proc.getBuiltinModule('node:fs');
   const read = (f: string) => JSON.parse(readFileSync(new URL(`../src/${f}`, (import.meta as unknown as { url: string }).url), 'utf8'));
-  const venues: { slug: string; name: string; lat: number; lng: number }[] = read('venues.json');
+  const venues: { slug: string; name: string; lat: number; lng: number }[] = [...read('venues.json'), ...read('venues-other.json')];
   const bus: Record<string, string[]> = read('bus.json');
   const pause = () => new Promise((r) => setTimeout(r, 1_000));
   const get = async <T>(path: string): Promise<T> => {
