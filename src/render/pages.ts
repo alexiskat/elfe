@@ -227,7 +227,7 @@ export function venuesIndexPage(): string {
     body: html`<h1 class="page-title">Venues</h1>
 <p class="lede">${venues.length} places to get wet, sweaty or lost in a bunker. Pick one to see its week.</p>
 ${venueGroup('Pools, gyms and sports centres', venues.filter((x) => !x.golf && !x.provider))}
-${venueGroup('Climbing walls and the ski slope', venues.filter((x) => x.provider))}
+${venueGroup('Climbing walls, the ski slope and Oriam', venues.filter((x) => x.provider))}
 ${venueGroup('Golf courses', venues.filter((x) => x.golf))}`,
   });
 }
@@ -253,7 +253,7 @@ export function aboutPage(): string {
 <li>Page views come from Cloudflare Web Analytics, which uses no cookies and doesn't track individuals.</li>
 </ul>
 <h2>Who runs it</h2>
-<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, The Climbing Hangar, Alien Rock or Eden Rock.</p>
+<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, Oriam, The Climbing Hangar, Alien Rock or Eden Rock.</p>
 <p><a class="chip" href="/">See what's on today →</a></p>
 </article>`,
   });
@@ -279,6 +279,7 @@ export function sourcesPage(): string {
 ${source('Pools, gyms, fitness classes and golf', "Edinburgh Leisure's online timetable: the same one their own website shows.", 'At most 10 minutes old, spaces included.')}
 ${source('Lessons and coaching', "Edinburgh Leisure's booking system for lessons (swimming, gymnastics, tennis and more).", 'At most 5 minutes old.')}
 ${source('Hillend ski slope sessions', "Midlothian Council's booking system for the Midlothian Snowsports Centre: the coaster, tubing and coaching.", 'At most 10 minutes old, spaces included.')}
+${source('Classes at Oriam', "Oriam's booking system (Heriot-Watt University, Riccarton): fitness classes, walking football, pickleball, and tennis and squash coaching. Not court or pitch hire.", 'At most 10 minutes old, spaces included.')}
 </ul>
 <p>If a venue's website doesn't answer, we show the last copy we have and say so (“Couldn't reach …”). We try again a minute later.</p>
 

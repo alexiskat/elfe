@@ -1,9 +1,9 @@
 import { it, expect } from 'vitest';
 import { BUS, byArea, venues, venueById, venueBySlug } from '../src/venues';
 
-it('has the 17 timetable venues, the 6 golf courses and 5 other providers\' venues', () => {
+it('has the 17 timetable venues, the 6 golf courses and 6 other providers\' venues', () => {
   expect(venues.filter((v) => !v.golf && !v.provider).length).toBe(17);
-  expect(venues.filter((v) => v.provider).map((v) => v.slug)).toEqual(['climbing-hangar-edinburgh', 'alien-rock', 'alien-bloc', 'eden-rock-edinburgh', 'midlothian-snowsports-centre']);
+  expect(venues.filter((v) => v.provider).map((v) => v.slug)).toEqual(['climbing-hangar-edinburgh', 'alien-rock', 'alien-bloc', 'eden-rock-edinburgh', 'midlothian-snowsports-centre', 'oriam']);
   expect(new Set(venues.map((v) => v.postId)).size).toBe(venues.length);
   expect(venues.filter((v) => v.golf).map((v) => v.slug).sort()).toEqual([
     'braid-hills-golf-course', 'carrick-knowe-golf-course', 'craigentinny-golf-course',

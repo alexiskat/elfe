@@ -105,14 +105,14 @@ export function matchSlot(s: Slot, v: View): boolean {
 // Free plan: 50 subrequests per request, and every Cache API read/write counts as one too.
 // main = Edinburgh Leisure's 17 leisure venues, cached together as one day. Golf courses are only fetched when golf is picked.
 // A few picked venues are fetched one by one; more than that costs the same as `main`.
-// others = other providers (climbing walls, the ski slope): one read for the whole request, not per day (src/providers).
+// others = other providers (climbing walls, the ski slope, Oriam): one read for the whole request, not per day (src/providers).
 const FEW = 5;
 const CALL_BUDGET = 48;
 const ID_COST = 4; // one venue's day: read the all-venues day, read its own, fetch, write
-export const OTHERS_COST = 5; // ski slope: cache read, 2 fetches, cache write; daily data: 1 database read
+export const OTHERS_COST = 10; // ski slope: cache read, 2 fetches, cache write; Oriam: the same with 3 fetches; daily data: 1 database read
 export const MAIN_VENUES = venues.filter((x) => !x.golf && !x.provider);
 export interface FetchPlan { main: boolean; ids: number[]; others: boolean }
-const OTHER_WHATS: What[] = ['climb', 'snow'];
+const OTHER_WHATS: What[] = ['climb', 'snow', 'fitness']; // fitness: Oriam's classes
 
 export function fetchPlan(v: View): FetchPlan {
   const golf = v.what.includes('golf');

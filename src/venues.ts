@@ -18,7 +18,7 @@ const AREAS: [string, string[]][] = [
   ['Portobello & East', ['climbing-hangar-edinburgh', 'portobello-swim-centre', 'meadowbank-sports-centre', 'craigentinny-golf-course', 'portobello-golf-course', 'tumbles-at-portobello']],
   ['South', ['royal-commonwealth-pool', 'warrender-swim-centre', 'meadows-tennis', 'gracemount-leisure-centre', 'braid-hills-golf-course', 'wee-braids-golf-course']],
   ['West & South West', ['dalry-swim-centre', 'drumbrae-leisure-centre', 'carrick-knowe-golf-course', 'craiglockhart-leisure-tennis-centre', 'wester-hailes-high-school', 'currie-community-high-school']],
-  ['Outskirts', ['edinburgh-international-climbing-arena', 'eden-rock-edinburgh', 'midlothian-snowsports-centre', 'kirkliston-leisure-centre', 'queensferry-high-school']],
+  ['Outskirts', ['edinburgh-international-climbing-arena', 'eden-rock-edinburgh', 'midlothian-snowsports-centre', 'oriam', 'kirkliston-leisure-centre', 'queensferry-high-school']],
 ];
 const areaBySlug = new Map(AREAS.flatMap(([a, slugs]) => slugs.map((s) => [s, a] as const)));
 const AREA_ORDER = [...AREAS.map(([a]) => a), 'Other'];

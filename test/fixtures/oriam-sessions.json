@@ -1,0 +1,114 @@
+[
+ {
+  "id": "ORI1ASYN1230826",
+  "name": "Walking Football",
+  "description": "Walking Sports",
+  "activityGroupDescription": "Community: Adults",
+  "date": "2026-12-21",
+  "typeInd": "class",
+  "capacity": {
+   "maxInCentreBookees": 28,
+   "maxVirtualBookees": 0
+  },
+  "locations": [
+   {
+    "locationNameToDisplay": "Academy Synthetic 1",
+    "slots": [
+     {
+      "startTime": "2026-12-21T12:30:00Z",
+      "endTime": "2026-12-21T13:29:59Z",
+      "availability": {
+       "inCentre": 0,
+       "virtual": 0
+      },
+      "status": "Unavailable"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "CL1PUMP20252",
+  "name": "Les Mills Body Pump",
+  "description": "Group Exercise Classes",
+  "activityGroupDescription": "Classes: Strength",
+  "date": "2026-12-21",
+  "typeInd": "class",
+  "capacity": {
+   "maxInCentreBookees": 30,
+   "maxVirtualBookees": 0
+  },
+  "locations": [
+   {
+    "locationNameToDisplay": "Studio 1",
+    "slots": [
+     {
+      "startTime": "2026-12-21T17:05:00Z",
+      "endTime": "2026-12-21T17:49:59Z",
+      "availability": {
+       "inCentre": 19,
+       "virtual": 0
+      },
+      "status": "Available"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "SU2SH1C16002209",
+  "name": "Pickleball Drop-In",
+  "description": "Pickleball",
+  "activityGroupDescription": "Community: Adults",
+  "date": "2026-12-22",
+  "typeInd": "class",
+  "capacity": {
+   "maxInCentreBookees": 12,
+   "maxVirtualBookees": 0
+  },
+  "locations": [
+   {
+    "locationNameToDisplay": "Sports Hall 1 - Court C1",
+    "slots": [
+     {
+      "startTime": "2026-12-22T16:00:00Z",
+      "endTime": "2026-12-22T17:29:59Z",
+      "availability": {
+       "inCentre": 12,
+       "virtual": 0
+      },
+      "status": "Available"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "PIT5AS000000001",
+  "name": "Five-A-Side Pay & Play",
+  "description": "Football",
+  "activityGroupDescription": "Football Payp",
+  "date": "2026-12-21",
+  "typeInd": "activity",
+  "capacity": {
+   "maxInCentreBookees": 1,
+   "maxVirtualBookees": 0
+  },
+  "locations": [
+   {
+    "locationNameToDisplay": "Academy Synthetic 1",
+    "slots": [
+     {
+      "startTime": "2026-12-21T06:30:00Z",
+      "endTime": "2026-12-21T07:29:59Z",
+      "availability": {
+       "inCentre": 1,
+       "virtual": 0
+      },
+      "status": "Available"
+     }
+    ]
+   }
+  ]
+ }
+]
