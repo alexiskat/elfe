@@ -57,15 +57,14 @@ describe('Alien Rock (Bookwhen)', () => {
     expect(parseEvent(EVENT)).toEqual({ end: '19:00', venue: 'alien-bloc', spaces: 96 });
     expect(parseEvent(EVENT.replace('alien bloc, 23 Dunedin Street', 'Alien Rock, 8 Pier Place').replace('96 spaces available', 'Sold out'))).toEqual({ end: '19:00', venue: 'alien-rock', spaces: 0 });
     expect(parseEvent('<h1>No time here</h1>')).toBeNull();
+    expect(parseEvent(EVENT.replace('4:30pm – 7pm', '12 – 2pm'))).toMatchObject({ end: '14:00' }); // no am/pm on the start
   });
-  it('makes "Check with venue" sessions in UTC, and full ones without a Book link', () => {
+  it('makes "Check with venue" sessions in UTC with a Book link, even when they were full a day ago', () => {
     const e: BookwhenEvent = { code: 'ev-a-20270129163000', title: 'Comp', date: '2027-01-29', start: '16:30', end: '19:00', venue: 'alien-bloc', spaces: 96 };
     const [s] = bookwhenSlots([e, { ...e, date: '2027-01-30' }], '2027-01-29');
     expect(s).toMatchObject({ start: '2027-01-29T16:30:00.000Z', end: '2027-01-29T19:00:00.000Z', ask: true, spaces: null, provider: 'Alien Rock', venueId: venueBySlug('alien-bloc')!.postId });
     const [full] = bookwhenSlots([{ ...e, spaces: 0 }], '2027-01-29');
-    expect(full.book).toBeUndefined();
-    expect(full.spaces).toBe(0);
-    expect(full.ask).toBeUndefined();
+    expect(full).toMatchObject({ spaces: null, ask: true, book: 'https://bookwhen.com/alienbookings/e/ev-a-20270129163000' });
     expect(bookwhenSlots([{ ...e, end: '25:00' }], '2027-01-29')).toEqual([]); // "13pm", say: skipped, not a crash
   });
 });
@@ -329,6 +328,22 @@ describe('daily refresh and reads', () => {
     expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok' });
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     expect((await otherLessons(deps)).map((l) => l.id)).toEqual([-19206, -18779, -18938]);
+  });
+
+  it('reads the event pages of Alien Rock events in the next 8 days, and keeps the last copy if one is unreadable', async () => {
+    const { db, rows } = fakeDb();
+    let eventPage = EVENT;
+    const fetch = vi.fn(async (u: RequestInfo | URL) => new Response(String(u).includes('/e/') ? eventPage : AGENDA)) as unknown as typeof globalThis.fetch;
+    const deps: Deps = { fetch, cache: memCache(), now: () => new Date('2027-01-25T05:00:00Z'), venueIds: [], db };
+    expect(await refreshDaily(deps, ['alien'])).toEqual({ alien: 'ok' });
+    expect(JSON.parse(rows.alien.body)).toEqual([
+      { code: 'ev-sttl2-20270129163000', title: '#3 January comp', date: '2027-01-29', start: '16:30', end: '19:00', venue: 'alien-bloc', spaces: 96 },
+      { code: 'ev-slevk-20270129193000', title: '#3 January & more', date: '2027-01-29', start: '19:30', end: '19:00', venue: 'alien-bloc', spaces: 96 },
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(3); // the agenda, then each event
+    eventPage = '<h1>changed layout</h1>';
+    expect(await refreshDaily(deps, ['alien'])).toEqual({ alien: 'failed' });
+    expect(JSON.parse(rows.alien.body)).toHaveLength(2);
   });
 
   it('serves the stored week as sessions, in one database read, and flags it after two days', async () => {

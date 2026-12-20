@@ -37,7 +37,7 @@ const to24 = (h: string, m: string | undefined, ap: string) => `${String((+h % 1
 
 /** An event's page → its end time, which wall, and spaces left (null when it doesn't say). */
 export function parseEvent(page: string): Pick<BookwhenEvent, 'end' | 'venue' | 'spaces'> | null {
-  const span = page.match(/class="time_span">\s*\d{1,2}(?::\d{2})?\s*[ap]m\s*[–-]\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)/i);
+  const span = page.match(/class="time_span">\s*\d{1,2}(?::\d{2})?\s*(?:[ap]m)?\s*[–-]\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)/i); // "4:30pm – 7pm", "12 – 2pm"
   if (!span) return null;
   const head = text(page.slice(0, page.indexOf('left_column') > 0 ? page.indexOf('left_column') : undefined));
   const left = head.match(/(\d+)\s+spaces?\s+available/i);
@@ -48,16 +48,15 @@ export function parseEvent(page: string): Pick<BookwhenEvent, 'end' | 'venue' | 
   };
 }
 
-/** One date's events as sessions. Spaces are a day old at most, so they show as "Check with venue". */
+/** One date's events as sessions. Spaces are up to a day old, so every event is "Check with venue" with a Book link, even one that was full. */
 export function bookwhenSlots(events: BookwhenEvent[], date: string): Slot[] {
   return events.filter((e) => e.date === date && realLocal(`${date} ${e.start}`) && realLocal(`${date} ${e.end}`)).map((e) => {
     const v = venueBySlug(e.venue)!;
     return {
       id: e.code, title: e.title, group: 'Climbing', venueId: v.postId, venueName: v.name, room: '',
       start: londonLocalToUtcIso(`${date} ${e.start}:00`), end: londonLocalToUtcIso(`${date} ${e.end}:00`),
-      spaces: e.spaces === 0 ? 0 : null, capacity: null, cats: /\b(kids?|junior|youth)\b/i.test(e.title) ? ['climbing', 'kids-family'] : ['climbing'],
-      book: e.spaces === 0 ? undefined : `${BOOKWHEN}/e/${e.code}`, details: `${BOOKWHEN}/e/${e.code}`, provider: PROVIDER,
-      ...(e.spaces === 0 ? {} : { ask: true as const }),
+      spaces: null, capacity: null, cats: /\b(kids?|junior|youth)\b/i.test(e.title) ? ['climbing', 'kids-family'] : ['climbing'],
+      book: `${BOOKWHEN}/e/${e.code}`, details: `${BOOKWHEN}/e/${e.code}`, provider: PROVIDER, ask: true as const,
     };
   });
 }
