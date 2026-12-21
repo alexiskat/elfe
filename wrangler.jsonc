@@ -12,6 +12,8 @@
     { "pattern": "elfe.cc", "custom_domain": true },
     { "pattern": "www.elfe.cc", "custom_domain": true }
   ],
+  // wrangler dev hands the Worker the route's address (elfe.cc): say https, or its http→https redirect loops on localhost.
+  "dev": { "upstream_protocol": "https" },
   "workers_dev": false,
   "preview_urls": false,
   // Click counts. database_id comes from creating the "elfe" D1 database once; local dev uses a local copy.
