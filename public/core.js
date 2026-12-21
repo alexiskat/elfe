@@ -74,3 +74,8 @@ export function nearest(rows, golf) {
 export function cutOff(box, chips, fade = 8) {
   return chips.filter((c) => c.right > box.right - fade || c.left < box.left).length;
 }
+
+/** The "+N more" pill for `n` cut-off sports: hidden when nothing is cut off, "Show less" while the rail is open. */
+export function railPill(open, n) {
+  return { hidden: !open && !n, expanded: String(open), label: open ? 'Show less' : `+${n} more` };
+}

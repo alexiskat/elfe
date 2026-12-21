@@ -105,9 +105,11 @@ a { color: var(--color-primary); }
 /* Lessons: the sports on one row that scrolls sideways, padded so focus rings aren't clipped. The right edge fades
    and a docked "+N more" pill (app.js) opens the rail so every sport wraps into view. */
 .rail { display: flex; align-items: flex-start; gap: var(--space-sm); min-width: 0; } /* a grid item: without this the row grows to fit every chip */
-.rail fieldset.pills--sports { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px 5px 8px; margin: -5px -5px -3px;
-  mask-image: linear-gradient(to right, #000 calc(100% - 4rem), transparent); }
-.pills--sports::-webkit-scrollbar { display: none; }
+.rail fieldset.pills--sports { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 5px 5px 8px; margin: -5px -5px -3px; }
+/* With JS the pill shows what's hidden, so the scrollbar goes and the right edge fades (not once scrolled to the end) */
+.rail--js fieldset.pills--sports { scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 4rem), transparent); }
+.rail--js .pills--sports::-webkit-scrollbar { display: none; }
+.rail--end fieldset.pills--sports { mask-image: none; }
 .rail--open fieldset.pills--sports { flex-wrap: wrap; overflow: visible; mask-image: none; }
 .rail__more { flex: none; }
 .rail--open .rail__more { align-self: flex-end; margin-bottom: 5px; } /* level with the last row: the fieldset's bottom padding less its margin */

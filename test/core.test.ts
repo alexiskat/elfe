@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery, cutOff } from '../public/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery, cutOff, railPill } from '../public/core.js';
 import { parseView } from '../src/view';
 
 const card = (o: Record<string, string> = {}) => ({
@@ -109,4 +109,15 @@ describe('cutOff (the sports rail\'s "+N more")', () => {
     expect(cutOff(box, [chip(-50), chip(50), chip(150)])).toBe(1); // scrolled: one off the left
   });
   it('is 0 with no chips', () => expect(cutOff(box, [])).toBe(0));
+  it('scrolled to the end (no fade): the last chip, inside the padding, is not cut off', () => {
+    expect(cutOff(box, [chip(-100), chip(5), chip(105), chip(205)], 0)).toBe(1); // 295 < 300; only the one off the left
+  });
+});
+
+describe('railPill', () => {
+  it('shows the count while closed, hides when nothing is cut off, says Show less while open', () => {
+    expect(railPill(false, 4)).toEqual({ hidden: false, expanded: 'false', label: '+4 more' });
+    expect(railPill(false, 0)).toEqual({ hidden: true, expanded: 'false', label: '+0 more' });
+    expect(railPill(true, 0)).toEqual({ hidden: false, expanded: 'true', label: 'Show less' });
+  });
 });
