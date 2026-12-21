@@ -1,5 +1,5 @@
 # Claude reviews each PR from this repo's own branches. Fork PRs are skipped (they get no secrets on
-# pull_request anyway); never switch this to pull_request_target.
+# pull_request anyway), as are Dependabot and bot data PRs (eden.yml: the action refuses bots); never switch this to pull_request_target.
 name: claude-review
 on:
   pull_request:
@@ -17,7 +17,7 @@ jobs:
     if: >-
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
+      github.actor != 'dependabot[bot]' && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
