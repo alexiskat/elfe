@@ -29,6 +29,7 @@ node scripts/bus.ts           # bus routes near each venue vs bustimes.org (~30 
 
 - Pushing to `main` deploys to production (`ci.yml`). Work on a branch and open a PR to `main`.
 - Check `gh pr view <n> --json state` before pushing more commits to a PR: once merged, they need a new branch from `main` and a new PR. GitHub deletes merged branches itself.
+- Each deploy builds its own commit, not the latest `main`: merge two PRs back to back and the older one's deploy can finish last and go live. Merge one, wait for its deploy, then the next; or re-run the newest run's `deploy` job.
 - Rebuild the social preview after changing `scripts/og-image.html`: the Chrome command in that file's first comment writes `public/og.png`.
 
 ## Gotchas
@@ -44,7 +45,8 @@ node scripts/bus.ts           # bus routes near each venue vs bustimes.org (~30 
 - **Search box:** runs only in the browser (`matchesText` in `public/core.js`, over the card's `data-*`): title, venue, room, `tag`, `sub`. Both sides are folded: lower case, no punctuation, so "rpm" finds "R.P.M.". A new searchable field needs a `data-*` attribute in `render/list.ts`.
 - **Scripts imported by tests** (e.g. `scripts/links.ts`) guard their run code with `import.meta.main` (Node ≥24.2).
 - **Colours:** type colours (`--color-swim/fitness/gym/golf`) and the restriction badge (`--color-restrict`, blue) must stay distinct from the spaces badges (`--color-ok/low/full`). `--color-restrict` equals `--sport-badminton` on purpose: sport colours only show on /lessons, where the badge never renders. No orange badges: in light theme it's next to `--color-low`. Light-theme values need ≥4.5:1 on white.
-- **Lessons:** coaching classes come from Course Pro (`src/coaching.ts`), not the timetable API. Day 0 = Sunday; times are minutes after midnight, local. `spaces: null` = no class size set, so full/not full is unknown.
+- **`hidden`:** there's no global `[hidden]` rule, and `.chip` (like other classes) sets `display`, which beats the attribute. An element with such a class that you hide needs its own `.x[hidden] { display: none; }`.
+- **Lessons:** coaching classes come from Course Pro (`src/coaching.ts`), not the timetable API. 14 sports (`SPORTS`), more than fit one row: they sit in a scrolling rail with a "+N more" pill. Day 0 = Sunday; times are minutes after midnight, local. `spaces: null` = no class size set, so full/not full is unknown.
 - **Teachers:** Course Pro sends teacher names and ids; never store, cache, log or show them (the repo is public too).
 - **Bus routes and areas** are hand-kept: routes in `src/bus.json`, areas in `AREAS` (`src/venues.ts`). A `bus` issue from the monthly check means: update that venue in `src/bus.json`. A new venue needs an area (`test/venues.test.ts` fails otherwise).
 - **Term dates** are hard-coded in the TERMS constant: update them by hand each term.
