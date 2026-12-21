@@ -10,6 +10,16 @@
   "kids": true
  },
  {
+  "slug": "minions-5-6-years",
+  "title": "Minions (5-6 years)",
+  "day": 0,
+  "start": "14:30",
+  "end": "15:00",
+  "from": "2023-11-26",
+  "until": "2027-02-05",
+  "kids": true
+ },
+ {
   "slug": "adult-group-induction-edinburgh",
   "title": "Adult Group Induction",
   "day": 1,
@@ -42,6 +52,16 @@
    "2027-02-08"
   ],
   "kids": false
+ },
+ {
+  "slug": "pre-nicas-drop-in-class",
+  "title": "Pre-NICAS Drop-in Class",
+  "day": 6,
+  "start": "10:15",
+  "end": "11:00",
+  "from": "2025-08-16",
+  "until": "2027-02-06",
+  "kids": true
  },
  {
   "slug": "family-induction-edinburgh",
