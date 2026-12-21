@@ -87,9 +87,9 @@ function lessonFilters(v: LessonView, lessons: Lesson[], now: Date): Raw {
 ${MON_FIRST.map((d) => html`<label class="chip chip--check"><input type="checkbox" name="days" value="${DAY_KEYS[d]}"${d === today ? raw(' data-today') : ''}${on(v.days.includes(d))}><span>${DAY_SHORT[d]}${d === today ? html`<span class="chip__date"> (today)</span>` : ''}</span></label>`)}
 <a class="chip chip--shortcut" href="${lessonPath({ ...v, days: ALL_DAYS }, now)}" data-every-day${v.days.length === 7 ? raw(' aria-current="true"') : ''}>All week</a>
 </fieldset>
-<fieldset class="pills pills--sports"><legend class="visually-hidden">Sports, up to ${MAX_SPORTS}</legend>
+<div class="rail" data-rail><fieldset class="pills pills--sports" id="sports"><legend class="visually-hidden">Sports, up to ${MAX_SPORTS}</legend>
 ${SPORTS.map((s) => html`<label class="chip chip--check"><input type="checkbox" name="sport" value="${s.slug}"${on(v.sports.includes(s.slug))}${full && !v.sports.includes(s.slug) ? raw(' disabled') : ''}><span>${sportIcon(s.slug)}${s.label}</span></label>`)}
-</fieldset>
+</fieldset><button type="button" class="chip rail__more" data-rail-more aria-controls="sports" aria-expanded="false" hidden><span data-rail-label></span>${raw(icons.chevron)}</button></div>
 <p class="hint" id="sport-limit" data-sport-limit${full ? '' : raw(' hidden')}>Up to ${MAX_SPORTS} sports at once. Untick one to pick another.</p>
 ${filterBar({ spaces: v.spaces, noun: 'classes', placeholder: 'Filter classes, venues, levels…', dropdowns: [html`<details class="dropdown">
   <summary class="chip">${raw(icons.sliders)}<span data-level-label>${levelLabel(v, lessons)}</span>${raw(icons.chevron)}</summary>

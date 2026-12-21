@@ -68,3 +68,14 @@ export function compareBy(key, dir) {
 export function nearest(rows, golf) {
   return rows.find((r) => golf || !r.golf) ?? rows[0];
 }
+
+/** Lessons' sports rail: how many chips ({ left, right }) aren't fully inside the visible box. `fade` px at the right
+ * edge count as hidden too, since the fade makes a chip there unreadable. */
+export function cutOff(box, chips, fade = 8) {
+  return chips.filter((c) => c.right > box.right - fade || c.left < box.left).length;
+}
+
+/** The "+N more" pill for `n` cut-off sports: hidden when nothing is cut off, "Show less" while the rail is open. */
+export function railPill(open, n) {
+  return { hidden: !open && !n, expanded: String(open), label: open ? 'Show less' : `+${n} more` };
+}

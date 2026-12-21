@@ -82,6 +82,12 @@ describe('lessons page', () => {
     expect(form).toContain('placeholder="Filter classes, venues, levels…"');
     expect(form).toContain('<span>Thu<span class="chip__date"> (today)</span></span>');
   });
+  it('sports sit in one rail with a "+N more" pill that app.js reveals', () => {
+    expect(p).toMatch(/<div class="rail" data-rail><fieldset class="pills pills--sports" id="sports">[\s\S]*<\/fieldset><button type="button" class="chip rail__more" data-rail-more aria-controls="sports" aria-expanded="false" hidden>/);
+    // .chip sets display, which would beat the hidden attribute: no-JS visitors would get an empty pill
+    const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
+    expect(fs.readFileSync('public/app.css', 'utf8')).toContain('.rail__more[hidden] { display: none; }');
+  });
 });
 
 describe('several sports', () => {

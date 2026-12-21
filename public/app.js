@@ -1,6 +1,6 @@
 // elfe: progressive enhancement only. Every page works without this file
 // (the filters are a plain GET form; days beyond the server's budget have no-JS links).
-import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery } from '/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery, cutOff, railPill } from '/core.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -208,6 +208,24 @@ const form = $('[data-filters]');
 // Lessons on a phone: the sports scroll sideways, so bring the chosen one into view.
 const sports = $('.pills--sports'), sport = sports && $('input:checked', sports)?.closest('label'); // the first ticked
 if (sports && sport) sports.scrollLeft = sport.offsetLeft - sports.offsetLeft - 16;
+// The docked "+N more" pill: N = sports cut off by the rail's edges; it opens the rail so all of them wrap into view.
+const rail = $('[data-rail]'), more = rail && $('[data-rail-more]', rail);
+if (rail && more) {
+  const label = $('[data-rail-label]', more);
+  rail.classList.add('rail--js');
+  const count = () => {
+    const open = rail.classList.contains('rail--open');
+    const end = sports.scrollLeft + sports.clientWidth >= sports.scrollWidth - 1; // scrolled to the end: no fade
+    rail.classList.toggle('rail--end', end);
+    const pill = railPill(open, cutOff(sports.getBoundingClientRect(), $$('.chip', sports).map((c) => c.getBoundingClientRect()), end ? 0 : 8));
+    more.hidden = pill.hidden;
+    more.setAttribute('aria-expanded', pill.expanded);
+    label.textContent = pill.label;
+  };
+  more.addEventListener('click', () => { rail.classList.toggle('rail--open'); count(); });
+  sports.addEventListener('scroll', count, { passive: true });
+  new ResizeObserver(count).observe(sports);
+}
 if (form) {
   const boxes = (name) => $$(`input[name="${name}"]`, form);
 
