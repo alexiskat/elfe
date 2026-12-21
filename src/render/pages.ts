@@ -239,7 +239,7 @@ export function onAtVenue(x: Venue, days: DayData[]): { text: string; first: str
 }
 
 /** A few lines of the venue's own: area, what's on, buses, usual hours. Gives each venue page text no other page has. */
-function venueFacts(x: Venue, days: DayData[]): Raw {
+function venueFacts(x: Venue, days: DayData[], now: Date): Raw {
   const area = areaOf(x.slug);
   const on = onAtVenue(x, days);
   const span = days.length === 7 ? 'This week' : days.length === 1 ? formatDay(days[0].date) : `Next ${days.length} days`;
@@ -250,21 +250,21 @@ function venueFacts(x: Venue, days: DayData[]): Raw {
   ${on ? html`<div><dt>${span}</dt><dd>${on.text}, between ${on.first} and ${on.last}</dd></div>` : ''}
   <div><dt>Buses</dt><dd>${bus.length ? list(bus.map((r) => (r === 'Tram' ? 'the tram' : r))) : 'No Lothian bus stops within a short walk'}</dd></div>
   ${hours.map((h) => {
-    const odd = unusualDays(h, days.map((d) => d.date));
+    const odd = unusualDays(h, weekDays(now).map((d) => d.date)); // the venue's week, whatever days the page renders
     return html`<div><dt>${h.label ?? 'Open'}</dt><dd>${weekHours(h.week)}${odd ? html`, but ${odd}` : ''} <small>(usual hours, checked ${formatDay(h.checked)})</small></dd></div>`;
   })}
 </dl>`;
 }
 
 /** Where the venue is, a few facts and its official page. Sits above the filters; the results below are swapped by app.js. */
-const venueCard = (x: Venue, days: DayData[]): Raw => html`<a class="backlink" href="/venues">← All venues</a>
+const venueCard = (x: Venue, days: DayData[], now: Date): Raw => html`<a class="backlink" href="/venues">← All venues</a>
 <section class="venue-card" aria-label="About this venue">
   <div><p class="venue-card__name">${x.name}</p><address>${x.address}, ${x.postcode}</address></div>
   <div class="venue-card__links">
     <a class="chip" href="${mapUrl(x)}" target="_blank" rel="noopener">${raw(icons.pin)}Map</a>
     <a class="chip" href="${x.url}" target="_blank" rel="noopener">Official page${raw(icons.external)}</a>
   </div>
-  ${venueFacts(x, days)}
+  ${venueFacts(x, days, now)}
 </section>`;
 
 /** What a venue page's title says it lists: the chip's activity, or what that kind of venue has. */
@@ -290,7 +290,7 @@ export function homePage(p: { view: View; days: DayData[]; now: Date; path: stri
     jsonLd: p.venue ? [venueJsonLd(p.venue)] : p.path === '/' ? [websiteJsonLd()] : [],
     noindex: p.noindex,
     status: freshness(p.days, p.now),
-    body: html`${p.venue ? venueCard(p.venue, p.days) : ''}
+    body: html`${p.venue ? venueCard(p.venue, p.days, p.now) : ''}
 ${filters(p.view, p.now)}
 <p class="visually-hidden" aria-live="polite" data-announce></p>
 ${resultsArea(p)}`,

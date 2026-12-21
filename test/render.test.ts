@@ -312,9 +312,11 @@ describe('venue page', () => {
     expect(onAtVenue(venueBySlug('royal-commonwealth-pool')!, [day([early, late])])).toEqual({ text: '2 swims', first: '07:00', last: 'midnight' });
   });
   it('names the shown days whose hours are not the usual ones', () => {
-    const hangar = page('/venues/climbing-hangar-edinburgh', '', ['2026-12-24', '2026-12-25', '2026-12-26'].map((date) => day([], { date })));
+    // The venue's week from the clock, not the days rendered: Christmas shows on a page that renders only Monday.
+    const xmasWeek = new Date('2026-12-21T09:00:00Z');
+    const hangar = page('/venues/climbing-hangar-edinburgh', '', [day([], { date: '2026-12-21' })], xmasWeek);
     expect(hangar).toContain('Sat–Sun 09:00–19:00, but closed Fri 25 Dec; closed Sat 26 Dec <small>(usual hours, checked');
-    expect(page('/venues/climbing-hangar-edinburgh', '', [day([])])).not.toContain(', but ');
+    expect(page('/venues/climbing-hangar-edinburgh', '', [day([])], new Date('2027-02-01T09:00:00Z'))).not.toContain(', but ');
   });
   it('joins equal neighbouring days in the usual hours', () => {
     expect(weekHours(['', '09:00-17:00', '09:00-17:00', '09:00-17:00', '09:00-17:00', '09:00-17:00', ''])).toBe('Mon–Fri 09:00–17:00, Sat–Sun closed');
