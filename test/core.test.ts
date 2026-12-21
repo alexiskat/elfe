@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery } from '../public/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery, cutOff } from '../public/core.js';
 import { parseView } from '../src/view';
 
 const card = (o: Record<string, string> = {}) => ({
@@ -98,4 +98,15 @@ describe('savedQuery (Save filters)', () => {
   it('is the same string for the same filters, so the page can tell saved from changed', () => {
     expect(savedQuery(form(['what', 'gym'], ['from', '']), '')).toBe(savedQuery(form(['what', 'gym']), ''));
   });
+});
+
+describe('cutOff (the sports rail\'s "+N more")', () => {
+  const box = { left: 0, right: 300 };
+  const chip = (left: number, width = 90) => ({ left, right: left + width });
+  it('counts chips past either edge, and one under the right-edge fade', () => {
+    expect(cutOff(box, [chip(0), chip(100), chip(200)])).toBe(0); // ends at 290, clear of the fade
+    expect(cutOff(box, [chip(0), chip(100), chip(205), chip(305)])).toBe(2); // 295 is under the fade
+    expect(cutOff(box, [chip(-50), chip(50), chip(150)])).toBe(1); // scrolled: one off the left
+  });
+  it('is 0 with no chips', () => expect(cutOff(box, [])).toBe(0));
 });

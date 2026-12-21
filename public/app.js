@@ -1,6 +1,6 @@
 // elfe: progressive enhancement only. Every page works without this file
 // (the filters are a plain GET form; days beyond the server's budget have no-JS links).
-import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery } from '/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery, cutOff } from '/core.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -208,6 +208,21 @@ const form = $('[data-filters]');
 // Lessons on a phone: the sports scroll sideways, so bring the chosen one into view.
 const sports = $('.pills--sports'), sport = sports && $('input:checked', sports)?.closest('label'); // the first ticked
 if (sports && sport) sports.scrollLeft = sport.offsetLeft - sports.offsetLeft - 16;
+// The docked "+N more" pill: N = sports cut off by the rail's edges; it opens the rail so all of them wrap into view.
+const rail = $('[data-rail]'), more = rail && $('[data-rail-more]', rail);
+if (rail && more) {
+  const label = $('[data-rail-label]', more);
+  const count = () => {
+    const open = rail.classList.contains('rail--open');
+    const hidden = cutOff(sports.getBoundingClientRect(), $$('.chip', sports).map((c) => c.getBoundingClientRect()));
+    more.hidden = !open && !hidden;
+    more.setAttribute('aria-expanded', String(open));
+    label.textContent = open ? 'Show less' : `+${hidden} more`;
+  };
+  more.addEventListener('click', () => { rail.classList.toggle('rail--open'); count(); });
+  sports.addEventListener('scroll', count, { passive: true });
+  new ResizeObserver(count).observe(sports);
+}
 if (form) {
   const boxes = (name) => $$(`input[name="${name}"]`, form);
 
