@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest';
-import { aboutPage, emptyLine, homePage, venuesIndexPage, sourcesPage } from '../src/render/pages';
-import { venueBySlug, venues } from '../src/venues';
+import { aboutPage, emptyLine, homePage, venuesIndexPage, sourcesPage, weekHours } from '../src/render/pages';
+import { BUS, venueBySlug, venues } from '../src/venues';
 import { parseView } from '../src/view';
 import { html, raw } from '../src/html';
 import { SAVED_BOOT_JS } from '../src/render/layout';
@@ -287,6 +287,21 @@ describe('venue page', () => {
     expect(rcp).toContain('href="https://www.edinburghleisure.co.uk/venues/royal-commonwealth-pool/" target="_blank" rel="noopener"');
     expect(rcp).toContain('href="/venues"');
     expect(rcp).not.toContain('<iframe');
+  });
+  it('has a few facts of its own: area, what is on, buses and usual hours', () => {
+    const facts = rcp.match(/<dl class="venue-facts">([\s\S]*?)<\/dl>/)![1];
+    expect(facts).toContain('<dt>Area</dt><dd>South</dd>');
+    expect(facts).toMatch(/<dt>Wed 16 Dec<\/dt><dd>\d+ swims, (\d+ \w[\w ]*, )*(and )?.*between \d\d:\d\d and \d\d:\d\d<\/dd>/);
+    expect(facts).toContain(`<dt>Buses</dt><dd>${BUS['royal-commonwealth-pool'].slice(0, -1).join(', ')} and ${BUS['royal-commonwealth-pool'].at(-1)}</dd>`);
+    expect(facts).not.toContain('usual hours'); // Edinburgh Leisure publishes none we copy
+    const hangar = page('/venues/climbing-hangar-edinburgh', '', []);
+    expect(hangar).toContain('<dt>Open</dt><dd>Mon–Tue 10:00–22:00, Wed 06:30–22:00, Thu 10:00–22:00, Fri 06:30–21:00, Sat–Sun 09:00–19:00 <small>(usual hours, checked');
+    expect(hangar).not.toMatch(/<dt>(This week|Wed 16 Dec)<\/dt>/); // no sessions, no line
+    expect(page('/venues/wee-braids-golf-course', '', [])).toContain('<dt>Buses</dt><dd>No Lothian bus stops within a short walk</dd>');
+  });
+  it('joins equal neighbouring days in the usual hours', () => {
+    expect(weekHours(['', '09:00-17:00', '09:00-17:00', '09:00-17:00', '09:00-17:00', '09:00-17:00', ''])).toBe('Mon–Fri 09:00–17:00, Sat–Sun closed');
+    expect(weekHours(['10:00-12:00', '', '', '', '', '', '10:00-12:00,13:00-15:00'])).toBe('Mon–Fri closed, Sat 10:00–12:00, 13:00–15:00, Sun 10:00–12:00');
   });
   it('has the venue as structured data', () => {
     const [ld] = jsonLd(rcp);

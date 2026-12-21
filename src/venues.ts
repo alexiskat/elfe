@@ -21,6 +21,8 @@ const AREAS: [string, string[]][] = [
   ['Outskirts', ['edinburgh-international-climbing-arena', 'eden-rock-edinburgh', 'midlothian-snowsports-centre', 'oriam', 'kirkliston-leisure-centre', 'queensferry-high-school']],
 ];
 const areaBySlug = new Map(AREAS.flatMap(([a, slugs]) => slugs.map((s) => [s, a] as const)));
+/** The venue's area name from AREAS, e.g. "South"; undefined for 'Other'. */
+export const areaOf = (slug: string): string | undefined => areaBySlug.get(slug);
 const AREA_ORDER = [...AREAS.map(([a]) => a), 'Other'];
 
 /** `items` grouped by area, in AREAS order, each keeping the order it came in. */

@@ -1,9 +1,10 @@
 import { selectSlots } from '../filter';
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
-import { formatDay, weekDays, windowDates } from '../time';
-import { byArea, venues } from '../venues';
-import { CHIP_ICON, CHIP_LABEL, NOUN } from '../activities';
+import { formatDay, londonMinutes, weekDays, windowDates } from '../time';
+import { areaOf, BUS, byArea, venues } from '../venues';
+import { ACTIVITIES, CHIP_ICON, CHIP_LABEL, NOUN, type What } from '../activities';
+import { HOURS as OPENING, parseRanges } from '../providers/hours';
 import { fetchPlan, MAIN_VENUES, matchSlot, viewPath, viewQuery, WHATS, type View } from '../view';
 import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
@@ -194,14 +195,62 @@ export const venueJsonLd = (x: Venue): object => ({
 
 const mapUrl = (x: Venue) => `https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}`;
 
-/** Where the venue is and its official page. Sits above the filters; the results below are swapped by app.js. */
-const venueCard = (x: Venue): Raw => html`<a class="backlink" href="/venues">← All venues</a>
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+// What one Session of each Activity is called, one and many: "1 swim", "20 fitness classes".
+const COUNTED: Record<What, [string, string]> = {
+  swim: ['swim', 'swims'], gym: ['gym session', 'gym sessions'], fitness: ['fitness class', 'fitness classes'], team: ['team session', 'team sessions'],
+  climb: ['climbing session', 'climbing sessions'], snow: ['snowsports session', 'snowsports sessions'], golf: ['tee time', 'tee times'],
+};
+
+/** "Mon–Fri 10:00–22:00, Sat–Sun 10:00–19:00": a usual week (index 0 = Sunday), equal neighbouring days joined. */
+export function weekHours(week: string[]): string {
+  const days = [1, 2, 3, 4, 5, 6, 0].map((i) => parseRanges(week[i]).map(([o, c]) => `${hm(o)}–${hm(c)}`).join(', ') || 'closed');
+  const out: string[] = [];
+  for (let i = 0; i < 7; ) {
+    let j = i;
+    while (j + 1 < 7 && days[j + 1] === days[i]) j++;
+    out.push(`${DAY_NAMES[i]}${j > i ? `–${DAY_NAMES[j]}` : ''} ${days[i]}`);
+    i = j + 1;
+  }
+  return out.join(', ');
+}
+const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** "48 swims, 20 fitness classes and 6 gym sessions": this venue's Sessions in `days`, per Activity. Closures don't count. */
+export function onAtVenue(x: Venue, days: DayData[]): { text: string; first: string; last: string } | null {
+  const slots = days.flatMap((d) => d.slots).filter((s) => s.venueId === x.postId && !s.closed);
+  const parts = ACTIVITIES.map((a) => [a.id, slots.filter((s) => s.cats.includes(a.category)).length] as const).filter(([, n]) => n);
+  if (!parts.length) return null;
+  const first = slots.reduce((m, s) => Math.min(m, londonMinutes(s.start)), 24 * 60);
+  const last = slots.reduce((m, s) => Math.max(m, londonMinutes(s.end)), 0);
+  return { text: list(parts.map(([id, n]) => `${n} ${COUNTED[id][n === 1 ? 0 : 1]}`)), first: hm(first), last: hm(last) };
+}
+
+/** A few lines of the venue's own: area, what's on, buses, usual hours. Gives each venue page text no other page has. */
+function venueFacts(x: Venue, days: DayData[]): Raw {
+  const area = areaOf(x.slug);
+  const on = onAtVenue(x, days);
+  const span = days.length === 7 ? 'This week' : days.length === 1 ? formatDay(days[0].date) : `Next ${days.length} days`;
+  const bus = BUS[x.slug] ?? []; // missing = no Lothian stop nearby (src/venues.ts)
+  const hours = OPENING.filter((h) => h.slug === x.slug);
+  return html`<dl class="venue-facts">
+  ${area ? html`<div><dt>Area</dt><dd>${area}</dd></div>` : ''}
+  ${on ? html`<div><dt>${span}</dt><dd>${on.text}, between ${on.first} and ${on.last}</dd></div>` : ''}
+  <div><dt>Buses</dt><dd>${bus.length ? list(bus.map((r) => (r === 'Tram' ? 'the tram' : r))) : 'No Lothian bus stops within a short walk'}</dd></div>
+  ${hours.map((h) => html`<div><dt>${h.label ?? 'Open'}</dt><dd>${weekHours(h.week)} <small>(usual hours, checked ${formatDay(h.checked)}; holidays differ)</small></dd></div>`)}
+</dl>`;
+}
+
+/** Where the venue is, a few facts and its official page. Sits above the filters; the results below are swapped by app.js. */
+const venueCard = (x: Venue, days: DayData[]): Raw => html`<a class="backlink" href="/venues">← All venues</a>
 <section class="venue-card" aria-label="About this venue">
   <div><p class="venue-card__name">${x.name}</p><address>${x.address}, ${x.postcode}</address></div>
   <div class="venue-card__links">
     <a class="chip" href="${mapUrl(x)}" target="_blank" rel="noopener">${raw(icons.pin)}Map</a>
     <a class="chip" href="${x.url}" target="_blank" rel="noopener">Official page${raw(icons.external)}</a>
   </div>
+  ${venueFacts(x, days)}
 </section>`;
 
 /** The one filter page. `venue` (from /venues/{slug}) adds where it is and its structured data. */
@@ -221,7 +270,7 @@ export function homePage(p: { view: View; days: DayData[]; now: Date; path: stri
     jsonLd: p.venue ? [venueJsonLd(p.venue)] : p.path === '/' ? [websiteJsonLd()] : [],
     noindex: p.noindex,
     status: freshness(p.days, p.now),
-    body: html`${p.venue ? venueCard(p.venue) : ''}
+    body: html`${p.venue ? venueCard(p.venue, p.days) : ''}
 ${filters(p.view, p.now)}
 <p class="visually-hidden" aria-live="polite" data-announce></p>
 ${resultsArea(p)}`,
