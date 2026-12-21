@@ -5,7 +5,7 @@ const BOOK = 'https://edinburghleisure.gladstonego.cloud/book/calendar/';
 const DETAILS = 'https://www.edinburghleisure.co.uk/?p=';
 // Class post ids whose page 404s upstream; these link to the venue page instead.
 // The weekly link check (scripts/links.ts) opens a "links" issue when a new one needs adding.
-const DEAD_POSTS = new Set(['23441', '13994']); // Flexibility, 9yrs to 15yrs Swim (Dec 2026)
+const DEAD_POSTS = new Set(['23441', '13994', '6237', '6257']); // Flexibility, 9yrs to 15yrs Swim, BODYJAM, ASN Family Swim (Dec 2026)
 
 const londonParts = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London', hourCycle: 'h23',
