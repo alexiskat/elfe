@@ -204,6 +204,10 @@ const venueCard = (x: Venue): Raw => html`<a class="backlink" href="/venues">←
   </div>
 </section>`;
 
+/** What a venue page's title says it lists: the chip's activity, or what that kind of venue has. */
+const venueWhat = (v: View, x: Venue): string =>
+  v.kids ? "kids' sessions" : v.what.length === 1 ? NOUN[v.what[0]].toLowerCase() : x.provider ? "what's on" : 'swims, classes and gym';
+
 /** The one filter page. `venue` (from /venues/{slug}) adds where it is and its structured data. */
 export function homePage(p: { view: View; days: DayData[]; now: Date; path: string; noindex: boolean; venue?: Venue }): string {
   const h = heading(p.view, p.now);
@@ -213,6 +217,8 @@ export function homePage(p: { view: View; days: DayData[]; now: Date; path: stri
   return layout({
     title: front
       ? "What's on in Edinburgh today: swimming, classes, gym, climbing, skiing and golf | elfe"
+      : p.venue
+      ? `${p.venue.name} timetable: ${venueWhat(p.view, p.venue)} this week | elfe` // people search "<venue> timetable"
       : `${h}${p.view.venues.length ? '' : ' in Edinburgh'}: ${all ? 'swims, classes and gym' : 'times and spaces'} | elfe`,
     description: front
       ? "Today's swims, fitness classes, gym sessions, climbing walls, the Hillend ski slope and golf around Edinburgh, with live spaces where they're published and a link to book."

@@ -271,11 +271,18 @@ describe('venue page', () => {
   const rcp = page('/venues/royal-commonwealth-pool');
   it('is the filter page preset to that venue for the week', () => {
     expect(rcp).toMatch(/<h1[^>]*>What&#39;s on this week at Royal Commonwealth Pool<\/h1>/);
-    expect(rcp).toContain('<title>What&#39;s on this week at Royal Commonwealth Pool: swims, classes and gym | elfe</title>');
+    expect(rcp).toContain('<title>Royal Commonwealth Pool timetable: swims, classes and gym this week | elfe</title>');
     expect(rcp).toContain('<link rel="canonical" href="https://elfe.cc/venues/royal-commonwealth-pool">');
     expect(rcp).toMatch(/<input type="checkbox" name="venue" value="royal-commonwealth-pool" data-lat="[-\d.]+" data-lng="[-\d.]+" checked>/);
     expect(count(rcp, 'type="checkbox" name="days"')).toBe(7);
     expect(rcp).not.toContain('noindex');
+  });
+  it('says "timetable" in the title, with what that page lists', () => {
+    const title = (p: string) => p.match(/<title>(.*?)<\/title>/)![1];
+    expect(title(page('/venues/royal-commonwealth-pool/swim'))).toBe('Royal Commonwealth Pool timetable: swimming this week | elfe');
+    expect(title(page('/venues/royal-commonwealth-pool/kids'))).toBe('Royal Commonwealth Pool timetable: kids&#39; sessions this week | elfe');
+    expect(title(page('/venues/braid-hills-golf-course'))).toBe('Braid Hills Golf Course timetable: golf tee times this week | elfe');
+    expect(title(page('/venues/alien-rock'))).toBe('Alien Rock timetable: what&#39;s on this week | elfe');
   });
   it('a chip narrows it', () => {
     expect(page('/venues/royal-commonwealth-pool/swim')).toMatch(/<h1[^>]*>Swimming this week at Royal Commonwealth Pool<\/h1>/);

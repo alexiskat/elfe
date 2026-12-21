@@ -93,7 +93,13 @@ export default {
   },
 
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const { pathname } = new URL(req.url);
+    const url = new URL(req.url);
+    const { pathname } = url;
+    // Visitors and Google on http:// get the https:// page, so search sees one copy of each page. Not local dev (http://localhost).
+    if (url.protocol === 'http:' && /(^|\.)elfe\.cc$/.test(url.hostname)) {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
     const res = await route(req, env, ctx);
     if (!/^\/(_|cal\/)/.test(pathname)) return withBeacon(res, env.CF_BEACON_TOKEN, pathname);
     const out = new Response(res.body, res); // machine endpoints: never in search results, whatever they answer

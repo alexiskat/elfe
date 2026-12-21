@@ -1,4 +1,4 @@
-import { it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker from '../src/worker';
 import type { Env } from '../src/types';
 import dateFixture from './fixtures/date-rcp.json';
@@ -209,4 +209,18 @@ it('impossible dates are 404s, not upstream calls (late in the month the string 
   }
   expect((await get('/_data/day/2027-01-02')).status).toBe(200);
   expect(fetch).toHaveBeenCalledTimes(17);
+});
+
+describe('http', () => {
+  it('sends elfe.cc on http:// to the same page on https://, query kept', async () => {
+    for (const host of ['elfe.cc', 'www.elfe.cc']) {
+      const res = await worker.fetch(new Request(`http://${host}/venues/dalry-swim-centre?days=mon`), env, ctx);
+      expect(res.status).toBe(301);
+      expect(res.headers.get('location')).toBe(`https://${host}/venues/dalry-swim-centre?days=mon`);
+    }
+  });
+  it('leaves local dev on http://localhost alone', async () => {
+    const res = await worker.fetch(new Request('http://localhost:8787/about'), env, ctx);
+    expect(res.status).toBe(200);
+  });
 });
