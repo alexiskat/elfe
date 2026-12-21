@@ -112,6 +112,7 @@ a { color: var(--color-primary); }
 .rail--end fieldset.pills--sports { mask-image: none; }
 .rail--open fieldset.pills--sports { flex-wrap: wrap; overflow: visible; mask-image: none; }
 .rail__more { flex: none; }
+.rail__more[hidden] { display: none; } /* .chip sets display, which beats the attribute */
 .rail--open .rail__more { align-self: flex-end; margin-bottom: 5px; } /* level with the last row: the fieldset's bottom padding less its margin */
 .rail--open .rail__more .icon:last-child { rotate: 180deg; }
 .filterbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding-top: var(--space-sm); }
