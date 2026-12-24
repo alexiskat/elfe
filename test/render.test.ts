@@ -355,7 +355,7 @@ describe('about', () => {
     expect(p).toContain('not connected to Edinburgh Leisure');
     expect(p).not.toMatch(/Unofficial/i);
     expect(p).toContain('their own timetables and booking systems');
-    expect(p).toContain('about 10 minutes');
+    expect(p).toContain('about 15 minutes');
     expect(p).toContain('<a href="/sources">');
     expect(p).toMatch(/no cookies/i);
     expect(p).toContain('Cloudflare Web Analytics');
@@ -368,7 +368,7 @@ describe('data sources page', () => {
   it('names every source and how fresh it is, in plain words, and is linked from every footer', () => {
     expect(p).toMatch(/<h1[^>]*>Where our times come from<\/h1>/);
     for (const s of ["Last checked 20 December 2026", "Footy Addicts", "Edinburgh Leisure&#39;s online timetable", "Oriam&#39;s booking system", "Midlothian Council&#39;s booking system", "The Climbing Hangar&#39;s own website", 'bouldering league', "Eden Rock&#39;s own booking website", 'bustimes.org', 'Christmas Day, Boxing Day and New Year&#39;s Day']) expect(p, s).toContain(s);
-    for (const f of ['At most 10 minutes old', 'At most 5 minutes old', 'Up to a day old', 'Up to a week old', 'Up to a month old']) expect(p, f).toContain(f);
+    for (const f of ['At most 15 minutes old', 'At most 10 minutes old', 'Up to a day old', 'Up to a week old', 'Up to a month old']) expect(p, f).toContain(f);
     expect(p).not.toMatch(/\b(API|cron|cache|D1|JSON|scrap)/i); // for people, not developers
     expect(p).toContain('<link rel="canonical" href="https://elfe.cc/sources">');
     expect(page('/')).toContain('<a href="/sources">Data sources</a>');

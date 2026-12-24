@@ -157,7 +157,7 @@ export function upcomingCourses(lessons: Lesson[], today: string): Lesson[] {
 
 export const SNOW: Provider = {
   name: PROVIDER, venues: ['midlothian-snowsports-centre'], activities: ['snow'], method: 'live',
-  cost: 4, // cache read, session cookie, the timetable, cache write (live.ts)
+  cost: 5, // cache read, session cookie, the timetable, 2 cache writes (live.ts)
   sessions: async (dates, deps) => {
     const { slots, stale } = await snowSlots(deps);
     return { slots: slots.filter((s) => dates.includes(londonDate(new Date(s.start)))), stale };

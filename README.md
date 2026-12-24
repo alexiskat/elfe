@@ -34,7 +34,7 @@ Fancy a lane swim before work? A spin class near you this evening? Does that Pil
 
 ## Good to know
 
-- **Fresh:** times and spaces come from Edinburgh Leisure's public timetable and are never more than about 10 minutes old.
+- **Fresh:** times and spaces come from Edinburgh Leisure's public timetable and are never more than about 15 minutes old.
 - **Private:** no accounts, no cookies, no ads. Visits are counted anonymously, and nothing tracks you.
 - **Free.**
 - **Booking** happens on Edinburgh Leisure's own site, with your usual login. elfe never sees your details.

@@ -3,7 +3,7 @@ import { icons } from '../icons';
 import { CHIP_CATS, CHIP_ICON, CHIP_LABEL, type Chip } from '../activities';
 import { calPath } from '../ics';
 import { formatDay, formatTime, londonMinutes } from '../time';
-import { BUS, venueById } from '../venues';
+import { BUS, GOLF_IDS, MAIN_VENUES, venueById } from '../venues';
 import type { DayData, Slot } from '../types';
 
 
@@ -76,14 +76,21 @@ const TABLE_HEAD = raw('<li class="cards__head"><span data-sort="time">Time</spa
  * One day's rows. Also served alone at /_frag/day/{date}, for days the browser loads itself.
  * `open`: the venues to turn up at while open that day (render/open.ts), above the timed sessions.
  */
-export const daySection = (date: string, slots: Slot[], heading: boolean, kinds: Chip[] = [], open: Raw | '' = ''): Raw => html`<section class="day" data-date="${date}">
+export const daySection = (date: string, slots: Slot[], heading: boolean, kinds: Chip[] = [], open: Raw | '' = '', notice: Raw | '' = ''): Raw => html`<section class="day" data-date="${date}">
 ${heading ? html`<h2>${formatDay(date)}</h2>` : html`<h2 class="visually-hidden">${formatDay(date)}</h2>`}
-${open}${slots.length || !open ? html`<ul class="cards">${TABLE_HEAD}${withPeriods(slots, (s) => londonMinutes(s.start), (s) => card(s, kinds))}</ul>` : ''}
+${notice}${open}${slots.length || !(open || notice) ? html`<ul class="cards">${TABLE_HEAD}${withPeriods(slots, (s) => londonMinutes(s.start), (s) => card(s, kinds))}</ul>` : ''}
 </section>`;
 
 export function staleBanner(days: DayData[]): Raw {
-  const ids = [...new Set(days.flatMap((d) => d.staleVenues))];
-  const names = [...ids.map((id) => venueById(id)?.name ?? 'one venue'), ...new Set(days.flatMap((d) => d.staleProviders ?? []))];
+  let ids = [...new Set(days.flatMap((d) => d.staleVenues))];
+  // every leisure venue or every golf course: one name, not a list of 17
+  const groups: string[] = [];
+  for (const [name, group] of [['Edinburgh Leisure', MAIN_VENUES.map((v) => v.postId)], ["Edinburgh Leisure's golf courses", GOLF_IDS]] as const) {
+    if (!group.every((id) => ids.includes(id))) continue;
+    groups.push(name);
+    ids = ids.filter((id) => !group.includes(id));
+  }
+  const names = [...groups, ...ids.map((id) => venueById(id)?.name ?? 'one venue'), ...new Set(days.flatMap((d) => d.staleProviders ?? []))];
   if (!names.length) return html``;
   return html`<p class="banner" role="status">Couldn't reach ${names.join(', ')}, so ${names.length === 1 ? 'its' : 'their'} times may be out of date.</p>`;
 }

@@ -15,11 +15,12 @@ export interface Slot {
   ask?: true;                          // "Check with venue": the provider doesn't publish spaces (spaces is null)
 }
 // staleProviders: names of providers that failed at a venue that isn't theirs (AquaDash): the venue's own times are fine.
-export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[]; staleProviders?: string[] }
+// fetchedAt: when every venue was last asked. goodAt: when an out-of-date venue last answered (its sessions are from then).
+export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[]; staleProviders?: string[]; goodAt?: Record<number, string> }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received
 export interface Env {
   ASSETS: Fetcher;
   DB?: D1Database;          // click counts and other providers' daily data (migrations/); absent in tests
   CF_BEACON_TOKEN?: string; // Cloudflare Web Analytics site token, set at deploy
-  SLACK_WEBHOOK_URL?: string; // secret: cron failures post to #elfe (src/slack.ts)
+  SLACK_WEBHOOK_URL?: string; // secret: cron failures and 403s post to #elfe (src/slack.ts)
 }

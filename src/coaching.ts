@@ -9,7 +9,7 @@ const API = 'https://edinburghleisure.coursepro.co.uk/api/booking/all-classes';
 const KEY = 'https://elfe.cc/_coaching';
 const FRESH_MS = 5 * 60_000; // spaces change as people enrol
 // after a failure: ask their system again after a minute, and serve the last good copy for up to a day
-const POLICY: Policy<LessonsData> = { freshMs: FRESH_MS, retryMs: 60_000, keepS: 24 * 3600 };
+const POLICY: Policy<LessonsData> = { freshMs: FRESH_MS, oldMs: 5 * 60_000, retryMs: 60_000, keepS: 24 * 3600 };
 
 export const COACHING = 'https://www.edinburghleisure.co.uk/coaching-activities/';
 export const BOOK_URL = 'https://edinburghleisure.courseprogress.co.uk/login'; // where their own "Book a Coaching Class" goes

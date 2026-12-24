@@ -1,10 +1,11 @@
 // What the visitor asked to see: days, activities, kids, time and venues.
 // The path is the starting point ("/", "/weekend", "/tomorrow/fitness"); query params override it.
 import { CHIP_CATS, isChip, NOT_IN_ALL, WHATS, type What } from './activities';
+import { elCost, type ElPlan } from './data';
 import { londonMinutes, weekDays, windowDates } from './time';
 import { providersCost, providersDayCost, providersFor } from './providers';
 import type { Provider } from './providers/provider';
-import { GOLF_IDS, venueBySlug, venues } from './venues';
+import { venueBySlug, venues } from './venues';
 import type { Slot, Venue, WindowName } from './types';
 
 export { WHATS, type What };
@@ -110,12 +111,8 @@ export function matchSlot(s: Slot, v: View): boolean {
 // providers = the other providers serving the view (src/providers): fetched once for the whole request, not per day.
 const FEW = 5;
 const CALL_BUDGET = 48;
-const ID_COST = 4; // one venue's day: read the all-venues day, read its own, fetch, write
-const GOLF_COST = GOLF_IDS.length + 2; // every course's day: read, 6 fetches, write
 const GOLF_DAYS = 2; // ~210 tee times a day: rendering more at once risks the free plan's 10 ms of CPU
-const WEEK_COST = ID_COST + 3; // one venue, any number of days (venueDays in data.ts): today, then the week's read, fetch, write
-export const MAIN_VENUES = venues.filter((x) => !x.golf && !x.provider);
-export interface FetchPlan { main: boolean; golf?: boolean; ids: number[]; providers: Provider[] }
+export interface FetchPlan extends ElPlan { providers: Provider[] }
 // Edinburgh Leisure's own Activities (golf: its courses, fetched only when picked). Ratho's climbing is theirs.
 const EL: What[] = ['swim', 'gym', 'fitness', 'climb'];
 
@@ -132,11 +129,8 @@ export function fetchPlan(v: View): FetchPlan {
 /** How many of the picked days the server renders itself; the browser fetches the rest one request per day. */
 export function serverDayCount(v: View): number {
   const p = fetchPlan(v);
-  if (!p.main && p.ids.length === 1) {
-    const each = providersDayCost(p.providers);
-    return each ? Math.max(1, Math.floor((CALL_BUDGET - providersCost(p.providers) - WEEK_COST) / each)) : v.days.length;
-  }
-  const perDay = (p.main ? MAIN_VENUES.length + 2 : 0) + (p.golf ? GOLF_COST : 0) + p.ids.length * ID_COST + providersDayCost(p.providers); // main: read, 17 fetches, write
-  const fits = perDay ? Math.max(1, Math.floor((CALL_BUDGET - providersCost(p.providers)) / perDay)) : v.days.length;
-  return p.golf ? Math.min(GOLF_DAYS, fits) : fits;
+  const cost = (days: number) => providersCost(p.providers) + days * providersDayCost(p.providers) + elCost(p, days);
+  let n = 7;
+  while (n > 1 && cost(n) > CALL_BUDGET) n--;
+  return p.golf ? Math.min(GOLF_DAYS, n) : n;
 }

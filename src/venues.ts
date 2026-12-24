@@ -9,6 +9,8 @@ export const venues: Venue[] = [...(data as Venue[]), ...(other as Venue[])];
 const byId = new Map(venues.map((v) => [v.postId, v]));
 const bySlug = new Map(venues.map((v) => [v.slug, v]));
 
+/** Edinburgh Leisure's leisure venues: fetched and cached together as one day. */
+export const MAIN_VENUES: Venue[] = venues.filter((v) => !v.golf && !v.provider);
 /** The golf courses' ids: fetched and cached together, apart from the 17 leisure venues. */
 export const GOLF_IDS: number[] = venues.filter((v) => v.golf).map((v) => v.postId);
 
