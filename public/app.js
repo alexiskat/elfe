@@ -122,11 +122,13 @@ function apply() {
   for (const ul of $$('#results .cards')) {
     const cards = $$('li.card', ul);
     total += cards.length;
-    cards.map((el) => ({ el, d: el.dataset })).sort((a, b) => cmp(a.d, b.d)).forEach(({ el, d }) => {
+    const sorted = cards.map((el) => ({ el, d: el.dataset })).sort((a, b) => cmp(a.d, b.d));
+    const moved = sorted.some(({ el }, i) => el !== cards[i]); // moving a card drops keyboard focus from its links
+    for (const { el, d } of sorted) {
       el.hidden = !matchesText(d, view.q);
       if (!el.hidden) shown++;
-      ul.append(el);
-    });
+      if (moved) ul.append(el);
+    }
     // Morning / Afternoon / Evening dividers: before the first shown row of their time of day, only in time order.
     for (const div of $$('.cards__period', ul)) {
       const first = view.sort === 'time' && $(`li.card[data-period="${div.dataset.period}"]:not([hidden])`, ul); // in the new order
@@ -263,6 +265,7 @@ if (form) {
       if (t !== token) return;
       results?.setAttribute('aria-busy', 'false');
       results?.insertAdjacentHTML('afterbegin', '<p class="banner">Couldn’t update. <button type="button" class="link-details" data-retry>Try again</button></p>');
+      fillPending(t); // the days still loading for the view that stays
       return;
     }
     const res = $('#results');

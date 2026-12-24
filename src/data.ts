@@ -38,7 +38,7 @@ const KEEP_MS = 86400_000;
 // One entry per day, for every venue in it: one read and one write, as Cache API calls count towards the 50 subrequests.
 const DAY: Policy<DayData> = {
   freshMs: FRESH_MS, oldMs: 300_000, retryMs: 60_000, keepS: KEEP_MS / 1000,
-  part: (d) => ({ fetchedAt: d.fetchedAt, failed: d.staleVenues.length, blank: d.staleVenues.some((id) => !d.goodAt?.[id]) }),
+  part: (d) => ({ fetchedAt: d.fetchedAt, failed: d.staleVenues.length, blank: d.staleVenues.some((id) => d.goodAt?.[id] === undefined) }),
 };
 const GROUP: Policy<DayData> = { ...DAY, busy: true }; // every leisure venue or every golf course: 17 or 6 requests
 const WEEK: Policy<DayData[]> = { freshMs: FRESH_MS, oldMs: 300_000, retryMs: 60_000, keepS: KEEP_MS / 1000 }; // one venue's
@@ -65,8 +65,10 @@ export async function buildDay(date: string, deps: Deps, venueId?: number): Prom
   if (venueId === undefined) return fetchDay(date, deps, `${KEY}/day/${date}`, GROUP);
   const group = deps.venueIds.includes(venueId) ? `${KEY}/day/${date}` : GOLF_IDS.includes(venueId) ? golfKey(date) : null;
   const all = group ? await peek(deps, group, GROUP) : null;
-  const mine = all && trim({ ...all.value, slots: all.value.slots.filter((s) => s.venueId === venueId), staleVenues: all.stale || all.value.staleVenues.includes(venueId) ? [venueId] : [] }, deps);
-  if (all?.settled) return mine!;
+  // when this venue's sessions in it are from: '' = it has none, as the venue has never answered
+  const at = all && (all.value.staleVenues.includes(venueId) ? all.value.goodAt?.[venueId] ?? '' : all.value.fetchedAt);
+  const mine = all && at ? trim({ ...all.value, fetchedAt: at, slots: all.value.slots.filter((s) => s.venueId === venueId), staleVenues: all.stale || all.value.staleVenues.includes(venueId) ? [venueId] : [] }, deps) : null;
+  if (all?.settled && mine && !mine.staleVenues.length) return mine;
   return fetchDay(date, { ...deps, venueIds: [venueId] }, `${KEY}/day/${date}/v/${venueId}`, DAY, mine);
 }
 
@@ -113,7 +115,8 @@ async function loadDay(date: string, deps: Deps, last: DayData | null, retry: bo
     else {
       staleVenues.push(r.id);
       const at = last?.staleVenues.includes(r.id) ? last.goodAt?.[r.id] : last?.fetchedAt; // its sessions' real age, however often it fails
-      if (!at) continue;
+      // nothing to show for it. One or two such venues failing again are broken, not a block: '' = visitors don't wait for them any more
+      if (!at) { if (last?.staleVenues.includes(r.id) && last.staleVenues.length <= 2) goodAt[r.id] = ''; continue; }
       goodAt[r.id] = at;
       slots.push(...last!.slots.filter((s) => s.venueId === r.id));
     }
@@ -156,11 +159,11 @@ async function venueDays(dates: string[], deps: Deps, id: number): Promise<DayDa
  * (`providers`, fetched once for all the dates), merged by start time.
  */
 export async function buildDays(dates: string[], deps: Deps, plan: ElPlan & { providers?: Provider[] } = { main: true, ids: [] }): Promise<DayData[]> {
-  const others = plan.providers?.length ? await providerDays(dates, deps, plan.providers) : null;
+  const asked = plan.providers?.length ? providerDays(dates, deps, plan.providers) : null; // alongside Edinburgh Leisure's
   const one = !plan.main && !plan.golf && plan.ids.length === 1 ? await venueDays(dates, deps, plan.ids[0]) : null;
   return Promise.all(dates.map(async (date, i) => {
     const el = one ? [one[i]] : await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...(plan.golf ? [buildGolfDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
-    const o = others?.get(date);
+    const o = (await asked)?.get(date);
     const parts = o ? [...el, o] : el;
     return {
       date,

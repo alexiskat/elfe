@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { cached, peek, WAIT_MS, type Policy } from '../src/cache';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { cached, peek, LOOKS_MS, type Policy } from '../src/cache';
 import type { Deps } from '../src/data';
 
 // An in-memory Cache that counts calls; expiry is the module's job (by fetchedAt), so max-age is only recorded.
@@ -100,8 +100,7 @@ describe('cache and refresh', () => {
       s.at(11);
       expect((await cached(s.deps, K, OLD, async () => [2])).value).toEqual([2]); // no waitUntil
       s.at(27);
-      expect((await cached({ ...s.deps, waitUntil: bg.waitUntil }, K, OLD, async () => [3])).value).toEqual([3]);
-      expect(bg.jobs).toHaveLength(0);
+      expect((await cached({ ...s.deps, waitUntil: bg.waitUntil }, K, OLD, async () => [3])).value).toEqual([3]); // not the old [2]
     });
 
     it('tries again when a refresh died, and a failed one marks the copy out of date', async () => {
@@ -113,7 +112,7 @@ describe('cache and refresh', () => {
       await new Promise((r) => setTimeout(r));
       s.at(11.6);
       await cached(deps, K, OLD, async () => null);
-      await bg.jobs[1];
+      await bg.jobs.at(-1);
       expect(await cached(deps, K, OLD, async () => [9])).toMatchObject({ value: [1], stale: true });
     });
   });
@@ -181,23 +180,44 @@ describe('cache and refresh', () => {
     });
   });
 
-  it('a visitor who arrives during a busy load with nothing to show waits for it, once, then loads', async () => {
-    vi.useFakeTimers({ now: Date.parse('2026-12-16T12:00:00Z') });
-    const s = setup(), deps = { ...s.deps, now: () => new Date() }, busy = { ...P, busy: true as const };
-    let loads = 0;
-    const takes = (t: number) => async () => { loads++; await new Promise((r) => setTimeout(r, t)); return [loads]; };
-    const a = cached(deps, K, busy, takes(2000));
-    await vi.advanceTimersByTimeAsync(1000);
-    const b = cached(deps, K, busy, takes(2000));
-    await vi.advanceTimersByTimeAsync(WAIT_MS);
-    expect([(await a).value, (await b).value, loads]).toEqual([[1], [1], 1]);
-    s.store.clear();
-    cached(deps, K, busy, () => new Promise(() => {})); // this one died
-    await vi.advanceTimersByTimeAsync(100);
-    const c = cached(deps, K, busy, takes(10));
-    await vi.advanceTimersByTimeAsync(WAIT_MS + 20);
-    expect((await c).value).toEqual([2]);
-    vi.useRealTimers();
+  describe('visitors who arrive during a busy load with nothing to show', () => {
+    const busy = { ...P, busy: true as const };
+    let s: ReturnType<typeof setup>, deps: Deps, loads: number;
+    const takes = (t: number, v: number[] | null = [1]) => async () => { loads++; await new Promise((r) => setTimeout(r, t)); return v; };
+    beforeEach(() => {
+      vi.useFakeTimers({ now: Date.parse('2026-12-16T12:00:00Z') });
+      s = setup(); loads = 0; deps = { ...s.deps, now: () => new Date() };
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each([500, 3500, 12_000])('all wait for it, however slow (%i ms), and start none of their own', async (t) => {
+      const all = [cached(deps, K, busy, takes(t))];
+      for (let i = 0; i < 4; i++) { await vi.advanceTimersByTimeAsync(100); all.push(cached(deps, K, busy, takes(t))); }
+      await vi.advanceTimersByTimeAsync(LOOKS_MS.at(-1)!);
+      expect((await Promise.all(all)).map((r) => r.value)).toEqual(Array(5).fill([1]));
+      expect(loads).toBe(1);
+    });
+
+    it('share its failure too', async () => {
+      const all = [cached(deps, K, busy, takes(1000, null))];
+      await vi.advanceTimersByTimeAsync(100);
+      all.push(cached(deps, K, busy, takes(1000)), cached(deps, K, busy, takes(1000)));
+      await vi.advanceTimersByTimeAsync(3000);
+      expect((await Promise.all(all)).map((r) => r.stale)).toEqual([true, true, true]);
+      expect(loads).toBe(1);
+    });
+
+    it('give up when it died, and it is started again 20 s after it began', async () => {
+      cached(deps, K, busy, () => new Promise(() => {}));
+      await vi.advanceTimersByTimeAsync(100);
+      const b = cached(deps, K, busy, takes(10));
+      await vi.advanceTimersByTimeAsync(LOOKS_MS.at(-1)!);
+      expect(await b).toMatchObject({ value: null, stale: true });
+      await vi.advanceTimersByTimeAsync(7000);
+      const c = cached(deps, K, busy, takes(10));
+      await vi.advanceTimersByTimeAsync(20);
+      expect((await c).value).toEqual([1]);
+    });
   });
 
   it('treats an entry in an older shape as missing', async () => {

@@ -18,8 +18,8 @@ export interface Policy<T> {
 export interface Cached<T> { value: T | null; fetchedAt: string; stale: boolean }
 // failedAt: the last load failed, wholly (stale) or partly. loadingAt: a visitor's request is loading a new copy.
 interface Entry<T> { value: T | null; fetchedAt: string; failedAt?: string; stale?: true; loadingAt?: string }
-const LOADING_MS = 30_000; // longer than any load: one that died is started again after this
-export const WAIT_MS = 3000; // how long after a load began the visitors waiting for it look again: once, then they load it themselves
+const LOADING_MS = 20_000; // longer than any load: one that died is started again after this
+export const LOOKS_MS = [2000, 4000, 7000, 13_000]; // after a load began, when the visitors waiting for it look again: one cache read each
 
 // A cache that can't be read or written (past the subrequest limit, say) costs a refetch, never the page.
 const skip = (e: unknown) => { console.warn(`elfe: cache unavailable: ${e instanceof Error ? e.message : String(e)}`); return null; };
@@ -43,11 +43,14 @@ async function write<T>(deps: Deps, key: string, p: Policy<T>, e: Entry<T>): Pro
   } catch (err) { skip(err); }
 }
 
-/** No need to ask: fresh, or it failed less than `retryMs` ago. */
-const settled = <T>(e: Entry<T>, p: Policy<T>, now: number) => (e.failedAt ? now - ms(e.failedAt) < p.retryMs : now - ms(e.fetchedAt) < p.freshMs);
 const loading = <T>(e: Entry<T> | null, now: number) => !!e && now - ms(e.loadingAt) < LOADING_MS;
 const usable = <T>(e: Entry<T> | null, p: Policy<T>, now: number): e is Entry<T> & { value: T } => !!e && e.value !== null && now - ms(e.fetchedAt) < p.keepS * 1000;
 const failedParts = <T>(value: T | null, p: Policy<T>) => (value === null ? Infinity : p.part?.(value).failed ?? 0);
+/** No need to ask: fresh, or it failed less than `retryMs` ago (a partly failed copy without `failedAt` is from before this module kept it). */
+const settled = <T>(e: Entry<T>, p: Policy<T>, now: number) => {
+  const failedAt = e.failedAt ?? (failedParts(e.value, p) ? e.fetchedAt : '');
+  return failedAt ? now - ms(failedAt) < p.retryMs : now - ms(e.fetchedAt) < p.freshMs;
+};
 const result = <T>(e: Entry<T>, p: Policy<T>, now: number): Cached<T> =>
   usable(e, p, now) ? { value: e.value, fetchedAt: e.fetchedAt, stale: !!e.stale } : { value: null, fetchedAt: '', stale: true };
 
@@ -56,7 +59,9 @@ const result = <T>(e: Entry<T>, p: Policy<T>, now: number): Cached<T> =>
  * fill gaps in a partial answer) and whether the last load failed; it returns null when it got nothing at all (an
  * empty list is an answer, not a failure). After a failure it isn't called again for `retryMs`.
  * A copy just past fresh, or kept through a failure of the last few minutes, is returned at once and refreshed after
- * the response. One with nothing to show for a failed part never is: that visitor waits for the retry.
+ * the response. One with nothing to show for a failed part never is: that visitor waits for the retry. During a `busy`
+ * load, visitors with no copy to be shown wait for it, and never start a second one: past the last look they get the
+ * last copy, marked stale.
  */
 export async function cached<T>(deps: Deps, key: string, policy: Policy<T>, load: (last: T | null, retry: boolean) => Promise<T | null>): Promise<Cached<T>> {
   let now = deps.now().getTime();
@@ -66,25 +71,31 @@ export async function cached<T>(deps: Deps, key: string, policy: Policy<T>, load
   const old = policy.oldMs ?? 0;
   if (deps.waitUntil && usable(e, policy, now) && !policy.part?.(e.value).blank
     && (now - ms(e.fetchedAt) < policy.freshMs + old || now - ms(e.failedAt) < policy.retryMs + old)) {
-    if (!loading(e, now)) deps.waitUntil(reload(deps, key, policy, load, e, true).catch(skip));
+    if (!loading(e, now)) deps.waitUntil(reload(deps, key, policy, load, e).catch(skip));
     return result(e, policy, now);
   }
 
-  const wait = policy.busy && loading(e, now);
-  if (wait) {
-    await new Promise((r) => setTimeout(r, Math.max(500, WAIT_MS - (now - ms(e!.loadingAt)))));
-    now = deps.now().getTime();
-    e = await read<T>(deps, key) ?? e;
-    if (settled(e!, policy, now)) return result(e!, policy, now);
+  if (policy.busy && loading(e, now)) {
+    for (const look of LOOKS_MS) {
+      const left = ms(e!.loadingAt) + look - now;
+      if (left <= 0) continue;
+      await new Promise((r) => setTimeout(r, left));
+      now = deps.now().getTime();
+      e = await read<T>(deps, key) ?? e;
+      if (settled(e!, policy, now)) return result(e!, policy, now);
+    }
+    return { ...result(e!, policy, now), stale: true };
   }
-  return reload(deps, key, policy, load, e, !wait);
+  const job = reload(deps, key, policy, load, e);
+  if (policy.busy) deps.waitUntil?.(job); // others may be waiting for it: finish even if this visitor leaves
+  return job;
 }
 
 /** Load and store: the new value, or the last copy with a note of the failure. `e`: the entry this started from. */
-async function reload<T>(deps: Deps, key: string, policy: Policy<T>, load: (last: T | null, retry: boolean) => Promise<T | null>, e: Entry<T> | null, mark: boolean): Promise<Cached<T>> {
+async function reload<T>(deps: Deps, key: string, policy: Policy<T>, load: (last: T | null, retry: boolean) => Promise<T | null>, e: Entry<T> | null): Promise<Cached<T>> {
   const now = deps.now().getTime(), at = new Date(now).toISOString();
   const last = usable(e, policy, now) ? e : null;
-  if (policy.busy && mark) await write(deps, key, policy, { ...(e ?? { value: null, fetchedAt: '' }), loadingAt: at });
+  if (policy.busy) await write(deps, key, policy, { ...(e ?? { value: null, fetchedAt: '' }), loadingAt: at });
   const value = await load(last?.value ?? null, !!e?.failedAt);
   const part = value === null ? undefined : policy.part?.(value);
   const failed = failedParts(value, policy);
