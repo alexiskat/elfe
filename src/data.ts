@@ -102,9 +102,10 @@ async function loadDay(date: string, deps: Deps, last: DayData | null, retry: bo
     const body = (await askJson(deps, `${API}/date?post_id=${id}&date=${date}`)) as { slots?: unknown } | null;
     return { id, slots: body && Array.isArray(body.slots) ? normaliseAll(body.slots) : null };
   };
-  const from = retry ? Math.floor(now.getTime() / 60_000) % ids.length : 0;
+  const probe = retry && ids.length > 0; // none left when the failed venue has since gone from venues.json
+  const from = probe ? Math.floor(now.getTime() / 60_000) % ids.length : 0;
   const order = [...ids.slice(from), ...ids.slice(0, from)];
-  const first = retry ? [await one(order.shift()!)] : [];
+  const first = probe ? [await one(order.shift()!)] : [];
   const results = [...first, ...await pool(order, CONCURRENCY, one)];
 
   const staleVenues: number[] = [];

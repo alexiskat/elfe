@@ -215,6 +215,17 @@ describe('buildDay', () => {
     expect(value.slots.length).toBeGreaterThan(0);
   });
 
+  it('asks for nothing when the only failed venue has since been removed', async () => {
+    const urls: string[] = [];
+    const { deps } = makeDeps(async (u) => { urls.push(u); return u.includes('3272') ? new Response('', { status: 500 }) : okDay(u); });
+    await buildDay('2026-12-16', deps);
+    urls.length = 0;
+    const d = await buildDay('2026-12-16', { ...deps, venueIds: [3253, 3254], now: () => new Date('2026-12-16T12:01:30Z') });
+    expect(urls).toEqual([]);
+    expect(d.staleVenues).toEqual([]);
+    expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set([3253, 3254]));
+  });
+
   it('retries a partly failed copy stored by the version before after a minute, not ten', async () => {
     const { deps, cache, stats } = makeDeps(okDay);
     const at = '2026-12-16T12:00:00.000Z';
