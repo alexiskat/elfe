@@ -9,6 +9,9 @@ export const venues: Venue[] = [...(data as Venue[]), ...(other as Venue[])];
 const byId = new Map(venues.map((v) => [v.postId, v]));
 const bySlug = new Map(venues.map((v) => [v.slug, v]));
 
+/** The golf courses' ids: fetched and cached together, apart from the 17 leisure venues. */
+export const GOLF_IDS: number[] = venues.filter((v) => v.golf).map((v) => v.postId);
+
 export const venueById = (postId: number): Venue | undefined => byId.get(postId);
 export const venueBySlug = (slug: string): Venue | undefined => bySlug.get(slug);
 

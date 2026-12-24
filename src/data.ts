@@ -5,7 +5,7 @@ import type { Provider } from './providers/provider';
 import { londonDate } from './time';
 import type { DayData, RawSlot, Slot } from './types';
 import { TIMEOUT_MS, UA } from './upstream';
-import { venueById } from './venues';
+import { GOLF_IDS, venueById } from './venues';
 export { TIMEOUT_MS, UA };
 
 export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database };
@@ -60,18 +60,23 @@ const DAY: Policy<DayData> = { freshMs: (d) => (d.staleVenues.length ? 60_000 : 
 // One venue's week: fresh 10 min; after a failure, the last good week (up to a day old) for a minute.
 const WEEK: Policy<DayData[]> = { freshMs: 600_000, retryMs: 60_000, keepS: 86400 };
 
+const golfKey = (date: string) => `${KEY}/day/${date}/golf`;
 const byStart = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
 
 /**
  * Sessions for one date: every venue, or just `venueId` (1 upstream call instead of 17).
- * Fresh for 10 min (1 min if any venue failed). A one-venue request reuses a fresh all-venues day.
+ * Fresh for 10 min (1 min if any venue failed). A one-venue request reuses a fresh all-venues (or all-golf) day.
  */
 export async function buildDay(date: string, deps: Deps, venueId?: number): Promise<DayData> {
   if (venueId === undefined) return fetchDay(date, deps, `${KEY}/day/${date}`);
-  const all = deps.venueIds.includes(venueId) ? await peekFresh(deps, `${KEY}/day/${date}`, DAY) : null;
+  const group = deps.venueIds.includes(venueId) ? `${KEY}/day/${date}` : GOLF_IDS.includes(venueId) ? golfKey(date) : null;
+  const all = group && await peekFresh(deps, group, DAY);
   if (all) return { ...all, slots: all.slots.filter((s) => s.venueId === venueId), staleVenues: all.staleVenues.filter((v) => v === venueId) };
   return fetchDay(date, { ...deps, venueIds: [venueId] }, `${KEY}/day/${date}/v/${venueId}`);
 }
+
+/** Every golf course's tee times for one date, as one cache entry: read, 6 fetches, write. */
+const buildGolfDay = (date: string, deps: Deps) => fetchDay(date, { ...deps, venueIds: GOLF_IDS }, golfKey(date));
 
 async function fetchDay(date: string, deps: Deps, key: string): Promise<DayData> {
   return (await cached(deps, key, DAY, (lastGood) => loadDay(date, deps, lastGood))).value!;
@@ -124,14 +129,14 @@ async function venueDays(dates: string[], deps: Deps, id: number): Promise<DayDa
 }
 
 /**
- * Several dates: the all-venues day (`main`) plus single venues (`ids`), plus other providers' sessions
+ * Several dates: the all-venues day (`main`), every golf course (`golf`) and single venues (`ids`), plus other providers' sessions
  * (`providers`, fetched once for all the dates), merged by start time.
  */
-export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; ids: number[]; providers?: Provider[] } = { main: true, ids: [] }): Promise<DayData[]> {
+export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; golf?: boolean; ids: number[]; providers?: Provider[] } = { main: true, ids: [] }): Promise<DayData[]> {
   const others = plan.providers?.length ? await providerDays(dates, deps, plan.providers) : null;
-  const one = !plan.main && plan.ids.length === 1 ? await venueDays(dates, deps, plan.ids[0]) : null;
+  const one = !plan.main && !plan.golf && plan.ids.length === 1 ? await venueDays(dates, deps, plan.ids[0]) : null;
   return Promise.all(dates.map(async (date, i) => {
-    const el = one ? [one[i]] : await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
+    const el = one ? [one[i]] : await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...(plan.golf ? [buildGolfDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
     const o = others?.get(date);
     const parts = o ? [...el, { date, fetchedAt: '', ...o }] : el; // fetchedAt: "Updated N min ago" is Edinburgh Leisure's
     if (!parts.length) return { date, fetchedAt: deps.now().toISOString(), slots: [], staleVenues: [] };

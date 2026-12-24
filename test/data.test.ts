@@ -1,5 +1,6 @@
 import { it, expect, describe, vi, afterEach } from 'vitest';
 import { buildDay, buildDays, buildVenue, getJson, TIMEOUT_MS, type Deps } from '../src/data';
+import { GOLF_IDS } from '../src/venues';
 import dateFixture from './fixtures/date-rcp.json';
 import initialFixture from './fixtures/initial-rcp.json';
 
@@ -196,6 +197,34 @@ it('buildDays with a few venues fetches just those and merges them by time', asy
   expect(stats().calls).toBe(2);
   expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set([3253, 3254]));
   expect(d.slots.map((s) => s.start)).toEqual([...d.slots.map((s) => s.start)].sort());
+});
+
+describe('golf courses', () => {
+  const plan = { main: false, golf: true, ids: [] };
+  it('are one cached day: every course once, then nothing, and one course\'s page reuses it', async () => {
+    const { deps, cache, stats } = makeDeps(okDay);
+    const [d] = await buildDays(['2026-12-16'], deps, plan);
+    expect(stats().calls).toBe(6);
+    expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set(GOLF_IDS));
+    expect(cache.store.size).toBe(1);
+    await buildDays(['2026-12-16'], deps, plan);
+    const one = await buildDay('2026-12-16', deps, 3255);
+    expect(stats().calls).toBe(6);
+    expect(new Set(one.slots.map((s) => s.venueId))).toEqual(new Set([3255]));
+  });
+  it('one failing keeps the other five, marks only itself, and is asked again after a minute', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let up = false;
+    const { deps, stats } = makeDeps(async (u) => (!up && u.includes('post_id=3255') ? new Response('', { status: 403 }) : okDay(u)));
+    const [d] = await buildDays(['2026-12-16'], deps, plan);
+    expect(d.staleVenues).toEqual([3255]);
+    expect(new Set(d.slots.map((s) => s.venueId)).size).toBe(5);
+    up = true;
+    const [later] = await buildDays(['2026-12-16'], { ...deps, now: () => new Date(deps.now().getTime() + 61_000) }, plan);
+    warn.mockRestore();
+    expect(later.staleVenues).toEqual([]);
+    expect(stats().calls).toBe(12);
+  });
 });
 
 describe('buildDays for one venue on several dates', () => {

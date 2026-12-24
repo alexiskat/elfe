@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest';
 import { parseView, viewQuery, viewPath, matchSlot, fetchPlan, serverDayCount } from '../src/view';
-import { venueBySlug } from '../src/venues';
+import { GOLF_IDS, venueBySlug } from '../src/venues';
 import type { Slot } from '../src/types';
 
 const wed = new Date('2026-12-16T12:00:00Z'); // Wednesday
@@ -122,9 +122,10 @@ describe('free-plan budget (50 upstream calls per request)', () => {
   it('the 17 timetable venues as one cached day; golf courses only when golf is picked', () => {
     expect(fetchPlan(view('/'))).toMatchObject({ main: true, ids: [], providers: [{ name: 'AquaDash' }] });
     expect(fetchPlan(view('/', 'what=all')).providers).toHaveLength(7); // every other provider
-    expect(fetchPlan(view('/', 'what=golf')).main).toBe(false);
-    expect(fetchPlan(view('/', 'what=golf')).ids.sort()).toEqual(golfIds);
-    expect(fetchPlan(view('/', 'what=swim,golf'))).toMatchObject({ main: true });
+    expect(fetchPlan(view('/', 'what=golf'))).toEqual({ main: false, golf: true, ids: [], providers: [] });
+    expect([...GOLF_IDS].sort()).toEqual(golfIds);
+    expect(fetchPlan(view('/')).golf).toBe(false);
+    expect(fetchPlan(view('/', 'what=swim,golf'))).toMatchObject({ main: true, golf: true });
   });
   it('a few picked venues are fetched one by one, skipping ones that cannot match', () => {
     expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool'))).toMatchObject({ main: false, ids: [3272], providers: [{ name: 'AquaDash' }] });
@@ -134,7 +135,8 @@ describe('free-plan budget (50 upstream calls per request)', () => {
   it('server-renders as many days as fit; the browser loads the rest', () => {
     // Calls = fetches + cache reads/writes (they share the quota). test/budget.test.ts checks real requests.
     expect(serverDayCount(view('/'))).toBe(2);                                  // 19 + AquaDash's 3 a day
-    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 19 + 6×4 + 3 = 46 a day
+    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 19 + golf's 8 + 3 = 30 a day
+    expect(serverDayCount(view('/', 'what=golf&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(2); // 6 would fit; 2 keeps CPU down
     expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // 7 for any number of days, + AquaDash's 3 a day
     expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 28 calls
   });

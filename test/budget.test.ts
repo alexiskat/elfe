@@ -55,6 +55,10 @@ it.each([
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
 });
 
+it('leaves room for another live source on the dearest page: one day with every activity', async () => {
+  expect(await cold('/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf')).toBeLessThanOrEqual(40);
+});
+
 it('past the limit, a page loses some data but still loads', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const { match, put } = (caches as unknown as { default: Cache }).default;
