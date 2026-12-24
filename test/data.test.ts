@@ -198,6 +198,40 @@ it('buildDays with a few venues fetches just those and merges them by time', asy
   expect(d.slots.map((s) => s.start)).toEqual([...d.slots.map((s) => s.start)].sort());
 });
 
+describe('buildDays for one venue on several dates', () => {
+  const DATES = ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']; // today first
+  const both: Reply = async (u) => (u.includes('/initial') ? json(initialFixture) : okDay(u));
+  const plan = { main: false, ids: [3272] };
+  it('asks for today by itself, as the week can miss some of today\'s classes, and once for the rest', async () => {
+    const urls: string[] = [];
+    const { deps } = makeDeps(async (u) => { urls.push(u); return both(u); });
+    const days = await buildDays(DATES, deps, plan);
+    expect(urls.map((u) => u.replace(/.*\/timetable\/(\w+).*/, '$1')).sort()).toEqual(['date', 'initial']);
+    expect(days.map((d) => d.date)).toEqual(DATES);
+    const week = await buildVenue(3272, deps);
+    const today = await buildDay(DATES[0], deps, 3272);
+    expect(days[0].slots).toEqual(today.slots);
+    expect(days[1].slots).toEqual(week[1].slots);
+    expect(days[1].slots.length).toBeGreaterThan(0);
+  });
+  it('without today, asks only for the week; for one later date, only for that day', async () => {
+    const { deps, stats } = makeDeps(both);
+    await buildDays(DATES.slice(1), deps, plan);
+    expect(stats().calls).toBe(1);
+    const other = makeDeps(both);
+    await buildDays(DATES.slice(0, 2), other.deps, plan);
+    expect(other.stats().calls).toBe(2); // two day calls: no dearer than today + the week
+  });
+  it('when the week fails with no earlier copy, those dates are out of date, not empty, and today still shows', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { deps } = makeDeps(async (u) => (u.includes('/initial') ? new Response('', { status: 403 }) : okDay(u)));
+    const days = await buildDays(DATES, deps, plan);
+    warn.mockRestore();
+    expect(days.map((d) => d.staleVenues)).toEqual([[], [3272], [3272], [3272]]);
+    expect(days[0].slots.length).toBeGreaterThan(0);
+  });
+});
+
 describe('getJson logs why an upstream request failed', () => {
   const URL_ = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable/date?post_id=3261&date=2026-12-20';
   const logged = async (reply: Reply) => {

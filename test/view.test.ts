@@ -135,8 +135,8 @@ describe('free-plan budget (50 upstream calls per request)', () => {
     // Calls = fetches + cache reads/writes (they share the quota). test/budget.test.ts checks real requests.
     expect(serverDayCount(view('/'))).toBe(2);                                  // 19 + AquaDash's 3 a day
     expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 19 + 6×4 + 3 = 46 a day
-    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(7); // 4 + AquaDash's 3 a day
-    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 49 calls
+    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // 7 for any number of days, + AquaDash's 3 a day
+    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 28 calls
   });
 });
 

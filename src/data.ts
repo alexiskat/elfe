@@ -2,6 +2,7 @@ import { cached, peekFresh, type Policy } from './cache';
 import { normaliseSlot } from './normalise';
 import { providerDays } from './providers';
 import type { Provider } from './providers/provider';
+import { londonDate } from './time';
 import type { DayData, RawSlot, Slot } from './types';
 import { TIMEOUT_MS, UA } from './upstream';
 import { venueById } from './venues';
@@ -109,13 +110,28 @@ export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]>
 }
 
 /**
+ * One venue on several dates: today from the day call, the rest from one week call (at most 7 subrequests, however
+ * many dates). Not today from the week: it leaves out some of today's classes still to come (seen Dec 2026).
+ */
+async function venueDays(dates: string[], deps: Deps, id: number): Promise<DayData[]> {
+  const today = londonDate(deps.now());
+  const later = dates.filter((d) => d !== today);
+  if (later.length < 2) return Promise.all(dates.map((d) => buildDay(d, deps, id)));
+  const [first, week] = await Promise.all([later.length < dates.length ? buildDay(today, deps, id) : null, buildVenue(id, deps)]);
+  const byDate = new Map(week.map((d) => [d.date, d]));
+  // a date the week doesn't have (it failed, with no earlier copy) is out of date, not empty
+  return dates.map((d) => (d === today ? first! : byDate.get(d) ?? { date: d, fetchedAt: deps.now().toISOString(), slots: [], staleVenues: [id] }));
+}
+
+/**
  * Several dates: the all-venues day (`main`) plus single venues (`ids`), plus other providers' sessions
  * (`providers`, fetched once for all the dates), merged by start time.
  */
 export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; ids: number[]; providers?: Provider[] } = { main: true, ids: [] }): Promise<DayData[]> {
   const others = plan.providers?.length ? await providerDays(dates, deps, plan.providers) : null;
-  return Promise.all(dates.map(async (date) => {
-    const el = await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
+  const one = !plan.main && plan.ids.length === 1 ? await venueDays(dates, deps, plan.ids[0]) : null;
+  return Promise.all(dates.map(async (date, i) => {
+    const el = one ? [one[i]] : await Promise.all([...(plan.main ? [buildDay(date, deps)] : []), ...plan.ids.map((id) => buildDay(date, deps, id))]);
     const o = others?.get(date);
     const parts = o ? [...el, { date, fetchedAt: '', ...o }] : el; // fetchedAt: "Updated N min ago" is Edinburgh Leisure's
     if (!parts.length) return { date, fetchedAt: deps.now().toISOString(), slots: [], staleVenues: [] };
