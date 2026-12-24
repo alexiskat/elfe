@@ -1,0 +1,59 @@
+[
+ {
+  "id": "921776",
+  "name": "AquaDash",
+  "products": [
+   {
+    "id": "921777",
+    "name": "Adult (18+ years)",
+    "locations": [
+     {
+      "capacity": 50
+     }
+    ]
+   }
+  ],
+  "sessions": [
+   {
+    "date": "2026-12-27",
+    "name": "8:45 am",
+    "startTime": "08:45",
+    "endTime": "09:35",
+    "capacityRemaining": 0,
+    "onlineSalesOpen": true
+   },
+   {
+    "date": "2026-12-27",
+    "name": "9:45 am",
+    "startTime": "09:45",
+    "endTime": "10:35",
+    "capacityRemaining": 40,
+    "onlineSalesOpen": true
+   },
+   {
+    "date": "2026-12-27",
+    "name": "10:45 am",
+    "startTime": "10:45",
+    "endTime": "11:35",
+    "capacityRemaining": 39,
+    "onlineSalesOpen": true
+   },
+   {
+    "date": "2026-12-27",
+    "name": "11:45 am",
+    "startTime": "11:45",
+    "endTime": "12:35",
+    "capacityRemaining": 38,
+    "onlineSalesOpen": true
+   },
+   {
+    "date": "2026-12-27",
+    "name": "12:45 pm",
+    "startTime": "12:45",
+    "endTime": "13:35",
+    "capacityRemaining": 35,
+    "onlineSalesOpen": true
+   }
+  ]
+ }
+]

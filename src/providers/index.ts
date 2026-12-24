@@ -1,7 +1,7 @@
 // The provider registry: providers other than Edinburgh Leisure, each declaring itself (provider.ts). Each picks
 // how its data stays fresh (docs/adr/0001):
 // - live spaces, cached 10 minutes and refreshed when someone looks (live.ts): the ski slope's timetable (snow.ts),
-//   Oriam's classes (oriam.ts)
+//   Oriam's classes (oriam.ts), AquaDash at the Royal Commonwealth Pool (aquadash.ts)
 // - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
 //   Alien Rock's events (bookwhen.ts)
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
@@ -13,6 +13,7 @@ import type { Deps } from '../data';
 import { londonDate } from '../time';
 import type { Slot, Venue } from '../types';
 import { venueBySlug } from '../venues';
+import { AQUADASH } from './aquadash';
 import { ALIEN } from './bookwhen';
 import { EDEN } from './eden';
 import { HANGAR } from './hangar';
@@ -23,7 +24,7 @@ import { SNOW, SNOW_COURSES, upcomingCourses } from './snow';
 import { TEAM_SPORTS } from './teams';
 
 /** Every registered provider, in the order their out-of-date venues are listed. */
-export const PROVIDERS: Provider[] = [SNOW, ORIAM, HANGAR, ALIEN, EDEN, TEAM_SPORTS];
+export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EDEN, TEAM_SPORTS];
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read
@@ -91,7 +92,10 @@ export const providersFor = (what: What[], venues: Venue[]): Provider[] =>
 /** Worst-case subrequests a page load spends on these providers: their own, plus one shared read if any is daily. */
 export const providersCost = (ps: Provider[]) => ps.reduce((n, p) => n + p.cost, 0) + (ps.some((p) => p.daily) ? DAILY_READ : 0);
 
-/** The provider of a venue in venues-other.json. */
+/** What they spend on top for each day shown. */
+export const providersDayCost = (ps: Provider[]) => ps.reduce((n, p) => n + (p.dayCost ?? 0), 0);
+
+/** The registered provider of a venue: its own, or the one adding sessions to an Edinburgh Leisure venue. */
 export const providerOf = (v: Venue) => PROVIDERS.find((p) => p.venues.includes(v.slug));
 
 /**

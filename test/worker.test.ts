@@ -82,8 +82,10 @@ it('a venue page fetches only that venue', async () => {
   f.mockClear();
   const res = await get('/tomorrow?venue=royal-commonwealth-pool');
   expect(res.status).toBe(200);
-  expect(f.mock.calls.length).toBe(1);
-  expect(String(f.mock.calls[0][0])).toContain('post_id=3272');
+  const [el, roller] = [false, true].map((r) => f.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('roller.app') === r));
+  expect(el).toHaveLength(1);
+  expect(el[0]).toContain('post_id=3272');
+  expect(roller).toHaveLength(1); // AquaDash is at this venue
 });
 
 it('an unknown venue is ignored', async () => {
@@ -179,8 +181,10 @@ it('GET /venues/{slug} renders that venue for the week, one call a day, within t
   expect(res.status).toBe(200);
   expect(res.headers.get('cache-control')).toBe('public, max-age=60');
   expect(await res.text()).toMatch(/<h1[^>]*>What&#39;s on this week at Royal Commonwealth Pool<\/h1>/);
-  expect(f.mock.calls.length).toBe(7);
-  expect(f.mock.calls.every((c) => String(c[0]).includes('post_id=3272'))).toBe(true);
+  const el = f.mock.calls.filter((c) => !String(c[0]).includes('roller.app'));
+  expect(el.length).toBe(7);
+  expect(f.mock.calls.length).toBe(14); // and AquaDash's, one a day
+  expect(el.every((c) => String(c[0]).includes('post_id=3272'))).toBe(true);
   expect((await get('/venues/royal-commonwealth-pool/swim')).status).toBe(200);
 });
 

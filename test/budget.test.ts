@@ -44,7 +44,7 @@ it.each([
   `/?${ALL_DAYS}&what=golf`, `/?${ALL_DAYS}&what=all`, `/?${ALL_DAYS}&what=swim,golf`,
   `/?${ALL_DAYS}&venue=royal-commonwealth-pool,leith-victoria-swim-centre,portobello-swim-centre`,
   `/?${ALL_DAYS}&what=swim,golf&venue=royal-commonwealth-pool,braid-hills-golf-course`,
-  '/venues/royal-commonwealth-pool', '/venues/braid-hills-golf-course',
+  '/venues/royal-commonwealth-pool', '/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf', '/venues/braid-hills-golf-course',
   '/_frag/day/2026-12-20?what=swim,golf', '/_frag/day/2026-12-20?what=all',
   '/lessons', `/lessons?sport=swimming,gymnastics,tennis&${ALL_DAYS}&spaces=1`, '/_frag/lessons?sport=tennis',
   '/today/climb', '/weekend/snow', `/?${ALL_DAYS}&what=climb,snow`, `/?${ALL_DAYS}&what=all&venue=alien-rock,midlothian-snowsports-centre,royal-commonwealth-pool`,
