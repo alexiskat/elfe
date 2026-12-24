@@ -17,10 +17,11 @@ export interface DailyRefresh<D> {
 
 export interface Provider<D = unknown> {
   name: string;          // as the Data sources page names it
-  venues: string[];      // slugs in venues-other.json: each venue has exactly one provider
+  venues: string[];      // slugs: its own in venues-other.json (each has exactly one provider), or an Edinburgh Leisure venue it adds sessions to
   activities: What[];    // the Activities its sessions are under
   method: Method;
   cost: number;          // worst-case subrequests a page load spends on it (cache reads and writes, fetches); its daily row comes in the registry's one shared read
+  dayCost?: number;      // the same, for each day shown, when it's fetched a day at a time
   daily?: DailyRefresh<D>;
   /** Its sessions on these dates (YYYY-MM-DD), and whether its own data is out of date. `daily`: its stored row, if any. */
   sessions(dates: string[], deps: Deps, daily: D | undefined): Promise<{ slots: Slot[]; stale: boolean }>;

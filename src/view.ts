@@ -2,7 +2,7 @@
 // The path is the starting point ("/", "/weekend", "/tomorrow/fitness"); query params override it.
 import { CHIP_CATS, isChip, NOT_IN_ALL, WHATS, type What } from './activities';
 import { londonMinutes, weekDays, windowDates } from './time';
-import { providersCost, providersFor } from './providers';
+import { providersCost, providersDayCost, providersFor } from './providers';
 import type { Provider } from './providers/provider';
 import { venueBySlug, venues } from './venues';
 import type { Slot, Venue, WindowName } from './types';
@@ -108,7 +108,7 @@ export function matchSlot(s: Slot, v: View): boolean {
 // A few picked venues are fetched one by one; more than that costs the same as `main`.
 // providers = the other providers serving the view (src/providers): fetched once for the whole request, not per day.
 const FEW = 5;
-const CALL_BUDGET = 48;
+const CALL_BUDGET = 49; // a cold Royal Commonwealth Pool week is exactly 49: 7 days × (4 + AquaDash's 3)
 const ID_COST = 4; // one venue's day: read the all-venues day, read its own, fetch, write
 export const MAIN_VENUES = venues.filter((x) => !x.golf && !x.provider);
 export interface FetchPlan { main: boolean; ids: number[]; providers: Provider[] }
@@ -128,6 +128,6 @@ export function fetchPlan(v: View): FetchPlan {
 /** How many of the picked days the server renders itself; the browser fetches the rest one request per day. */
 export function serverDayCount(v: View): number {
   const p = fetchPlan(v);
-  const perDay = (p.main ? MAIN_VENUES.length + 2 : 0) + p.ids.length * ID_COST; // main: read, 17 fetches, write
+  const perDay = (p.main ? MAIN_VENUES.length + 2 : 0) + p.ids.length * ID_COST + providersDayCost(p.providers); // main: read, 17 fetches, write
   return perDay ? Math.max(1, Math.floor((CALL_BUDGET - providersCost(p.providers)) / perDay)) : v.days.length;
 }

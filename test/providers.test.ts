@@ -9,6 +9,7 @@ import { CRON_SOURCES, cronCost, otherLessons, PROVIDERS, providerDays, provider
 import { sourcesPage } from '../src/render/pages';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
 import { classIds, normaliseOriam, ORIAM_BOOK, oriamSlots } from '../src/providers/oriam';
+import { AQUADASH, AQUADASH_BOOK, normaliseAquadash } from '../src/providers/aquadash';
 import { TEAMS, teamSlots } from '../src/providers/teams';
 import { openRow } from '../src/render/open';
 import { venueBySlug, venues } from '../src/venues';
@@ -18,6 +19,7 @@ import timetable from './fixtures/snow-timetable.json';
 import courses from './fixtures/snow-courses.json';
 import oriamSessions from './fixtures/oriam-sessions.json';
 import oriamActivities from './fixtures/oriam-activities.json';
+import aquadash from './fixtures/aquadash.json';
 
 // The Hangar's page, cut down to the shape parseHangar reads: an event-type filter and seven day tabs, Monday first.
 const ev = (kind: string, title: string, time: string, about = 'A session.') =>
@@ -265,13 +267,13 @@ describe('fetch plan with other providers', () => {
     expect(fetchPlan(v('what=snow'))).toMatchObject({ main: false, ids: [] });
     expect(names('what=snow')).toEqual(['Midlothian Council']);
     expect(names('what=fitness')).toEqual(['Oriam']);
-    expect(names('what=swim')).toEqual([]);
+    expect(names('what=swim')).toEqual(['AquaDash']);
     expect(names('what=snow&venue=royal-commonwealth-pool')).toEqual([]);
     expect(fetchPlan(v('what=all&venue=alien-rock'))).toMatchObject({ main: false, ids: [] });
     expect(names('what=all&venue=alien-rock')).toEqual(['Alien Rock']);
   });
   it('leaves room for them in the subrequest budget', () => {
-    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(2); // (48 - 10) / 19: 10 = every provider's cost (4 + 5) + 1 daily read
+    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(1); // (49 - 10) / 22: 10 = every provider's cost (4 + 5) + 1 daily read; 22 = 19 + AquaDash's 3
     expect(serverDayCount(v('what=snow&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(7);
   });
 });
@@ -422,6 +424,78 @@ describe('Oriam', () => {
   });
 });
 
+describe('AquaDash (Roller)', () => {
+  it('turns their day into swim and kids sessions, with spaces and a Book link for that day, and no Book when full', () => {
+    const slots = normaliseAquadash(aquadash);
+    expect(slots).toHaveLength(5);
+    expect(slots[0]).toMatchObject({ id: 'aquadash-202612270845', title: 'AquaDash', spaces: 0, book: undefined, start: '2026-12-27T08:45:00.000Z', end: '2026-12-27T09:35:00.000Z' });
+    expect(slots[1]).toMatchObject({ spaces: 40, capacity: 50, cats: ['pool', 'kids-family'], book: `${AQUADASH_BOOK}?date=2026-12-27`, venueId: venueBySlug('royal-commonwealth-pool')!.postId });
+  });
+  it('reads London time in summer, gives no Book when sales are closed, and skips junk', () => {
+    const day = (s: object) => normaliseAquadash([{ ...aquadash[0], sessions: [{ ...aquadash[0].sessions[1], ...s }] }]);
+    expect(day({ date: '2027-07-04' })[0].start).toBe('2027-07-04T08:45:00.000Z');
+    expect(day({ onlineSalesOpen: false })[0].book).toBeUndefined();
+    expect(day({ capacityRemaining: null })[0]).toMatchObject({ spaces: null, ask: true });
+    expect([...day({ date: '2026-02-31' }), ...day({ startTime: '25:00' }), ...day({ endTime: '09:00' })]).toEqual([]);
+    expect(normaliseAquadash([null, { id: 'other', sessions: aquadash[0].sessions }])).toEqual([]);
+  });
+  it('asks once per day, and keeps the last good copy when Roller fails; an empty day is an answer', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let t = Date.parse('2026-12-26T10:00:00Z'), up = true;
+    const fetch = vi.fn(async (u: RequestInfo | URL) => (up ? new Response(JSON.stringify(String(u).endsWith('2026-12-27') ? aquadash : [])) : new Response('', { status: 503 })));
+    const deps: Deps = { fetch: fetch as unknown as typeof globalThis.fetch, cache: memCache(), now: () => new Date(t), venueIds: [] };
+    const ask = () => AQUADASH.sessions(['2026-12-27', '2026-12-29'], deps, undefined);
+    expect(await ask()).toMatchObject({ stale: false, slots: { length: 5 } });
+    await ask();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    t += 11 * 60_000; up = false;
+    expect(await ask()).toMatchObject({ stale: true, slots: { length: 5 } });
+    expect(warn.mock.calls[0][0]).toContain('HTTP 503');
+    warn.mockRestore();
+  });
+  it('has a working calendar link, though its venue is Edinburgh Leisure\'s', async () => {
+    const { default: worker } = await import('../src/worker');
+    vi.stubGlobal('caches', { default: memCache() });
+    const fetch = vi.fn(async () => new Response(JSON.stringify(aquadash)));
+    vi.stubGlobal('fetch', fetch);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
+    const s = normaliseAquadash(aquadash)[1];
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    const res = await worker.fetch(new Request(`https://elfe.cc/cal/2026-12-27/${s.venueId}/${s.id}.ics`), {} as never, ctx);
+    vi.useRealTimers(); vi.unstubAllGlobals();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('SUMMARY:AquaDash');
+    expect(fetch).toHaveBeenCalledOnce(); // Roller only, not Edinburgh Leisure
+  });
+  it('leaves other calendar links at Edinburgh Leisure venues to Edinburgh Leisure', async () => {
+    const { default: worker } = await import('../src/worker');
+    const urls: string[] = [];
+    vi.stubGlobal('caches', { default: memCache() });
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => { urls.push(String(u)); return new Response('{"slots":[]}'); }));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    // a number at AquaDash's venue; a non-number at a venue with no other provider
+    for (const path of ['3272/6833283', '3277/abc-1']) await worker.fetch(new Request(`https://elfe.cc/cal/2026-12-27/${path}.ics`), {} as never, ctx);
+    vi.useRealTimers(); vi.unstubAllGlobals();
+    expect(urls.map((u) => u.replace(/.*\/timetable\//, ''))).toEqual(['date?post_id=3272&date=2026-12-27', 'date?post_id=3277&date=2026-12-27']);
+  });
+  it('when only Roller fails, says AquaDash is out of date, not the pool, and never that Edinburgh Leisure is down', async () => {
+    const { default: worker } = await import('../src/worker');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('caches', { default: memCache() });
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => (String(u).includes('roller.app') ? new Response('', { status: 503 }) : new Response('{"slots":[]}'))));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    const page = await (await worker.fetch(new Request('https://elfe.cc/venues/royal-commonwealth-pool'), {} as never, ctx)).text();
+    vi.useRealTimers(); vi.unstubAllGlobals(); warn.mockRestore();
+    expect(page).toContain("Couldn't reach AquaDash, so its times may be out of date.");
+    expect(page).not.toContain("timetable isn't answering");
+  });
+});
+
 describe('snowSlots', () => {
   it('costs a cookie GET and one POST cold, nothing but a cache read warm, and keeps the last good copy on failure', async () => {
     let calls = 0, up = true;
@@ -508,6 +582,7 @@ describe('daily refresh and reads', () => {
     const snow = venueBySlug('midlothian-snowsports-centre')!.postId, hangar = venueBySlug('climbing-hangar-edinburgh')!.postId;
     const oriam = venueBySlug('oriam')!.postId;
     expect(days.get('2026-12-21')!.staleVenues).toEqual([snow, oriam]); // the slope and Oriam didn't answer
+    expect(days.get('2026-12-21')!.staleProviders).toEqual(['AquaDash']); // nor Roller: the pool's own times are fine
     expect((await providerDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, oriam, hangar]);
   });
 });
@@ -570,7 +645,7 @@ describe('the Climb page, end to end', () => {
 describe('provider registry', () => {
   it('gives every other-provider venue exactly one registered provider, and only real venues', () => {
     const other = venues.filter((v) => v.provider).map((v) => v.slug).sort();
-    const claimed = PROVIDERS.flatMap((p) => p.venues);
+    const claimed = PROVIDERS.flatMap((p) => p.venues).filter((s) => s !== 'royal-commonwealth-pool'); // Edinburgh Leisure's: AquaDash adds to it
     expect([...claimed].sort()).toEqual(other); // each once, none missing, none made up
   });
 
@@ -588,13 +663,13 @@ describe('provider registry', () => {
       const fetch = vi.fn(async (u: RequestInfo | URL, init?: RequestInit) => {
         n++;
         const url = String(u);
-        const body = url.includes('legendonline') ? (init?.method ? timetable : '') : url.includes('/search/activities/') ? oriamActivities : url.includes('/availability/') ? oriamSessions : '';
+        const body = url.includes('legendonline') ? (init?.method ? timetable : '') : url.includes('/search/activities/') ? oriamActivities : url.includes('/availability/') ? oriamSessions : url.includes('roller.app') ? aquadash : '';
         return new Response(typeof body === 'string' ? body : JSON.stringify(body), { headers: { 'set-cookie': 'S=1; path=/' } });
       }) as unknown as typeof globalThis.fetch;
       const deps: Deps = { fetch, cache, now: () => new Date('2026-12-20T10:00:00Z'), venueIds: [] };
       const r = await p.sessions(['2026-12-21'], deps, undefined);
       expect(r.stale, p.name).toBe(false);
-      expect(n, p.name).toBeLessThanOrEqual(p.cost);
+      expect(n, p.name).toBeLessThanOrEqual(p.cost + (p.dayCost ?? 0)); // one day asked for
     }
     expect(providersCost(PROVIDERS)).toBe(10); // 4 + 5 + one daily read: what a page with every provider leaves room for
   });

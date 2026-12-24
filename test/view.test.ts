@@ -120,23 +120,23 @@ describe('free-plan budget (50 upstream calls per request)', () => {
 
   const golfIds = [3255, 3256, 3258, 3268, 3269, 3273];
   it('the 17 timetable venues as one cached day; golf courses only when golf is picked', () => {
-    expect(fetchPlan(view('/'))).toEqual({ main: true, ids: [], providers: [] });
-    expect(fetchPlan(view('/', 'what=all')).providers).toHaveLength(6); // every other provider
+    expect(fetchPlan(view('/'))).toMatchObject({ main: true, ids: [], providers: [{ name: 'AquaDash' }] });
+    expect(fetchPlan(view('/', 'what=all')).providers).toHaveLength(7); // every other provider
     expect(fetchPlan(view('/', 'what=golf')).main).toBe(false);
     expect(fetchPlan(view('/', 'what=golf')).ids.sort()).toEqual(golfIds);
     expect(fetchPlan(view('/', 'what=swim,golf'))).toMatchObject({ main: true });
   });
   it('a few picked venues are fetched one by one, skipping ones that cannot match', () => {
-    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool'))).toEqual({ main: false, ids: [3272], providers: [] });
-    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3272], providers: [] });
+    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool'))).toMatchObject({ main: false, ids: [3272], providers: [{ name: 'AquaDash' }] });
+    expect(fetchPlan(view('/', 'venue=royal-commonwealth-pool,braid-hills-golf-course'))).toMatchObject({ main: false, ids: [3272], providers: [{ name: 'AquaDash' }] });
     expect(fetchPlan(view('/', 'what=golf&venue=royal-commonwealth-pool,braid-hills-golf-course'))).toEqual({ main: false, ids: [3255], providers: [] });
   });
   it('server-renders as many days as fit; the browser loads the rest', () => {
     // Calls = fetches + cache reads/writes (they share the quota). test/budget.test.ts checks real requests.
-    expect(serverDayCount(view('/'))).toBe(2);                                  // 19 a day
-    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 19 + 6×4 = 43 a day
-    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(12); // 4 a day
-    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 28 calls
+    expect(serverDayCount(view('/'))).toBe(2);                                  // 19 + AquaDash's 3 a day
+    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 19 + 6×4 + 3 = 46 a day
+    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBe(7); // 4 + AquaDash's 3 a day
+    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 49 calls
   });
 });
 

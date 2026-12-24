@@ -171,7 +171,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     m = pathname.match(/^\/cal\/([^/]+)\/(\d+)\/([\w-]+)(\.ics|\/google|\/outlook|\/office)$/);
     if (m) {
       const venue = venueById(+m[2]);
-      const owner = venue?.provider ? providerOf(venue) : undefined; // ask only that provider: Eden Rock costs nothing, Oriam up to 5
+      // Edinburgh Leisure's ids are numbers; another id at its venue is a provider's (AquaDash)
+      const owner = venue && (venue.provider || !/^\d+$/.test(m[3])) ? providerOf(venue) : undefined; // ask only that provider: Eden Rock costs nothing, Oriam up to 5
       if (!venue || !inHorizon(m[1], now) || (venue.provider && !owner)) return html(notFoundPage(), 404);
       const slots = owner ? (await providerDays([m[1]], deps, [owner])).get(m[1])!.slots : (await buildDay(m[1], deps, venue.postId)).slots;
       const slot = slots.find((s) => s.id === m![3] && s.venueId === venue.postId);

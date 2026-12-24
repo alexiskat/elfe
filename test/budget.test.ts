@@ -44,7 +44,7 @@ it.each([
   `/?${ALL_DAYS}&what=golf`, `/?${ALL_DAYS}&what=all`, `/?${ALL_DAYS}&what=swim,golf`,
   `/?${ALL_DAYS}&venue=royal-commonwealth-pool,leith-victoria-swim-centre,portobello-swim-centre`,
   `/?${ALL_DAYS}&what=swim,golf&venue=royal-commonwealth-pool,braid-hills-golf-course`,
-  '/venues/royal-commonwealth-pool', '/venues/braid-hills-golf-course',
+  '/venues/royal-commonwealth-pool', '/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf', '/venues/braid-hills-golf-course',
   '/_frag/day/2026-12-20?what=swim,golf', '/_frag/day/2026-12-20?what=all',
   '/lessons', `/lessons?sport=swimming,gymnastics,tennis&${ALL_DAYS}&spaces=1`, '/_frag/lessons?sport=tennis',
   '/today/climb', '/weekend/snow', `/?${ALL_DAYS}&what=climb,snow`, `/?${ALL_DAYS}&what=all&venue=alien-rock,midlothian-snowsports-centre,royal-commonwealth-pool`,
@@ -53,6 +53,19 @@ it.each([
   '/today/fitness', `/?${ALL_DAYS}&what=fitness`, '/weekend/team', `/?${ALL_DAYS}&what=team,swim`, '/venues/goldenacre', `/?${ALL_DAYS}&what=fitness,swim,golf`, '/venues/oriam', '/_frag/day/2026-12-20?what=fitness,golf',
 ])('a cold %s stays within the free-plan budget', async (path) => {
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
+});
+
+it('past the limit, a page loses some data but still loads', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const { match, put } = (caches as unknown as { default: Cache }).default;
+  const real = globalThis.fetch;
+  const guard = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A) => { if (calls >= 30) throw new Error('Too many subrequests.'); return f(...a); };
+  vi.stubGlobal('caches', { default: { match: guard(match), put: guard(put) } });
+  vi.stubGlobal('fetch', guard(real));
+  calls = 0;
+  const res = await worker.fetch(new Request('https://elfe.cc/venues/royal-commonwealth-pool'), {} as Env, ctx); // needs 49
+  warn.mockRestore();
+  expect(res.status).toBe(200);
 });
 
 it('counts the ski slope and Oriam on their longest path, not stopped early', async () => {

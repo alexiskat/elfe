@@ -365,6 +365,7 @@ export function sourcesPage(): string {
 <ul class="sources">
 ${source('Pools, gyms, fitness classes and golf', "Edinburgh Leisure's online timetable: the same one their own website shows.", 'At most 10 minutes old, spaces included.')}
 ${source('Lessons and coaching', "Edinburgh Leisure's booking system for lessons (swimming, gymnastics, tennis and more).", 'At most 5 minutes old.')}
+${source('AquaDash at the Royal Commonwealth Pool', "Edinburgh Leisure's online booking page for AquaDash, as it isn't in their timetable.", 'At most 10 minutes old, spaces included.')}
 ${source('Hillend ski slope sessions', "Midlothian Council's booking system for the Midlothian Snowsports Centre: the coaster, tubing and coaching.", 'At most 10 minutes old, spaces included.')}
 ${source('Classes at Oriam', "Oriam's booking system (Heriot-Watt University, Riccarton): fitness classes, walking football, pickleball, and tennis and squash coaching. Not court or pitch hire.", 'At most 10 minutes old, spaces included.')}
 </ul>

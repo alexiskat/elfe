@@ -83,8 +83,8 @@ ${open}${slots.length || !open ? html`<ul class="cards">${TABLE_HEAD}${withPerio
 
 export function staleBanner(days: DayData[]): Raw {
   const ids = [...new Set(days.flatMap((d) => d.staleVenues))];
-  if (!ids.length) return html``;
-  const names = ids.map((id) => venueById(id)?.name ?? 'one venue');
+  const names = [...ids.map((id) => venueById(id)?.name ?? 'one venue'), ...new Set(days.flatMap((d) => d.staleProviders ?? []))];
+  if (!names.length) return html``;
   return html`<p class="banner" role="status">Couldn't reach ${names.join(', ')}, so ${names.length === 1 ? 'its' : 'their'} times may be out of date.</p>`;
 }
 

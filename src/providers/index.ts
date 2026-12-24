@@ -1,7 +1,7 @@
 // The provider registry: providers other than Edinburgh Leisure, each declaring itself (provider.ts). Each picks
 // how its data stays fresh (docs/adr/0001):
 // - live spaces, cached 10 minutes and refreshed when someone looks (live.ts): the ski slope's timetable (snow.ts),
-//   Oriam's classes (oriam.ts)
+//   Oriam's classes (oriam.ts), AquaDash at the Royal Commonwealth Pool (aquadash.ts)
 // - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
 //   Alien Rock's events (bookwhen.ts)
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
@@ -13,6 +13,7 @@ import type { Deps } from '../data';
 import { londonDate } from '../time';
 import type { Slot, Venue } from '../types';
 import { venueBySlug } from '../venues';
+import { AQUADASH } from './aquadash';
 import { ALIEN } from './bookwhen';
 import { EDEN } from './eden';
 import { HANGAR } from './hangar';
@@ -23,7 +24,7 @@ import { SNOW, SNOW_COURSES, upcomingCourses } from './snow';
 import { TEAM_SPORTS } from './teams';
 
 /** Every registered provider, in the order their out-of-date venues are listed. */
-export const PROVIDERS: Provider[] = [SNOW, ORIAM, HANGAR, ALIEN, EDEN, TEAM_SPORTS];
+export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EDEN, TEAM_SPORTS];
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read
@@ -91,30 +92,35 @@ export const providersFor = (what: What[], venues: Venue[]): Provider[] =>
 /** Worst-case subrequests a page load spends on these providers: their own, plus one shared read if any is daily. */
 export const providersCost = (ps: Provider[]) => ps.reduce((n, p) => n + p.cost, 0) + (ps.some((p) => p.daily) ? DAILY_READ : 0);
 
-/** The provider of a venue in venues-other.json. */
+/** What they spend on top for each day shown. */
+export const providersDayCost = (ps: Provider[]) => ps.reduce((n, p) => n + (p.dayCost ?? 0), 0);
+
+/** The registered provider of a venue: its own, or the one adding sessions to an Edinburgh Leisure venue. */
 export const providerOf = (v: Venue) => PROVIDERS.find((p) => p.venues.includes(v.slug));
 
 /**
  * These providers' sessions for each date, and the venues whose data may be out of date: a provider's own say,
  * or its daily row over 48 h old. Their daily rows come in one database read.
  */
-export async function providerDays(dates: string[], deps: Deps, providers: Provider[] = PROVIDERS): Promise<Map<string, { slots: Slot[]; staleVenues: number[] }>> {
+export async function providerDays(dates: string[], deps: Deps, providers: Provider[] = PROVIDERS): Promise<Map<string, { slots: Slot[]; staleVenues: number[]; staleProviders: string[] }>> {
   const rows = await readDaily(deps.db, providers.flatMap((p) => (p.daily ? [p.daily.row] : [])));
   const now = deps.now().getTime();
   const results = await Promise.all(providers.map(async (p) => {
     const row = p.daily && rows[p.daily.row];
     const r = await p.sessions(dates, deps, row?.body);
     const old = !!p.daily && !!deps.db && (!row || now - Date.parse(row.fetchedAt) > STALE_MS);
-    return { slots: r.slots, staleVenues: r.stale || old ? p.venues.map((s) => venueBySlug(s)!.postId) : [] };
+    const vs = r.stale || old ? p.venues.map((s) => venueBySlug(s)!) : [];
+    // at an Edinburgh Leisure venue only the provider is out of date, not the venue
+    return { slots: r.slots, staleVenues: vs.filter((v) => v.provider).map((v) => v.postId), staleProviders: vs.some((v) => !v.provider) ? [p.name] : [] };
   }));
-  const staleVenues = results.flatMap((r) => r.staleVenues);
+  const staleVenues = results.flatMap((r) => r.staleVenues), staleProviders = results.flatMap((r) => r.staleProviders);
   // Weekly patterns don't know holidays: a venue whose hand-kept hours say it's shut that day has no sessions.
   // Not for hours with a label (Ratho's climbing, the slope's open practice): the rest of the venue may be open.
   const shut = (date: string) => new Set(HOURS.filter((h) => !h.label && !hoursOn(h, date).length).map((h) => venueBySlug(h.slug)!.postId));
   return new Map(dates.map((date) => {
     const closed = shut(date);
     const slots = results.flatMap((r) => r.slots).filter((s) => londonDate(new Date(s.start)) === date && !closed.has(s.venueId));
-    return [date, { slots, staleVenues }];
+    return [date, { slots, staleVenues, staleProviders }];
   }));
 }
 
