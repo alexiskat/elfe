@@ -20,7 +20,7 @@ export const makeDeps = (env?: Env): Deps => ({
   fetch: (i, init) => fetch(i, init),
   cache: caches.default,
   now: () => new Date(),
-  venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched one by one, only when golf is picked
+  venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched as their own day, only when golf is picked
   db: env?.DB,
 });
 

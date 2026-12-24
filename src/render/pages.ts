@@ -2,7 +2,7 @@ import { selectSlots } from '../filter';
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { formatDay, londonMinutes, weekDays, windowDates } from '../time';
-import { areaOf, BUS, byArea, venues } from '../venues';
+import { areaOf, BUS, byArea, GOLF_IDS, venues } from '../venues';
 import { ACTIVITIES, CHIP_ICON, CHIP_LABEL, NOUN, type What } from '../activities';
 import { HOURS as OPENING, hoursOn, parseRanges, type Hours } from '../providers/hours';
 import { fetchPlan, MAIN_VENUES, matchSlot, viewPath, viewQuery, WHATS, type View } from '../view';
@@ -132,7 +132,7 @@ ${filterBar({ spaces: v.spaces, noun: 'sessions', dropdowns: [timeDropdown(v), h
 // Every venue this view needs failed and nothing was cached: no point listing 17 names.
 function allDown(v: View, days: DayData[]): boolean {
   const plan = fetchPlan(v);
-  const ids = [...(plan.main ? MAIN_VENUES.map((x) => x.postId) : []), ...plan.ids];
+  const ids = [...(plan.main ? MAIN_VENUES.map((x) => x.postId) : []), ...(plan.golf ? GOLF_IDS : []), ...plan.ids];
   return days.length > 0 && ids.length > 0 && days.every((d) => !d.slots.length && ids.every((id) => d.staleVenues.includes(id)));
 }
 

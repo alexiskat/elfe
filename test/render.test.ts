@@ -430,6 +430,11 @@ describe('every venue down and nothing cached', () => {
     expect(h).not.toContain('Couldn\'t reach');
     expect(h).not.toContain('<p>No more swimming today');
   });
+  it('says so for golf too, when every course is down', () => {
+    const golf = venues.filter((v) => v.golf).map((v) => v.postId);
+    expect(page('/', 'what=golf', [day([], { staleVenues: golf })])).toContain('class="empty empty--down"');
+    expect(page('/', 'what=golf', [day([], { staleVenues: golf.slice(1) })])).not.toContain('class="empty empty--down"');
+  });
   it('a single venue page links to that venue\'s official page', () => {
     const rcp = venueBySlug('royal-commonwealth-pool')!;
     const h = page('/venues/royal-commonwealth-pool', '', [day([], { staleVenues: [rcp.postId] })]);
