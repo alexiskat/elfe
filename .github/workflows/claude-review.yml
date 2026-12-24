@@ -3,19 +3,23 @@
 name: claude-review
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
+    types: [opened, synchronize, ready_for_review, reopened, edited] # edited: only base branch changes, see below
 
 permissions:
   contents: read
 
+# Merging a PR deletes its branch and moves any PR stacked on it to the new base. A review already running still has
+# the deleted branch as its base and fails fetching it, so the base change cancels it and starts a new one.
+# Title and description edits get a group of their own: they're skipped below and must not cancel a review.
 concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
+  group: claude-review-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && !github.event.changes.base && '-text-edit' || '' }}
   cancel-in-progress: true
 
 jobs:
   review:
     if: >-
       !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.base) &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]' && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
