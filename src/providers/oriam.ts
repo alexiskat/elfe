@@ -109,7 +109,7 @@ export function oriamSlots(deps: Deps): Promise<{ slots: Slot[]; stale: boolean 
 
 export const ORIAM: Provider = {
   name: PROVIDER, venues: ['oriam'], activities: ['fitness'], method: 'live',
-  cost: 5, // cache read, cookie, activity list, the week, cache write (live.ts)
+  cost: 6, // cache read, cookie, activity list, the week, 2 cache writes (live.ts)
   sessions: async (dates, deps) => {
     const { slots, stale } = await oriamSlots(deps);
     return { slots: slots.filter((s) => dates.includes(londonDate(new Date(s.start)))), stale };

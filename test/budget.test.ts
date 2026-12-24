@@ -8,7 +8,8 @@ import type { Env } from '../src/types';
 
 const LIMIT = 50;
 let calls = 0;
-const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+const jobs: Promise<unknown>[] = [];
+const ctx = { waitUntil(p: Promise<unknown>) { jobs.push(p); }, passThroughOnException() {} } as unknown as ExecutionContext;
 
 beforeEach(() => {
   calls = 0;
@@ -51,8 +52,13 @@ it.each([
   '/venues/midlothian-snowsports-centre', '/venues/climbing-hangar-edinburgh', '/_frag/day/2026-12-20?what=climb,snow,swim,golf',
   '/lessons?sport=snowsports', `/?${ALL_DAYS}&what=climb,snow,golf`,
   '/today/fitness', `/?${ALL_DAYS}&what=fitness`, '/weekend/team', `/?${ALL_DAYS}&what=team,swim`, '/venues/goldenacre', `/?${ALL_DAYS}&what=fitness,swim,golf`, '/venues/oriam', '/_frag/day/2026-12-20?what=fitness,golf',
-])('a cold %s stays within the free-plan budget', async (path) => {
+])('%s stays within the free-plan budget, cold and refreshing old copies in the background', async (path) => {
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
+  await Promise.all(jobs.splice(0));
+  vi.setSystemTime(new Date('2026-12-16T12:11:00Z')); // every copy just past fresh: served, then refreshed by this same request
+  await cold(path);
+  await Promise.all(jobs.splice(0));
+  expect(calls).toBeLessThanOrEqual(LIMIT);
 });
 
 it('leaves room for another live source on the dearest page: one day with every activity', async () => {

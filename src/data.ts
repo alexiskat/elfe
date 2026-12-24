@@ -1,14 +1,14 @@
-import { cached, peekFresh, type Policy } from './cache';
+import { cached, peek, type Policy } from './cache';
 import { normaliseSlot } from './normalise';
 import { providerDays } from './providers';
 import type { Provider } from './providers/provider';
 import { londonDate } from './time';
 import type { DayData, RawSlot, Slot } from './types';
 import { TIMEOUT_MS, UA } from './upstream';
-import { GOLF_IDS, venueById } from './venues';
+import { GOLF_IDS, MAIN_VENUES, venueById } from './venues';
 export { TIMEOUT_MS, UA };
 
-export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database };
+export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database; waitUntil?: (p: Promise<unknown>) => void }; // waitUntil: work after the response
 
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
 const KEY = 'https://elfe.cc/_data';
@@ -56,51 +56,76 @@ const normaliseAll = (raw: unknown): Slot[] =>
 // One cache entry per day, kept a day: fresh for 10 min (1 min if a venue failed), else the fallback for
 // venues that fail next time. One entry = one read + one write, which matters: Cache API calls count
 // towards the free plan's 50-subrequest limit. A day always loads (failed venues are marked, not fatal).
-const DAY: Policy<DayData> = { freshMs: (d) => (d.staleVenues.length ? 60_000 : 600_000), retryMs: 60_000, keepS: 86400 };
+// A failed venue is asked again by itself after 1 min, so a day's 10 min count from when all its venues were asked.
+const FRESH_MS = 600_000, OLD_MS = 300_000, KEEP_MS = 86400_000;
+const DAY: Policy<DayData> = { freshMs: (d, loadedAt) => (d.staleVenues.length ? 60_000 : FRESH_MS - (Date.parse(loadedAt) - Date.parse(d.fetchedAt))), oldMs: OLD_MS, retryMs: 60_000, keepS: 86400 };
 // One venue's week: fresh 10 min; after a failure, the last good week (up to a day old) for a minute.
-const WEEK: Policy<DayData[]> = { freshMs: 600_000, retryMs: 60_000, keepS: 86400 };
+const WEEK: Policy<DayData[]> = { freshMs: FRESH_MS, oldMs: OLD_MS, retryMs: 60_000, keepS: 86400 };
+
+// Worst-case subrequests of the loaders below, for the page budget (view.ts). Each copy: a read, the fetches, a write, and a write to mark a background refresh.
+const COPY = 3;
+const VENUE_DAY = 1 + COPY + 1; // buildDay for one venue: a look at the group's copy first
+export interface ElPlan { main: boolean; golf?: boolean; ids: number[] }
+/** What Edinburgh Leisure's part of `buildDays` costs for this many days. */
+export function elCost(p: ElPlan, days: number): number {
+  if (!p.main && !p.golf && p.ids.length === 1) return days < 3 ? days * VENUE_DAY : VENUE_DAY + COPY + 1; // venueDays: today, then the week
+  return days * ((p.main ? COPY + MAIN_VENUES.length : 0) + (p.golf ? COPY + GOLF_IDS.length : 0) + p.ids.length * VENUE_DAY);
+}
 
 const golfKey = (date: string) => `${KEY}/day/${date}/golf`;
 const byStart = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
 
 /**
  * Sessions for one date: every venue, or just `venueId` (1 upstream call instead of 17).
- * Fresh for 10 min (1 min if any venue failed). A one-venue request reuses a fresh all-venues (or all-golf) day.
+ * Fresh for 10 min (1 min if any venue failed). A one-venue request reuses a fresh all-venues (or all-golf) day,
+ * and falls back on an older one if the venue doesn't answer.
  */
 export async function buildDay(date: string, deps: Deps, venueId?: number): Promise<DayData> {
   if (venueId === undefined) return fetchDay(date, deps, `${KEY}/day/${date}`);
   const group = deps.venueIds.includes(venueId) ? `${KEY}/day/${date}` : GOLF_IDS.includes(venueId) ? golfKey(date) : null;
-  const all = group && await peekFresh(deps, group, DAY);
-  if (all) return { ...all, slots: all.slots.filter((s) => s.venueId === venueId), staleVenues: all.staleVenues.filter((v) => v === venueId) };
-  return fetchDay(date, { ...deps, venueIds: [venueId] }, `${KEY}/day/${date}/v/${venueId}`);
+  const all = group ? await peek(deps, group, DAY) : null;
+  const mine = all ? { ...all.value, slots: all.value.slots.filter((s) => s.venueId === venueId), staleVenues: all.value.staleVenues.filter((v) => v === venueId) } : null;
+  if (all?.fresh) return mine!;
+  return fetchDay(date, { ...deps, venueIds: [venueId] }, `${KEY}/day/${date}/v/${venueId}`, mine);
 }
 
 /** Every golf course's tee times for one date, as one cache entry: read, 6 fetches, write. */
 const buildGolfDay = (date: string, deps: Deps) => fetchDay(date, { ...deps, venueIds: GOLF_IDS }, golfKey(date));
 
-async function fetchDay(date: string, deps: Deps, key: string): Promise<DayData> {
-  return (await cached(deps, key, DAY, (lastGood) => loadDay(date, deps, lastGood))).value!;
+async function fetchDay(date: string, deps: Deps, key: string, other: DayData | null = null): Promise<DayData> {
+  const newer = (last: DayData | null) => (last && (!other || last.fetchedAt >= other.fetchedAt) ? last : other);
+  return (await cached(deps, key, DAY, (last) => loadDay(date, deps, newer(last)))).value!;
 }
 
-async function loadDay(date: string, deps: Deps, lastGood: DayData | null): Promise<DayData> {
-  const results = await pool(deps.venueIds, CONCURRENCY, async (id) => {
+/** `last`: the last copy. If some venues failed in it and the rest is under 10 min old, only those are asked again. */
+async function loadDay(date: string, deps: Deps, last: DayData | null): Promise<DayData> {
+  const now = deps.now();
+  const again = last && last.staleVenues.length && now.getTime() - Date.parse(last.fetchedAt) < FRESH_MS ? last : null;
+  const ask = again ? deps.venueIds.filter((id) => again.staleVenues.includes(id)) : deps.venueIds;
+  const results = await pool(ask, CONCURRENCY, async (id) => {
     const body = await getJson(deps, `${API}/date?post_id=${id}&date=${date}`);
     return { id, slots: body && Array.isArray(body.slots) ? normaliseAll(body.slots) : null };
   });
 
   const staleVenues: number[] = [];
-  const slots: Slot[] = [];
+  const goodAt: Record<number, string> = {};
+  const slots: Slot[] = again ? again.slots.filter((s) => !again.staleVenues.includes(s.venueId)) : [];
   for (const r of results) {
     if (r.slots) slots.push(...r.slots);
     else {
       staleVenues.push(r.id);
-      slots.push(...(lastGood?.slots.filter((s) => s.venueId === r.id) ?? []));
+      const at = last?.staleVenues.includes(r.id) ? last.goodAt?.[r.id] : last?.fetchedAt; // its sessions' real age: a day old at most, however often it fails
+      if (!at || now.getTime() - Date.parse(at) >= KEEP_MS) continue;
+      goodAt[r.id] = at;
+      slots.push(...last!.slots.filter((s) => s.venueId === r.id));
     }
   }
   // A venue EL added that venues.json doesn't know yet: its slots still show (by name); the logs say to refresh.
   const unknown = new Map(slots.filter((s) => !venueById(s.venueId)).map((s) => [s.venueId, s.venueName]));
   for (const [id, name] of unknown) console.warn(`elfe: slots for venue ${id} (${name}) not in venues.json; run node scripts/venues.ts`);
-  return { date, fetchedAt: deps.now().toISOString(), slots: slots.sort(byStart), staleVenues };
+  const noneAnswered = last && staleVenues.length === deps.venueIds.length;
+  const fetchedAt = again || noneAnswered ? last!.fetchedAt : now.toISOString();
+  return { date, fetchedAt, slots: slots.sort(byStart), staleVenues, ...(staleVenues.length ? { goodAt } : {}) };
 }
 
 /** One venue's next 8 days. Cached the same way as buildDay. */
@@ -132,7 +157,7 @@ async function venueDays(dates: string[], deps: Deps, id: number): Promise<DayDa
  * Several dates: the all-venues day (`main`), every golf course (`golf`) and single venues (`ids`), plus other providers' sessions
  * (`providers`, fetched once for all the dates), merged by start time.
  */
-export async function buildDays(dates: string[], deps: Deps, plan: { main: boolean; golf?: boolean; ids: number[]; providers?: Provider[] } = { main: true, ids: [] }): Promise<DayData[]> {
+export async function buildDays(dates: string[], deps: Deps, plan: ElPlan & { providers?: Provider[] } = { main: true, ids: [] }): Promise<DayData[]> {
   const others = plan.providers?.length ? await providerDays(dates, deps, plan.providers) : null;
   const one = !plan.main && !plan.golf && plan.ids.length === 1 ? await venueDays(dates, deps, plan.ids[0]) : null;
   return Promise.all(dates.map(async (date, i) => {

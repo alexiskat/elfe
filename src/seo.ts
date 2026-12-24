@@ -61,7 +61,7 @@ export function llmsTxt(): string {
 > elfe (${SITE}) is an unofficial, fast, phone-friendly view of Edinburgh Leisure's public timetable: swimming, fitness classes, gym sessions, golf tee times and kids' activities at their venues across Edinburgh, Scotland, with live spaces. Unofficial: elfe is not affiliated with Edinburgh Leisure. Nobody books on elfe; every session links to Edinburgh Leisure's own site to book.
 
 - Covers today and the next 6 days. Times are UK time (Europe/London).
-- Data comes from Edinburgh Leisure's public timetable and is at most about 10 minutes old. Spaces change fast, so treat them as a guide.
+- Data comes from Edinburgh Leisure's public timetable and is at most about 15 minutes old. Spaces change fast, so treat them as a guide.
 - Pages are plain server-rendered HTML; no JavaScript is needed to read them.
 
 ### URLs

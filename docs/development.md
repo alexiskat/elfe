@@ -13,7 +13,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
                  └─ D1 database: anonymous daily click counts, other providers' daily data (migrations/)
 ```
 
-- Data is fetched only when someone is looking, so what you see is at most about 10 minutes old.
+- Data is fetched only when someone is looking, so what you see is at most about 15 minutes old: after 10 minutes the old copy is still shown for up to 5 more while a new one is fetched.
 - No cookies, no accounts and no personal data: click counts are one daily total per button.
 - Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable, Oriam's classes and AquaDash (Roller) are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable and Alien Rock's events (Bookwhen) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`, and team sports that only publish a weekly slot on a web page in `src/providers/teams.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
 - Lessons & coaching (`/lessons`) come from a different system, their Course Pro booking site: one public request (`/api/booking/all-classes`) lists every termly class with its weekday, time and spaces, cached 5 minutes. If it fails, the last good copy (up to a day old) is shown as stale.
@@ -23,7 +23,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 | `src/worker.ts` | Routes: pages, `/_data/day/{date}`, `/_data/daily` (daily data ages), `/_frag/...` fragments, `/cal/...` calendar files, sitemap |
 | `src/data.ts` | Fetches the upstream timetable per venue and day |
 | `src/cache.ts` | Cache and refresh: one cache entry per key, fresh for N minutes, last good copy after a failure. Every timetable and lesson list uses it |
-| `src/slack.ts` | Posts an alert to Slack #elfe when a daily refresh fails (secret `SLACK_WEBHOOK_URL`, [ci.md](ci.md)) |
+| `src/slack.ts` | Posts an alert to Slack #elfe when a daily refresh fails or a provider answers 403, at most hourly per provider (secret `SLACK_WEBHOOK_URL`, [ci.md](ci.md)) |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
 | `src/providers/` | Other providers: `live.ts` (live timetables, cached 10 minutes via `cache.ts`), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `aquadash.ts` (AquaDash at the Royal Commonwealth Pool), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `teams.ts` (hand-kept weekly team sessions), `provider.ts` (what each provider declares), `page.ts` (HTML fetch for the cron), `index.ts` (the registry: `PROVIDERS`, which ones a view needs and their cost, the daily cron and reads) |
 | `src/upstream.ts` | Timeout and user agent for every request to another site |

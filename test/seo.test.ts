@@ -53,7 +53,7 @@ describe('llms.txt', () => {
     expect(txt).toMatch(/^# elfe\n\n> /);
   });
   it('explains the URLs, freshness, the disclaimer and where to book', () => {
-    for (const s of ['/weekend/kids', 'days=', 'what=', 'who=kids', 'from=', 'to=', 'venue=', '10 minutes', 'Unofficial', 'not affiliated with Edinburgh Leisure', 'book']) {
+    for (const s of ['/weekend/kids', 'days=', 'what=', 'who=kids', 'from=', 'to=', 'venue=', '15 minutes', 'Unofficial', 'not affiliated with Edinburgh Leisure', 'book']) {
       expect(txt).toContain(s);
     }
   });

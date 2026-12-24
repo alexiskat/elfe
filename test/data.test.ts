@@ -120,7 +120,45 @@ describe('buildDay', () => {
     await buildDay('2026-12-16', stale.deps);
     const m = stale.stats().calls;
     await buildDay('2026-12-16', { ...stale.deps, now: at(2) });
-    expect(stale.stats().calls).toBe(m * 2);       // a failed venue is retried after 1 min
+    expect(stale.stats().calls).toBe(m + 1);       // after 1 min only the failed venue is asked again
+  });
+
+  it('asking only the failed venue again never makes the others look newer: all are asked 10 min after they were', async () => {
+    const at = (min: number) => () => new Date(Date.parse('2026-12-16T12:00:00Z') + min * 60_000);
+    let up = false;
+    const { deps, stats } = makeDeps(async (u) => (!up && u.includes('3272') ? new Response('', { status: 403 }) : okDay(u)));
+    await buildDay('2026-12-16', deps);
+    up = true;
+    expect(await buildDay('2026-12-16', { ...deps, now: at(8) })).toMatchObject({ fetchedAt: '2026-12-16T12:00:00.000Z', staleVenues: [] });
+    expect(stats().calls).toBe(4);
+    await buildDay('2026-12-16', { ...deps, now: at(9) });
+    expect(stats().calls).toBe(4);
+    await buildDay('2026-12-16', { ...deps, now: at(11) });
+    expect(stats().calls).toBe(7);
+  });
+
+  it('drops a failing venue\'s old sessions after a day, however often it is asked', async () => {
+    const at = (h: number) => () => new Date(Date.parse('2026-12-16T12:00:00Z') + h * 3600_000);
+    let up = true;
+    const { deps } = makeDeps(async (u) => (!up && u.includes('3272') ? new Response('', { status: 403 }) : okDay(u)));
+    await buildDay('2026-12-16', deps);
+    up = false;
+    const has = async (h: number) => (await buildDay('2026-12-16', { ...deps, now: at(h) })).slots.some((s) => s.venueId === 3272);
+    expect(await has(12)).toBe(true);
+    expect(await has(23)).toBe(true);
+    expect(await has(25)).toBe(false);
+    expect(await has(26)).toBe(false);
+  });
+
+  it('one venue that fails falls back on an older all-venues day', async () => {
+    let up = true;
+    const { deps } = makeDeps(async (u) => (up ? okDay(u) : new Response('', { status: 403 })));
+    const all = await buildDay('2026-12-16', deps);
+    up = false;
+    const one = await buildDay('2026-12-16', { ...deps, now: () => new Date('2026-12-16T12:11:00Z') }, 3272);
+    expect(one.slots).toEqual(all.slots.filter((s) => s.venueId === 3272));
+    expect(one.slots.length).toBeGreaterThan(0);
+    expect(one).toMatchObject({ staleVenues: [3272], fetchedAt: all.fetchedAt });
   });
 
   it('aborts a call slower than 4 s and marks it stale', async () => {
@@ -223,7 +261,8 @@ describe('golf courses', () => {
     const [later] = await buildDays(['2026-12-16'], { ...deps, now: () => new Date(deps.now().getTime() + 61_000) }, plan);
     warn.mockRestore();
     expect(later.staleVenues).toEqual([]);
-    expect(stats().calls).toBe(12);
+    expect(stats().calls).toBe(7); // only the one that failed
+    expect(new Set(later.slots.map((s) => s.venueId)).size).toBe(6); // and the other five are kept
   });
 });
 

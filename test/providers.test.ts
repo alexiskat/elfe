@@ -273,7 +273,7 @@ describe('fetch plan with other providers', () => {
     expect(names('what=all&venue=alien-rock')).toEqual(['Alien Rock']);
   });
   it('leaves room for them in the subrequest budget', () => {
-    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(1); // (48 - 10) / 22: 10 = every provider's cost (4 + 5) + 1 daily read; 22 = 19 + AquaDash's 3
+    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(1); // (48 - 12) / 24: 12 = every provider's cost (5 + 6) + 1 daily read; 24 = 20 + AquaDash's 4
     expect(serverDayCount(v('what=snow&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(7);
   });
 });
@@ -671,7 +671,7 @@ describe('provider registry', () => {
       expect(r.stale, p.name).toBe(false);
       expect(n, p.name).toBeLessThanOrEqual(p.cost + (p.dayCost ?? 0)); // one day asked for
     }
-    expect(providersCost(PROVIDERS)).toBe(10); // 4 + 5 + one daily read: what a page with every provider leaves room for
+    expect(providersCost(PROVIDERS)).toBe(12); // 5 + 6 + one daily read: what a page with every provider leaves room for
   });
 
   it('keeps each daily refresh within its declared cost, and each cron run within the free plan', async () => {

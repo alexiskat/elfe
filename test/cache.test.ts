@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cached, peekFresh, type Policy } from '../src/cache';
+import { cached, peek, type Policy } from '../src/cache';
 import type { Deps } from '../src/data';
 
 // An in-memory Cache that counts calls; expiry is the module's job (by fetchedAt), so max-age is only recorded.
@@ -74,13 +74,58 @@ describe('cache and refresh', () => {
     expect(loads).toBe(2);
   });
 
-  it('peekFresh reads without loading, and only returns a fresh copy', async () => {
+  it('peek reads without loading, and says whether the copy is fresh', async () => {
     const s = setup();
-    expect(await peekFresh(s.deps, K, P)).toBeNull();
+    expect(await peek(s.deps, K, P)).toBeNull();
     await cached(s.deps, K, P, async () => [1]);
-    expect(await peekFresh(s.deps, K, P)).toEqual([1]);
+    expect(await peek(s.deps, K, P)).toEqual({ value: [1], fresh: true });
     s.at(11);
-    expect(await peekFresh(s.deps, K, P)).toBeNull();
+    expect(await peek(s.deps, K, P)).toEqual({ value: [1], fresh: false });
+  });
+
+  describe('just past fresh (oldMs)', () => {
+    const OLD = { ...P, oldMs: 5 * 60_000 };
+    const later = () => { const jobs: Promise<unknown>[] = []; return { jobs, waitUntil: (p: Promise<unknown>) => { jobs.push(p); } }; };
+
+    it('serves the old copy at once; one visitor refreshes it in the background', async () => {
+      const s = setup(), bg = later();
+      const deps = { ...s.deps, waitUntil: bg.waitUntil };
+      await cached(deps, K, OLD, async () => [1]);
+      s.at(11);
+      let loads = 0, finish = () => {};
+      const slow = () => { loads++; return new Promise<number[]>((r) => { finish = () => r([2]); }); };
+      expect(await cached(deps, K, OLD, slow)).toEqual({ value: [1], fetchedAt: '2026-12-16T12:00:00.000Z', stale: false }); // slow hasn't answered
+      await new Promise((r) => setTimeout(r));
+      expect((await cached(deps, K, OLD, slow)).value).toEqual([1]);
+      expect(loads).toBe(1); // the second visitor starts nothing
+      finish();
+      await Promise.all(bg.jobs);
+      expect((await cached(deps, K, OLD, slow)).value).toEqual([2]);
+      expect(loads).toBe(1);
+    });
+
+    it('waits for a new copy when it is older than that, or when nothing can run after the response', async () => {
+      const s = setup(), bg = later();
+      await cached(s.deps, K, OLD, async () => [1]);
+      s.at(11);
+      expect((await cached(s.deps, K, OLD, async () => [2])).value).toEqual([2]); // no waitUntil
+      s.at(27);
+      expect((await cached({ ...s.deps, waitUntil: bg.waitUntil }, K, OLD, async () => [3])).value).toEqual([3]);
+      expect(bg.jobs).toHaveLength(0);
+    });
+
+    it('tries again when a refresh died, and a failed one marks the copy out of date', async () => {
+      const s = setup(), bg = later();
+      const deps = { ...s.deps, waitUntil: bg.waitUntil };
+      await cached(deps, K, OLD, async () => [1]);
+      s.at(11);
+      await cached(deps, K, OLD, () => new Promise(() => {})); // never finishes
+      await new Promise((r) => setTimeout(r));
+      s.at(11.6);
+      await cached(deps, K, OLD, async () => null);
+      await bg.jobs[1];
+      expect(await cached(deps, K, OLD, async () => [9])).toMatchObject({ value: [1], stale: true });
+    });
   });
 
   it('treats an entry in an older shape as missing', async () => {

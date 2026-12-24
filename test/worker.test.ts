@@ -115,8 +115,22 @@ it('GET /_frag/day/{date} is filtered on the server', async () => {
   expect(n(swim)).toBeGreaterThan(0);
   expect(n(all)).toBeGreaterThan(n(swim));
   expect(swim).toMatch(/^<section class="day" data-date="2026-12-16">/);
-  expect(await (await get('/_frag/day/2026-12-16?from=23&to=23')).text()).toBe('');
+  expect(await (await get('/_frag/day/2026-12-16?what=gym&from=23&to=23')).text()).toBe('');
   expect((await get('/_frag/day/2026-12-30')).status).toBe(404);
+});
+
+it('a later day that couldn\'t be fetched says so, instead of looking like a day with nothing on', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 403 })));
+  const down = await (await get('/_frag/day/2026-12-17?what=gym')).text();
+  expect(down).toContain('data-date="2026-12-17"');
+  expect(down).toContain("Couldn't reach Edinburgh Leisure, so its times may be out of date.");
+  expect(down).not.toContain('class="cards"');
+  vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => (String(u).includes('post_id=3272') ? new Response('', { status: 403 }) : new Response(JSON.stringify(dateFixture)))));
+  const one = await (await get('/_frag/day/2026-12-18?what=gym')).text();
+  expect(one).toContain("Couldn't reach Royal Commonwealth Pool");
+  expect(one).toContain('<li class="card"');
+  warn.mockRestore();
 });
 
 it('names each row\'s type only when several types are shown', async () => {

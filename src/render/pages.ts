@@ -2,10 +2,10 @@ import { selectSlots } from '../filter';
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { formatDay, londonMinutes, weekDays, windowDates } from '../time';
-import { areaOf, BUS, byArea, GOLF_IDS, venues } from '../venues';
+import { areaOf, BUS, byArea, GOLF_IDS, MAIN_VENUES, venues } from '../venues';
 import { ACTIVITIES, CHIP_ICON, CHIP_LABEL, NOUN, type What } from '../activities';
 import { HOURS as OPENING, hoursOn, parseRanges, type Hours } from '../providers/hours';
-import { fetchPlan, MAIN_VENUES, matchSlot, viewPath, viewQuery, WHATS, type View } from '../view';
+import { fetchPlan, matchSlot, viewPath, viewQuery, WHATS, type View } from '../view';
 import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
@@ -326,7 +326,7 @@ export function aboutPage(): string {
 <h1 class="page-title">About elfe</h1>
 <p class="lede">Edinburgh's timetables, minus the suffering. One job: what's on today, tomorrow or at the weekend, fast, on a phone. Then off you go to book.</p>
 <h2>Where the times come from</h2>
-<p>From the venues themselves: their own timetables and booking systems. Pools, gyms, classes and golf are at most about 10 minutes old. Spaces go fast at 6pm; their booking site has the final word. <a href="/sources">Where each part comes from, and how fresh it is →</a></p>
+<p>From the venues themselves: their own timetables and booking systems. Pools, gyms, classes and golf are at most about 15 minutes old. Spaces go fast at 6pm; their booking site has the final word. <a href="/sources">Where each part comes from, and how fresh it is →</a></p>
 <h2>Booking</h2>
 <p>You can't book here. <em>Book</em> takes you to the venue's own booking page, where your account lives. elfe never sees your login, your card or your name.</p>
 <h2>Privacy</h2>
@@ -363,11 +363,11 @@ export function sourcesPage(): string {
 <h2>Checked when you look</h2>
 <p>These come straight from the venue when someone opens elfe. We keep a copy for a few minutes so we don't overload their websites.</p>
 <ul class="sources">
-${source('Pools, gyms, fitness classes and golf', "Edinburgh Leisure's online timetable: the same one their own website shows.", 'At most 10 minutes old, spaces included.')}
-${source('Lessons and coaching', "Edinburgh Leisure's booking system for lessons (swimming, gymnastics, tennis and more).", 'At most 5 minutes old.')}
-${source('AquaDash at the Royal Commonwealth Pool', "Edinburgh Leisure's online booking page for AquaDash, as it isn't in their timetable.", 'At most 10 minutes old, spaces included.')}
-${source('Hillend ski slope sessions', "Midlothian Council's booking system for the Midlothian Snowsports Centre: the coaster, tubing and coaching.", 'At most 10 minutes old, spaces included.')}
-${source('Classes at Oriam', "Oriam's booking system (Heriot-Watt University, Riccarton): fitness classes, walking football, pickleball, and tennis and squash coaching. Not court or pitch hire.", 'At most 10 minutes old, spaces included.')}
+${source('Pools, gyms, fitness classes and golf', "Edinburgh Leisure's online timetable: the same one their own website shows.", 'At most 15 minutes old, spaces included.')}
+${source('Lessons and coaching', "Edinburgh Leisure's booking system for lessons (swimming, gymnastics, tennis and more).", 'At most 10 minutes old.')}
+${source('AquaDash at the Royal Commonwealth Pool', "Edinburgh Leisure's online booking page for AquaDash, as it isn't in their timetable.", 'At most 15 minutes old, spaces included.')}
+${source('Hillend ski slope sessions', "Midlothian Council's booking system for the Midlothian Snowsports Centre: the coaster, tubing and coaching.", 'At most 15 minutes old, spaces included.')}
+${source('Classes at Oriam', "Oriam's booking system (Heriot-Watt University, Riccarton): fitness classes, walking football, pickleball, and tennis and squash coaching. Not court or pitch hire.", 'At most 15 minutes old, spaces included.')}
 </ul>
 <p>If a venue's website doesn't answer, we show the last copy we have and say so (“Couldn't reach …”). We try again a minute later.</p>
 

@@ -3,25 +3,26 @@ import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
 import { parseHit, recordHit } from './hits';
 import { googleUrl, ics, lessonGoogleUrl, lessonIcs, outlookUrl } from './ics';
-import { daySection } from './render/list';
+import { daySection, staleBanner } from './render/list';
 import { aboutPage, homePage, notFoundPage, resultsArea, sourcesPage, venuesIndexPage } from './render/pages';
 import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
 import { openRow } from './render/open';
 import { CRON_SOURCES, dailyAges, otherLessons, providerDays, providerOf, refreshDaily } from './providers';
-import { slack } from './slack';
+import { alertOn403, slack } from './slack';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
-import { venueById, venueBySlug } from './venues';
-import { fetchPlan, MAIN_VENUES, matchSlot, parseView, serverDayCount, WHATS, type View } from './view';
+import { MAIN_VENUES, venueById, venueBySlug } from './venues';
+import { fetchPlan, matchSlot, parseView, serverDayCount, WHATS, type View } from './view';
 import type { Env } from './types';
 
-export const makeDeps = (env?: Env): Deps => ({
-  fetch: (i, init) => fetch(i, init),
+export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps => ({
+  fetch: alertOn403((i, init) => fetch(i, init), env, ctx),
   cache: caches.default,
   now: () => new Date(),
   venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched as their own day, only when golf is picked
   db: env?.DB,
+  waitUntil: ctx && ((p) => ctx.waitUntil(p)),
 });
 
 /** Edinburgh Leisure's coaching classes plus other providers' courses (ski and snowboard, from the daily copy). */
@@ -85,7 +86,7 @@ export default {
   // Daily, 05:00 and 05:30 UTC (wrangler.jsonc): other providers' slow-changing data into D1, split by CRON_SOURCES.
   // Locally: wrangler dev --test-scheduled, then /__scheduled?cron=0+5+*+*+* and ?cron=30+5+*+*+*.
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(refreshDaily(makeDeps(env), CRON_SOURCES[event.cron]).then(async (r) => {
+    ctx.waitUntil(refreshDaily(makeDeps(env, ctx), CRON_SOURCES[event.cron]).then(async (r) => {
       console.log('elfe: daily refresh', event.cron, JSON.stringify(r));
       const failed = Object.keys(r).filter((k) => r[k] === 'failed');
       if (failed.length) await slack(env.SLACK_WEBHOOK_URL, `:warning: elfe daily refresh failed: ${failed.join(', ')} (cron \`${event.cron}\`). The site keeps the last good copy; it shows "may be out of date" after 48 h.`);
@@ -112,7 +113,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     const url = new URL(req.url);
     if (url.hostname === 'www.elfe.cc') return Response.redirect(`https://elfe.cc${url.pathname}${url.search}`, 301); // one canonical host
     const { pathname, searchParams } = url;
-    const deps = makeDeps(env);
+    const deps = makeDeps(env, ctx);
     const now = deps.now();
 
     if (pathname === '/_hit') {
@@ -140,7 +141,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       const [day] = await buildDays([m[1]], deps, fetchPlan(v));
       const slots = selectSlots(day.slots, { now }).filter((s) => matchSlot(s, v));
       const open = openRow(day.date, v, now);
-      return frag(slots.length || open ? String(daySection(day.date, slots, true, v.what.length ? v.what : [...WHATS], open)) : '');
+      const notice = staleBanner([day]); // a day that couldn't be fetched must not look like a day with nothing on
+      return frag(slots.length || open || String(notice) ? String(daySection(day.date, slots, true, v.what.length ? v.what : [...WHATS], open, notice)) : '');
     }
     if (pathname === '/_frag/results') {
       const v = parseView('/', searchParams, now)!;

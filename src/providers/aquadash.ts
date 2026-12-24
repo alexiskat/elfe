@@ -63,7 +63,7 @@ async function fetchDay(deps: Deps, date: string): Promise<Slot[] | null> {
 
 export const AQUADASH: Provider = {
   name: 'AquaDash', venues: [VENUE], activities: ['swim'], method: 'live',
-  cost: 0, dayCost: 3, // each day: cache read, the day, cache write (live.ts)
+  cost: 0, dayCost: 4, // each day: cache read, the day, 2 cache writes (live.ts)
   sessions: async (dates, deps) => {
     const days = await Promise.all(dates.map((d) => liveSlots(deps, `${KEY}/${d}`, () => fetchDay(deps, d))));
     return { slots: days.flatMap((d) => d.slots), stale: days.some((d) => d.stale) };
