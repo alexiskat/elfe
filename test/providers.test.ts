@@ -468,6 +468,32 @@ describe('AquaDash (Roller)', () => {
     expect(await res.text()).toContain('SUMMARY:AquaDash');
     expect(fetch).toHaveBeenCalledOnce(); // Roller only, not Edinburgh Leisure
   });
+  it('leaves other calendar links at Edinburgh Leisure venues to Edinburgh Leisure', async () => {
+    const { default: worker } = await import('../src/worker');
+    const urls: string[] = [];
+    vi.stubGlobal('caches', { default: memCache() });
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => { urls.push(String(u)); return new Response('{"slots":[]}'); }));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    // a number at AquaDash's venue; a non-number at a venue with no other provider
+    for (const path of ['3272/6833283', '3277/abc-1']) await worker.fetch(new Request(`https://elfe.cc/cal/2026-12-27/${path}.ics`), {} as never, ctx);
+    vi.useRealTimers(); vi.unstubAllGlobals();
+    expect(urls.map((u) => u.replace(/.*\/timetable\//, ''))).toEqual(['date?post_id=3272&date=2026-12-27', 'date?post_id=3277&date=2026-12-27']);
+  });
+  it('when only Roller fails, says AquaDash is out of date, not the pool, and never that Edinburgh Leisure is down', async () => {
+    const { default: worker } = await import('../src/worker');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('caches', { default: memCache() });
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => (String(u).includes('roller.app') ? new Response('', { status: 503 }) : new Response('{"slots":[]}'))));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    const page = await (await worker.fetch(new Request('https://elfe.cc/venues/royal-commonwealth-pool'), {} as never, ctx)).text();
+    vi.useRealTimers(); vi.unstubAllGlobals(); warn.mockRestore();
+    expect(page).toContain("Couldn't reach AquaDash, so its times may be out of date.");
+    expect(page).not.toContain("timetable isn't answering");
+  });
 });
 
 describe('snowSlots', () => {
@@ -554,9 +580,10 @@ describe('daily refresh and reads', () => {
     expect(boxing.get('2026-12-26')!.slots.filter((s) => s.provider !== 'Midlothian Council')).toEqual([]);
     expect(edenSlots('2026-12-26').length).toBeGreaterThan(0); // they would without the closure (snapshot of Dec 2026)
     const snow = venueBySlug('midlothian-snowsports-centre')!.postId, hangar = venueBySlug('climbing-hangar-edinburgh')!.postId;
-    const oriam = venueBySlug('oriam')!.postId, rcp = venueBySlug('royal-commonwealth-pool')!.postId;
-    expect(days.get('2026-12-21')!.staleVenues).toEqual([snow, oriam, rcp]); // the slope, Oriam and AquaDash didn't answer
-    expect((await providerDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, oriam, rcp, hangar]);
+    const oriam = venueBySlug('oriam')!.postId;
+    expect(days.get('2026-12-21')!.staleVenues).toEqual([snow, oriam]); // the slope and Oriam didn't answer
+    expect(days.get('2026-12-21')!.staleProviders).toEqual(['AquaDash']); // nor Roller: the pool's own times are fine
+    expect((await providerDays(['2026-12-23'], at('2026-12-22T06:00:00Z'))).get('2026-12-23')!.staleVenues).toEqual([snow, oriam, hangar]);
   });
 });
 

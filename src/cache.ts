@@ -11,12 +11,16 @@ export interface Policy<T> {
 export interface Cached<T> { value: T | null; fetchedAt: string; stale: boolean }
 interface Entry<T> { value: T | null; fetchedAt: string; failedAt?: string }
 
+// A cache that can't be read or written (past the subrequest limit, say) costs a refetch, never the page.
+const skip = (e: unknown) => { console.warn(`elfe: cache unavailable: ${e instanceof Error ? e.message : String(e)}`); return null; };
 async function readCache<T>(cache: Cache, key: string): Promise<T | null> {
-  const hit = await cache.match(key);
-  return hit ? ((await hit.json()) as T) : null;
+  try {
+    const hit = await cache.match(key);
+    return hit ? ((await hit.json()) as T) : null;
+  } catch (e) { return skip(e); }
 }
 const writeCache = (cache: Cache, key: string, body: unknown, maxAge: number) =>
-  cache.put(key, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${maxAge}` } }));
+  cache.put(key, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${maxAge}` } })).catch(skip);
 
 const ms = (iso: string) => (iso ? Date.parse(iso) : -Infinity);
 // An entry written before this module (another shape) counts as missing: one refetch, once.

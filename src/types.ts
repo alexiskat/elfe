@@ -14,7 +14,8 @@ export interface Slot {
   provider?: string;                   // who runs it, when not Edinburgh Leisure: "The Climbing Hangar"
   ask?: true;                          // "Check with venue": the provider doesn't publish spaces (spaces is null)
 }
-export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[] }
+// staleProviders: names of providers that failed at a venue that isn't theirs (AquaDash): the venue's own times are fine.
+export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[]; staleProviders?: string[] }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received
 export interface Env {
   ASSETS: Fetcher;

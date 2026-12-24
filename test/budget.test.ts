@@ -55,6 +55,19 @@ it.each([
   expect(await cold(path)).toBeLessThanOrEqual(LIMIT);
 });
 
+it('past the limit, a page loses some data but still loads', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const { match, put } = (caches as unknown as { default: Cache }).default;
+  const real = globalThis.fetch;
+  const guard = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A) => { if (calls >= 30) throw new Error('Too many subrequests.'); return f(...a); };
+  vi.stubGlobal('caches', { default: { match: guard(match), put: guard(put) } });
+  vi.stubGlobal('fetch', guard(real));
+  calls = 0;
+  const res = await worker.fetch(new Request('https://elfe.cc/venues/royal-commonwealth-pool'), {} as Env, ctx); // needs 49
+  warn.mockRestore();
+  expect(res.status).toBe(200);
+});
+
 it('counts the ski slope and Oriam on their longest path, not stopped early', async () => {
   await cold('/?what=all');
   const urls = vi.mocked(globalThis.fetch).mock.calls.map(([u]) => String(u));
