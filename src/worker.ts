@@ -147,11 +147,13 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, deps: Deps):
     if (m) {
       if (!inHorizon(m[1], now)) return html(notFoundPage(), 404);
       const v = parseView('/', searchParams, now)!;
-      const [day] = await buildDays([m[1]], deps, fetchPlan(v));
+      const [day] = await buildDays([m[1]], { ...deps, careful: req.headers.has('x-blocked') }, fetchPlan(v));
       const slots = selectSlots(day.slots, { now }).filter((s) => matchSlot(s, v));
       const open = openRow(day.date, v, now);
       const notice = staleBanner([day]); // a day that couldn't be fetched must not look like a day with nothing on
-      return frag(slots.length || open || String(notice) ? String(daySection(day.date, slots, true, v.what.length ? v.what : [...WHATS], open, notice)) : '');
+      const res = frag(slots.length || open || String(notice) ? String(daySection(day.date, slots, true, v.what.length ? v.what : [...WHATS], open, notice)) : '');
+      if (deps.blocked?.size) res.headers.set('x-blocked', '1'); // app.js passes it on with the next day
+      return res;
     }
     if (pathname === '/_frag/results') {
       const v = parseView('/', searchParams, now)!;

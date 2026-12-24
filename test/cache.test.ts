@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { cached, peek, LOOKS_MS, type Policy } from '../src/cache';
+import { cached, peek, LOOKS_MS, MAX_WAIT_MS, type Policy } from '../src/cache';
 import type { Deps } from '../src/data';
 
 // An in-memory Cache that counts calls; expiry is the module's job (by fetchedAt), so max-age is only recorded.
@@ -198,6 +198,15 @@ describe('cache and refresh', () => {
       expect(loads).toBe(1);
     });
 
+    it.each([13_500, 19_000])('wait too when they arrive late (%i ms after it began)', async (late) => {
+      cached(deps, K, busy, takes(19_500));
+      await vi.advanceTimersByTimeAsync(late);
+      const b = cached(deps, K, busy, takes(10));
+      await vi.advanceTimersByTimeAsync(7000);
+      expect((await b).value).toEqual([1]);
+      expect(loads).toBe(1);
+    });
+
     it('share its failure too', async () => {
       const all = [cached(deps, K, busy, takes(1000, null))];
       await vi.advanceTimersByTimeAsync(100);
@@ -211,7 +220,7 @@ describe('cache and refresh', () => {
       cached(deps, K, busy, () => new Promise(() => {}));
       await vi.advanceTimersByTimeAsync(100);
       const b = cached(deps, K, busy, takes(10));
-      await vi.advanceTimersByTimeAsync(LOOKS_MS.at(-1)!);
+      await vi.advanceTimersByTimeAsync(MAX_WAIT_MS);
       expect(await b).toMatchObject({ value: null, stale: true });
       await vi.advanceTimersByTimeAsync(7000);
       const c = cached(deps, K, busy, takes(10));

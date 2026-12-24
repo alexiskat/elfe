@@ -19,7 +19,8 @@ export interface Cached<T> { value: T | null; fetchedAt: string; stale: boolean 
 // failedAt: the last load failed, wholly (stale) or partly. loadingAt: a visitor's request is loading a new copy.
 interface Entry<T> { value: T | null; fetchedAt: string; failedAt?: string; stale?: true; loadingAt?: string }
 const LOADING_MS = 20_000; // longer than any load: one that died is started again after this
-export const LOOKS_MS = [2000, 4000, 7000, 13_000]; // after a load began, when the visitors waiting for it look again: one cache read each
+export const LOOKS_MS = [2000, 4000, 7000, 13_000, LOADING_MS]; // after a load began, when the visitors waiting for it look again: one cache read each
+export const MAX_WAIT_MS = 13_000; // and how long one visitor waits at most
 
 // A cache that can't be read or written (past the subrequest limit, say) costs a refetch, never the page.
 const skip = (e: unknown) => { console.warn(`elfe: cache unavailable: ${e instanceof Error ? e.message : String(e)}`); return null; };
@@ -76,9 +77,11 @@ export async function cached<T>(deps: Deps, key: string, policy: Policy<T>, load
   }
 
   if (policy.busy && loading(e, now)) {
+    const until = now + MAX_WAIT_MS;
     for (const look of LOOKS_MS) {
       const left = ms(e!.loadingAt) + look - now;
       if (left <= 0) continue;
+      if (now + left > until) break;
       await new Promise((r) => setTimeout(r, left));
       now = deps.now().getTime();
       e = await read<T>(deps, key) ?? e;

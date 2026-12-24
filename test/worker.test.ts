@@ -141,7 +141,11 @@ describe('when Edinburgh Leisure blocks us (403)', () => {
   const week = async () => {
     asked = [];
     const page = await (await get(WEEK)).text();
-    for (const m of page.matchAll(/data-src="([^"]+)"/g)) await get(m[1].replace(/&amp;/g, '&'));
+    let blocked = false; // as app.js does
+    for (const m of page.matchAll(/data-src="([^"]+)"/g)) {
+      const res = await worker.fetch(new Request('https://elfe.cc' + m[1].replace(/&amp;/g, '&'), blocked ? { headers: { 'x-blocked': '1' } } : {}), env, ctx);
+      blocked ||= res.headers.has('x-blocked');
+    }
     return asked.length;
   };
   beforeEach(() => {
@@ -155,8 +159,8 @@ describe('when Edinburgh Leisure blocks us (403)', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('stops asking: a batch per day at first, then one request per day a minute', async () => {
-    expect(await week()).toBeLessThanOrEqual(7 * 6); // was 119
+  it('stops asking: a batch until the browser knows, then one request per day a minute', async () => {
+    expect(await week()).toBeLessThanOrEqual(3 * 6 + 4); // was 119
     at(1.1);
     expect(await week()).toBeLessThanOrEqual(7);
     at(2.2);

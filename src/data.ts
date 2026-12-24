@@ -7,8 +7,8 @@ import type { DayData, RawSlot, Slot } from './types';
 import { askJson } from './upstream';
 import { GOLF_IDS, MAIN_VENUES, venueById } from './venues';
 
-export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database; waitUntil?: (p: Promise<unknown>) => void; blocked?: Set<string>; spent?: { n: number } };
-// waitUntil: work after the response. For this page load: blocked = sites that answered 403 (upstream.ts), spent = subrequests so far
+export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database; waitUntil?: (p: Promise<unknown>) => void; blocked?: Set<string>; spent?: { n: number }; careful?: boolean };
+// waitUntil: work after the response. For this page load: blocked = sites that answered 403 (upstream.ts), spent = subrequests so far, careful = the browser says the day before was blocked
 
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
 const KEY = 'https://elfe.cc/_data';
@@ -77,7 +77,7 @@ const buildGolfDay = (date: string, deps: Deps) => fetchDay(date, { ...deps, ven
 
 /** `other`: another copy of the same venue, for when it doesn't answer and that one is newer. */
 async function fetchDay(date: string, deps: Deps, key: string, policy: Policy<DayData>, other: DayData | null = null): Promise<DayData> {
-  const { value, stale } = await cached(deps, key, policy, (last, retry) => loadDay(date, deps, last, retry));
+  const { value, stale } = await cached(deps, key, policy, (last, retry) => loadDay(date, deps, last, retry || !!deps.careful));
   if (value && !stale) return trim(value, deps);
   const last = value && (!other || value.fetchedAt >= other.fetchedAt) ? value : other;
   return { ...(last ? trim(last, deps) : { date, fetchedAt: '', slots: [] }), staleVenues: deps.venueIds };
@@ -91,7 +91,7 @@ function trim(d: DayData, deps: Deps): DayData {
 
 /**
  * Ask the venues; null if none answered. `last`: the last copy. If some venues failed in it and the rest is still
- * fresh, only those are asked. `retry`: the last load failed, so ask one venue before the rest, and a different one
+ * fresh, only those are asked. `retry`: the last load failed (or the day before was just blocked), so ask one venue before the rest, and a different one
  * each minute: during a block (403) that's one request, and one bad venue can't hold up the others.
  */
 async function loadDay(date: string, deps: Deps, last: DayData | null, retry: boolean): Promise<DayData | null> {

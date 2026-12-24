@@ -176,11 +176,14 @@ const empty = () => {
 };
 
 // One day after another: each can be 17 requests to Edinburgh Leisure, whose firewall blocks bursts. A newer view stops the rest.
+// After a day that was blocked (403), the next requests say so, and the server asks one venue before the rest.
 async function fillPending(t) {
+  let blocked = false;
   for (const slot of $$('#results .day--pending')) {
     try {
-      const r = await fetch(slot.dataset.src);
+      const r = await fetch(slot.dataset.src, blocked ? { headers: { 'x-blocked': '1' } } : {});
       if (!r.ok) throw new Error(String(r.status));
+      blocked ||= r.headers.has('x-blocked');
       const html = await r.text();
       if (t !== token) return;
       if (!html.trim()) { slot.remove(); continue; }
