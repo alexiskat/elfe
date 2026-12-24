@@ -419,7 +419,7 @@ describe('Oriam', () => {
       ? new Response('', { headers: { 'set-cookie': 'Jwt=abc' } })
       : new Response(JSON.stringify(oriamActivities.filter((a) => a.name.includes('Pay & Play'))))) as unknown as typeof globalThis.fetch;
     const deps: Deps = { fetch, cache: memCache(), now: () => new Date('2026-12-20T10:00:00Z'), venueIds: [] };
-    expect(await oriamSlots(deps)).toEqual({ slots: [], stale: false });
+    expect(await oriamSlots(deps)).toMatchObject({ slots: [], stale: false });
     expect(fetch).toHaveBeenCalledTimes(2); // no week asked for
   });
 });

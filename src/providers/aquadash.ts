@@ -3,7 +3,7 @@
 // "key" is the venue's name in the page's address. So its venue is Edinburgh Leisure's, not one in venues-other.json.
 import type { Deps } from '../data';
 import { londonLocalToUtcIso, realLocal } from '../normalise';
-import { TIMEOUT_MS, UA } from '../upstream';
+import { askJson, failed } from '../upstream';
 import type { Slot } from '../types';
 import { venueBySlug } from '../venues';
 import { liveSlots } from './live';
@@ -13,7 +13,7 @@ const PRODUCT = '921776';
 const API = 'https://api.roller.app/api/checkout/activities/product-availability';
 export const AQUADASH_BOOK = `https://ecom.roller.app/royalcommonwealthpool/activities/en/product/${PRODUCT}`;
 const DETAILS = 'https://www.edinburghleisure.co.uk/activities/aquadash/';
-const HEADERS = { ...UA, accept: 'application/json', 'x-api-key': 'royalcommonwealthpool', 'x-checkout-slug': 'activities' };
+const HEADERS = { accept: 'application/json', 'x-api-key': 'royalcommonwealthpool', 'x-checkout-slug': 'activities' };
 const KEY = 'https://elfe.cc/_aquadash';
 const VENUE = 'royal-commonwealth-pool';
 
@@ -41,31 +41,18 @@ export function normaliseAquadash(raw: unknown): Slot[] {
   return out;
 }
 
-/** One day from Roller, or null. Each failure is logged with its cause, as in data.ts. */
+/** One day from Roller, or null. */
 async function fetchDay(deps: Deps, date: string): Promise<Slot[] | null> {
   const url = `${API}?date=${date}`;
-  const fail = (why: string) => { console.warn(`elfe: upstream failed: ${why}: ${url}`); return null; };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    const res = await deps.fetch(url, { headers: HEADERS, signal: ctrl.signal });
-    if (!res.ok) return fail(`HTTP ${res.status}`);
-    const text = await res.text();
-    let raw: unknown;
-    try { raw = JSON.parse(text); } catch { return fail('not JSON'); }
-    return Array.isArray(raw) ? normaliseAquadash(raw) : fail('not a list');
-  } catch (e) {
-    return fail(ctrl.signal.aborted ? `timed out after ${TIMEOUT_MS} ms` : `network error (${e instanceof Error ? e.message : String(e)})`);
-  } finally {
-    clearTimeout(timer);
-  }
+  const raw = await askJson(deps, url, { init: { headers: HEADERS } });
+  return Array.isArray(raw) ? normaliseAquadash(raw) : raw === null ? null : failed('not a list', url);
 }
 
 export const AQUADASH: Provider = {
   name: 'AquaDash', venues: [VENUE], activities: ['swim'], method: 'live',
-  cost: 0, dayCost: 4, // each day: cache read, the day, 2 cache writes (live.ts)
+  cost: 0, dayCost: 4, // each day: cache read, the day, cache write, and a read if it failed (cache.ts)
   sessions: async (dates, deps) => {
     const days = await Promise.all(dates.map((d) => liveSlots(deps, `${KEY}/${d}`, () => fetchDay(deps, d))));
-    return { slots: days.flatMap((d) => d.slots), stale: days.some((d) => d.stale) };
+    return { slots: days.flatMap((d) => d.slots), stale: days.some((d) => d.stale), fetchedAt: days.map((d) => d.fetchedAt).filter(Boolean).sort()[0] ?? '' };
   },
 };

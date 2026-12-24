@@ -15,7 +15,7 @@ export interface Slot {
   ask?: true;                          // "Check with venue": the provider doesn't publish spaces (spaces is null)
 }
 // staleProviders: names of providers that failed at a venue that isn't theirs (AquaDash): the venue's own times are fine.
-// fetchedAt: when every venue was last asked. goodAt: when an out-of-date venue last answered (its sessions are from then).
+// fetchedAt: when every venue was last asked. goodAt: when an out-of-date venue last answered (its sessions are from then); '' = never, and it's failed more than once.
 export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[]; staleProviders?: string[]; goodAt?: Record<number, string> }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received
 export interface Env {

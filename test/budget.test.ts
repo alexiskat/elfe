@@ -61,9 +61,33 @@ it.each([
   expect(calls).toBeLessThanOrEqual(LIMIT);
 });
 
-it('leaves room for another live source on the dearest page: one day with every activity', async () => {
-  expect(await cold('/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf')).toBeLessThanOrEqual(40);
+it('one day with every activity stays under the limit, with some sources failing', async () => {
+  expect(await cold('/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf')).toBeLessThanOrEqual(47);
 });
+
+it.each(['/weekend/swim', '/venues/royal-commonwealth-pool', '/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf', `/?${ALL_DAYS}&what=swim,golf`, '/lessons'])(
+  'blocked at any point (403), %s stays within the budget, Slack alerts included', async (path) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const real = globalThis.fetch;
+    const DB = { prepare: () => ({ bind: () => ({ all: async () => { calls++; return { results: [] }; }, run: async () => { calls++; return { meta: { changes: 1 } }; } }) }) };
+    for (const from of [0, 1, 5, 10, 16, 17, 20, 30, 33]) {
+      const store = new Map<string, Response>();
+      vi.stubGlobal('caches', { default: { match: async (k: string) => { calls++; return store.get(k)?.clone(); }, put: async (k: string, r: Response) => { calls++; store.set(k, r.clone()); } } });
+      let asked = 0;
+      vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL, i?: RequestInit) => {
+        if (String(u).startsWith('https://hooks.')) { calls++; return new Response('ok'); }
+        const n = asked++;
+        await new Promise((r) => setTimeout(r)); // answers take a moment, so several are under way at the first 403
+        const res = await real(u, i);
+        return n >= from ? new Response('', { status: 403 }) : res;
+      }));
+      calls = 0;
+      await worker.fetch(new Request('https://elfe.cc' + path), { DB, SLACK_WEBHOOK_URL: 'https://hooks.slack.test/x' } as unknown as Env, ctx);
+      while (jobs.length) await Promise.all(jobs.splice(0));
+      expect(calls, `blocked after ${from}`).toBeLessThanOrEqual(LIMIT);
+    }
+    warn.mockRestore();
+  });
 
 it('past the limit, a page loses some data but still loads', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -106,7 +130,7 @@ describe('getLessons', () => {
     calls = 0;
     const again = await getLessons(deps());
     expect(again).toMatchObject({ stale: true, lessons: first!.lessons });
-    expect(calls).toBe(3); // cache read, the failed fetch, the failure note
+    expect(calls).toBe(4); // cache read, the failed fetch, a second look, the failure note
     calls = 0;
     const third = await getLessons(deps()); // within the minute: no new request to their system
     expect(third).toMatchObject({ stale: true, lessons: first!.lessons });
@@ -114,7 +138,7 @@ describe('getLessons', () => {
     vi.setSystemTime(new Date('2026-12-16T13:01:30Z')); // a minute and a half later: tries again
     calls = 0;
     await getLessons(deps());
-    expect(calls).toBe(3);
+    expect(calls).toBe(4);
   });
 
   it('remembers a failure for a minute even with nothing cached, then gives up null', async () => {

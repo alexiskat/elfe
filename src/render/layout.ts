@@ -58,7 +58,7 @@ ${x(XMAS_SNOW)}
 <div class="wrap">
 <header class="site-header">
   <a class="brand" href="/">elfe${x(XMAS_BAUBLE)}</a>
-  ${p.status ? html`<p class="status" data-status>${p.status}</p>` : ''}
+  ${p.status !== undefined ? html`<p class="status" data-status>${p.status}</p>` : ''}
   <nav class="switcher" aria-label="Sections"><a href="/"${cur(timetable)}>Timetable</a><a href="/lessons"${cur(p.path === '/lessons')}>Lessons &amp; coaching</a></nav>
   <button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>${raw(icons.sun)}${raw(icons.moon)}</button>
   <p class="tagline">Edinburgh's timetables, minus the suffering.</p>

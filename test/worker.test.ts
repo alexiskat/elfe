@@ -133,6 +133,66 @@ it('a later day that couldn\'t be fetched says so, instead of looking like a day
   warn.mockRestore();
 });
 
+describe('when Edinburgh Leisure blocks us (403)', () => {
+  let asked: string[], up: boolean;
+  const at = (min: number) => vi.setSystemTime(Date.parse('2026-12-16T12:00:00Z') + min * 60_000);
+  const WEEK = '/?what=gym&days=mon,tue,wed,thu,fri,sat,sun';
+  /** The page, then the days the browser loads, one after another. */
+  const week = async () => {
+    asked = [];
+    const page = await (await get(WEEK)).text();
+    let blocked = false; // as app.js does
+    for (const m of page.matchAll(/data-src="([^"]+)"/g)) {
+      const res = await worker.fetch(new Request('https://elfe.cc' + m[1].replace(/&amp;/g, '&'), blocked ? { headers: { 'x-blocked': '1' } } : {}), env, ctx);
+      blocked ||= res.headers.has('x-blocked');
+    }
+    return asked.length;
+  };
+  beforeEach(() => {
+    asked = []; up = false;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => {
+      asked.push(String(u));
+      await new Promise((r) => setTimeout(r)); // so a whole batch is under way before the first answer
+      return up ? new Response(JSON.stringify(dateFixture)) : new Response('', { status: 403 });
+    }));
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('stops asking: a batch until the browser knows, then one request per day a minute', async () => {
+    expect(await week()).toBeLessThanOrEqual(3 * 6 + 4); // was 119
+    at(1.1);
+    expect(await week()).toBeLessThanOrEqual(7);
+    at(2.2);
+    expect(await week()).toBeLessThanOrEqual(7);
+  });
+
+  it('shows the sessions to the first visitor a minute after it recovers', async () => {
+    const down = await (await get('/today/gym')).text();
+    expect(down).toMatch(/isn('|&#39;)t answering/);
+    expect(down).not.toContain('Updated just now'); // nothing loaded, so no age
+    up = true;
+    at(1.1);
+    const back = await (await get('/today/gym')).text();
+    expect(back).toContain('<li class="card"');
+    expect(back).toContain('Updated just now');
+  });
+});
+
+it('a page with only another provider\'s sessions says how old those are', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let up = true;
+  vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => (!up ? new Response('', { status: 503 })
+    : new Response(JSON.stringify(String(u).includes('GetClassTimeTable') ? { Results: [] } : {}), { headers: { 'set-cookie': 'a=b' } }))));
+  expect(await (await get('/today/snow')).text()).toContain('Updated just now');
+  up = false;
+  vi.setSystemTime(new Date('2026-12-16T15:05:00Z'));
+  const page = await (await get('/today/snow')).text();
+  expect(page).toContain("Couldn't reach Midlothian Snowsports Centre");
+  expect(page).toContain('Updated 3 hours ago');
+  vi.restoreAllMocks();
+});
+
 it('names each row\'s type only when several types are shown', async () => {
   const swim = await (await get('/_frag/day/2026-12-16?what=swim')).text();
   const both = await (await get('/_frag/day/2026-12-16?what=swim,gym')).text();
@@ -183,7 +243,7 @@ it('/cal 404s for unknown sessions, venues or bad input', async () => {
 });
 
 it('www.elfe.cc redirects to elfe.cc, keeping path and query', async () => {
-  const res = await worker.fetch(new Request('https://www.elfe.cc/weekend?what=gym'), {} as Env, {} as ExecutionContext);
+  const res = await worker.fetch(new Request('https://www.elfe.cc/weekend?what=gym'), env, ctx);
   expect(res.status).toBe(301);
   expect(res.headers.get('location')).toBe('https://elfe.cc/weekend?what=gym');
 });

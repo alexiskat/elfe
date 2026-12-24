@@ -1,5 +1,6 @@
 import { it, expect, describe, vi, afterEach } from 'vitest';
-import { buildDay, buildDays, buildVenue, getJson, TIMEOUT_MS, type Deps } from '../src/data';
+import { buildDay, buildDays, buildVenue, type Deps } from '../src/data';
+import { askJson, TIMEOUT_MS } from '../src/upstream';
 import { GOLF_IDS } from '../src/venues';
 import dateFixture from './fixtures/date-rcp.json';
 import initialFixture from './fixtures/initial-rcp.json';
@@ -161,6 +162,80 @@ describe('buildDay', () => {
     expect(one).toMatchObject({ staleVenues: [3272], fetchedAt: all.fetchedAt });
   });
 
+  describe('one venue against the all-venues copy', () => {
+    const at = (min: number) => () => new Date(Date.parse('2026-12-16T12:00:00Z') + min * 60_000);
+    const setup = () => {
+      const s = { down: false };
+      const { deps } = makeDeps(async (u) => (s.down && u.includes('3272') ? new Response('', { status: 500 }) : okDay(u)));
+      const one = (min: number) => buildDay('2026-12-16', { ...deps, now: at(min) }, 3272);
+      const all = (min: number) => buildDay('2026-12-16', { ...deps, now: at(min) });
+      return { s, one, all };
+    };
+
+    it('keeps its own good copy when the all-venues one has nothing for it', async () => {
+      const { s, one, all } = setup();
+      expect((await one(0)).slots.length).toBeGreaterThan(0);
+      s.down = true;
+      await all(12); // cold: nothing for 3272
+      for (const min of [12.5, 13.5, 14.7]) expect((await one(min)).slots.length, `${min}`).toBeGreaterThan(0);
+    });
+
+    it('shows the newer of the two, with the age of its own sessions', async () => {
+      const { s, one, all } = setup();
+      await all(0);
+      await one(55);
+      s.down = true;
+      await all(60);
+      expect(await one(66)).toMatchObject({ fetchedAt: at(55)().toISOString(), staleVenues: [3272] });
+    });
+
+    it('a venue down for hours says so, though the others are fresh', async () => {
+      const { s, one, all } = setup();
+      await all(0);
+      s.down = true;
+      for (let m = 11; m <= 300; m += 11) await all(m);
+      expect(await one(301)).toMatchObject({ fetchedAt: at(0)().toISOString(), staleVenues: [3272] });
+    });
+  });
+
+  it('one broken venue with nothing to show makes visitors wait for a retry once, not every minute', async () => {
+    const jobs: Promise<unknown>[] = [];
+    const { deps } = makeDeps(async (u) => (u.includes('3272') ? new Response('', { status: 500 }) : okDay(u)));
+    const visit = async (min: number) => {
+      const before = jobs.length;
+      const d = await buildDay('2026-12-16', { ...deps, now: () => new Date(Date.parse('2026-12-16T12:00:00Z') + min * 60_000), waitUntil: (p) => { jobs.push(p); } });
+      expect(d.staleVenues).toEqual([3272]);
+      await Promise.all(jobs);
+      return jobs.length - before;
+    };
+    await visit(0);
+    await visit(1.1); // waits: it could have been a block
+    const { value } = JSON.parse(await (await deps.cache.match('https://elfe.cc/_data/day/2026-12-16'))!.text());
+    expect(value.goodAt).toEqual({ 3272: '' });
+    expect(value.slots.length).toBeGreaterThan(0);
+  });
+
+  it('asks for nothing when the only failed venue has since been removed', async () => {
+    const urls: string[] = [];
+    const { deps } = makeDeps(async (u) => { urls.push(u); return u.includes('3272') ? new Response('', { status: 500 }) : okDay(u); });
+    await buildDay('2026-12-16', deps);
+    urls.length = 0;
+    const d = await buildDay('2026-12-16', { ...deps, venueIds: [3253, 3254], now: () => new Date('2026-12-16T12:01:30Z') });
+    expect(urls).toEqual([]);
+    expect(d.staleVenues).toEqual([]);
+    expect(new Set(d.slots.map((s) => s.venueId))).toEqual(new Set([3253, 3254]));
+  });
+
+  it('retries a partly failed copy stored by the version before after a minute, not ten', async () => {
+    const { deps, cache, stats } = makeDeps(okDay);
+    const at = '2026-12-16T12:00:00.000Z';
+    cache.store.set('https://elfe.cc/_data/day/2026-12-16', new Response(JSON.stringify({ fetchedAt: at, value: { date: '2026-12-16', fetchedAt: at, slots: [], staleVenues: [3272] } })));
+    const d = await buildDay('2026-12-16', { ...deps, now: () => new Date('2026-12-16T12:01:30Z') });
+    expect(d.staleVenues).toEqual([]);
+    expect(d.slots.length).toBeGreaterThan(0);
+    expect(stats().calls).toBe(1);
+  });
+
   it('aborts a call slower than 4 s and marks it stale', async () => {
     vi.useFakeTimers();
     const { deps } = makeDeps((u, signal) => (u.includes('3272')
@@ -300,11 +375,11 @@ describe('buildDays for one venue on several dates', () => {
   });
 });
 
-describe('getJson logs why an upstream request failed', () => {
+describe('askJson logs why an upstream request failed', () => {
   const URL_ = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable/date?post_id=3261&date=2026-12-20';
   const logged = async (reply: Reply) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await getJson(makeDeps(reply).deps, URL_)).toBeNull();
+    expect(await askJson(makeDeps(reply).deps, URL_)).toBeNull();
     const lines = warn.mock.calls.map((c) => String(c[0]));
     warn.mockRestore();
     return lines;
@@ -318,14 +393,14 @@ describe('getJson logs why an upstream request failed', () => {
     vi.useFakeTimers();
     const hang: Reply = (_u, signal) => new Promise((_, reject) => signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const result = getJson(makeDeps(hang).deps, URL_);
+    const result = askJson(makeDeps(hang).deps, URL_);
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
     expect(await result).toBeNull();
     expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([`elfe: upstream failed: timed out after ${TIMEOUT_MS} ms: ${URL_}`]);
   });
   it('logs nothing when it works', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await getJson(makeDeps(okDay).deps, URL_)).not.toBeNull();
+    expect(await askJson(makeDeps(okDay).deps, URL_)).not.toBeNull();
     expect(warn).not.toHaveBeenCalled();
   });
 });

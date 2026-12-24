@@ -8,7 +8,7 @@ import type { Slot } from '../types';
 const LIVE: Policy<Slot[]> = { freshMs: 10 * 60_000, oldMs: 5 * 60_000, retryMs: 60_000, keepS: 24 * 3600 };
 
 /** `load` returns the provider's sessions, or null when it couldn't get them. */
-export async function liveSlots(deps: Deps, key: string, load: () => Promise<Slot[] | null>): Promise<{ slots: Slot[]; stale: boolean }> {
-  const { value, stale } = await cached(deps, key, LIVE, load);
-  return { slots: value ?? [], stale };
+export async function liveSlots(deps: Deps, key: string, load: () => Promise<Slot[] | null>): Promise<{ slots: Slot[]; stale: boolean; fetchedAt: string }> {
+  const { value, stale, fetchedAt } = await cached(deps, key, LIVE, load);
+  return { slots: value ?? [], stale, fetchedAt };
 }

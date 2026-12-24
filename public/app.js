@@ -122,11 +122,13 @@ function apply() {
   for (const ul of $$('#results .cards')) {
     const cards = $$('li.card', ul);
     total += cards.length;
-    cards.map((el) => ({ el, d: el.dataset })).sort((a, b) => cmp(a.d, b.d)).forEach(({ el, d }) => {
+    const sorted = cards.map((el) => ({ el, d: el.dataset })).sort((a, b) => cmp(a.d, b.d));
+    const moved = sorted.some(({ el }, i) => el !== cards[i]); // moving a card drops keyboard focus from its links
+    for (const { el, d } of sorted) {
       el.hidden = !matchesText(d, view.q);
       if (!el.hidden) shown++;
-      ul.append(el);
-    });
+      if (moved) ul.append(el);
+    }
     // Morning / Afternoon / Evening dividers: before the first shown row of their time of day, only in time order.
     for (const div of $$('.cards__period', ul)) {
       const first = view.sort === 'time' && $(`li.card[data-period="${div.dataset.period}"]:not([hidden])`, ul); // in the new order
@@ -173,24 +175,29 @@ const empty = () => {
   return d;
 };
 
+// One day after another: each can be 17 requests to Edinburgh Leisure, whose firewall blocks bursts. A newer view stops the rest.
+// After a day that was blocked (403), the next requests say so, and the server asks one venue before the rest.
 async function fillPending(t) {
-  await Promise.all($$('#results .day--pending').map(async (slot) => {
+  let blocked = false;
+  for (const slot of $$('#results .day--pending')) {
     try {
-      const r = await fetch(slot.dataset.src);
+      const r = await fetch(slot.dataset.src, blocked ? { headers: { 'x-blocked': '1' } } : {});
       if (!r.ok) throw new Error(String(r.status));
+      blocked ||= r.headers.has('x-blocked');
       const html = await r.text();
       if (t !== token) return;
-      if (!html.trim()) return slot.remove();
+      if (!html.trim()) { slot.remove(); continue; }
       const section = parse(html);
       slot.replaceWith(section);
       upgradeHeads(section);
+      apply();
     } catch {
       if (t !== token) return;
       slot.classList.remove('day--pending');
       $$('.skeleton', slot).forEach((s) => s.remove());
       slot.insertAdjacentHTML('beforeend', '<p class="banner">Couldn’t load this day. <button type="button" class="link-details" data-retry>Try again</button></p>');
     }
-  }));
+  }
   if (t !== token) return;
   const n = $$('#results li.card').length;
   const count = $('[data-count]');
@@ -261,6 +268,7 @@ if (form) {
       if (t !== token) return;
       results?.setAttribute('aria-busy', 'false');
       results?.insertAdjacentHTML('afterbegin', '<p class="banner">Couldn’t update. <button type="button" class="link-details" data-retry>Try again</button></p>');
+      fillPending(t); // the days still loading for the view that stays
       return;
     }
     const res = $('#results');

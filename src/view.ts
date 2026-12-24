@@ -110,7 +110,7 @@ export function matchSlot(s: Slot, v: View): boolean {
 // A few picked venues are fetched one by one; more than that costs the same as `main` or `golf`.
 // providers = the other providers serving the view (src/providers): fetched once for the whole request, not per day.
 const FEW = 5;
-const CALL_BUDGET = 48;
+const CALL_BUDGET = 50; // the free plan's limit; the costs are worst cases, every load failing included
 const GOLF_DAYS = 2; // ~210 tee times a day: rendering more at once risks the free plan's 10 ms of CPU
 export interface FetchPlan extends ElPlan { providers: Provider[] }
 // Edinburgh Leisure's own Activities (golf: its courses, fetched only when picked). Ratho's climbing is theirs.

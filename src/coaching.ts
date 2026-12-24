@@ -2,7 +2,8 @@
 // They come from their coaching booking system (Course Pro "HomePortal"), not the timetable: one public
 // request lists every class with its weekday, time and spaces. Classes repeat weekly for a term.
 import { cached, type Policy } from './cache';
-import { getJson, type Deps } from './data';
+import type { Deps } from './data';
+import { askJson } from './upstream';
 import { venues } from './venues';
 
 const API = 'https://edinburghleisure.coursepro.co.uk/api/booking/all-classes';
@@ -110,7 +111,7 @@ export function sortLessons(lessons: Lesson[]): Lesson[] {
 
 /**
  * Every coaching class: from the cache when under 5 minutes old, else one request to their system.
- * Costs at most 3 subrequests (cache read, fetch, cache write), none while this isolate holds a fresh copy. If their system fails, the last good
+ * Costs at most 4 subrequests (cache read, fetch, cache write, and a read if it failed), none while this isolate holds a fresh copy. If their system fails, the last good
  * copy (up to a day old) is served with stale: true; null when there's nothing at all. A failure is
  * remembered for a minute, so an outage doesn't make every visitor wait for the timeout.
  */
@@ -121,7 +122,7 @@ export async function getLessons(deps: Deps): Promise<(LessonsData & { stale: bo
   const mem = parsed.get(deps.cache);
   if (mem && now.getTime() - Date.parse(mem.fetchedAt) < FRESH_MS) return { ...mem, stale: false };
   const { value, stale } = await cached(deps, KEY, POLICY, async () => {
-    const raw = await getJson(deps, API);
+    const raw = (await askJson(deps, API)) as Record<string, unknown> | null;
     // a real answer, even with no classes (a break between terms), counts as fresh; only a failed or reshaped one is an outage
     const fresh = raw && Array.isArray(raw.classes) ? normaliseLessons(raw, now.toISOString()) : null;
     return fresh && (fresh.lessons.length || !(raw!.classes as unknown[]).length) ? fresh : null;
