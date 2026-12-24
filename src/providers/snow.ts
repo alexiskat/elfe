@@ -5,7 +5,7 @@
 // Instructor names come in both: never read, stored or shown.
 import type { Lesson } from '../coaching';
 import type { Deps } from '../data';
-import { TIMEOUT_MS, UA } from '../upstream';
+import { ask, askJson, failed } from '../upstream';
 import { londonLocalToUtcIso, realLocal } from '../normalise';
 import { addDays, formatDay, londonDate } from '../time';
 import type { Slot } from '../types';
@@ -22,32 +22,16 @@ const venue = () => venueBySlug('midlothian-snowsports-centre')!;
 
 /** A session cookie for their JSON endpoints, or null. Costs one fetch. */
 async function session(deps: Deps): Promise<string | null> {
-  const res = await timed(deps, SNOW_BOOK, {});
-  const cookies = res?.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  return cookies || null;
+  const res = await ask(deps, SNOW_BOOK);
+  if (!res) return null;
+  return res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ') || failed('no cookie', SNOW_BOOK);
 }
 
-async function timed(deps: Deps, url: string, init: RequestInit): Promise<Response | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    const res = await deps.fetch(url, { ...init, headers: { ...UA, ...(init.headers as Record<string, string>) }, signal: ctrl.signal });
-    return res.ok ? res : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function post(deps: Deps, cookie: string, path: string, form: Record<string, string>): Promise<unknown> {
-  const res = await timed(deps, BASE + path, {
-    method: 'POST',
-    headers: { cookie, 'x-requested-with': 'XMLHttpRequest', 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(form).toString(),
-  });
-  try { return res ? JSON.parse(await res.text()) : null; } catch { return null; }
-}
+const post = (deps: Deps, cookie: string, path: string, form: Record<string, string>): Promise<unknown> => askJson(deps, BASE + path, { init: {
+  method: 'POST',
+  headers: { cookie, 'x-requested-with': 'XMLHttpRequest', 'content-type': 'application/x-www-form-urlencoded' },
+  body: new URLSearchParams(form).toString(),
+} });
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -78,8 +62,8 @@ export function normaliseSnow(raw: unknown): Slot[] {
 
 const KEY = 'https://elfe.cc/_snow';
 
-/** The ski slope's sessions, today and the next 7 days, cached by liveSlots. At most 4 subrequests. */
-export function snowSlots(deps: Deps): Promise<{ slots: Slot[]; stale: boolean }> {
+/** The ski slope's sessions, today and the next 7 days, cached by liveSlots. At most SNOW.cost subrequests. */
+export function snowSlots(deps: Deps): ReturnType<typeof liveSlots> {
   return liveSlots(deps, KEY, async () => {
     const today = londonDate(deps.now());
     const cookie = await session(deps);
@@ -157,10 +141,10 @@ export function upcomingCourses(lessons: Lesson[], today: string): Lesson[] {
 
 export const SNOW: Provider = {
   name: PROVIDER, venues: ['midlothian-snowsports-centre'], activities: ['snow'], method: 'live',
-  cost: 5, // cache read, session cookie, the timetable, 2 cache writes (live.ts)
+  cost: 5, // cache read, session cookie, the timetable, cache write, and a read if it failed (cache.ts)
   sessions: async (dates, deps) => {
-    const { slots, stale } = await snowSlots(deps);
-    return { slots: slots.filter((s) => dates.includes(londonDate(new Date(s.start)))), stale };
+    const { slots, ...rest } = await snowSlots(deps);
+    return { slots: slots.filter((s) => dates.includes(londonDate(new Date(s.start)))), ...rest };
   },
 };
 

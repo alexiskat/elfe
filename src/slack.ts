@@ -25,15 +25,16 @@ const HOSTS: Record<string, string> = {
 const HOUR_MS = 3600_000;
 
 /**
- * `f`, posting to Slack when a provider answers 403 (blocked or throttled): at most once an hour per provider, for all
- * visitors together. The hour is kept in the `daily` table, as one statement, so of many 403s at once only one posts.
- * Costs 2 subrequests per provider that answers 403 (the database, the post), after the response.
+ * Post each site in `hosts` (they answered 403: blocked or throttled) to Slack, at most once an hour per site, for all
+ * visitors together. The hour is kept in the `daily` table, as one statement, so of many at once only one posts.
+ * Costs 2 subrequests per site, so it's called last, once every copy is saved. `room`: how many are left; with too few,
+ * the next blocked page load posts it.
  */
-export function alertOn403(f: typeof fetch, env: Env | undefined, ctx: ExecutionContext | undefined): typeof fetch {
-  const { DB: db, SLACK_WEBHOOK_URL: hook } = env ?? {};
-  if (!db || !hook || !ctx) return f;
-  const seen = new Set<string>(); // this request's
-  const alert = async (host: string) => {
+export async function alertBlocked(env: Env, hosts: Iterable<string>, room: number): Promise<void> {
+  const { DB: db, SLACK_WEBHOOK_URL: hook } = env;
+  if (!db || !hook) return;
+  for (const host of hosts) {
+    if ((room -= 2) < 0) return;
     try {
       const now = Date.now();
       const { meta } = await db.prepare("INSERT INTO daily (name, fetched_at, body) VALUES (?1, ?2, '') ON CONFLICT (name) DO UPDATE SET fetched_at = ?2 WHERE fetched_at <= ?3")
@@ -42,11 +43,5 @@ export function alertOn403(f: typeof fetch, env: Env | undefined, ctx: Execution
     } catch (e) {
       console.warn('elfe: 403 alert failed', e);
     }
-  };
-  return async (input, init) => {
-    const res = await f(input, init);
-    const host = res.status === 403 ? new URL(input instanceof Request ? input.url : String(input)).hostname : '';
-    if (host && !seen.has(host)) { seen.add(host); ctx.waitUntil(alert(host)); }
-    return res;
-  };
+  }
 }

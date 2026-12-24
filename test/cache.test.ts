@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { cached, peek, type Policy } from '../src/cache';
+import { describe, it, expect, vi } from 'vitest';
+import { cached, peek, WAIT_MS, type Policy } from '../src/cache';
 import type { Deps } from '../src/data';
 
 // An in-memory Cache that counts calls; expiry is the module's job (by fetchedAt), so max-age is only recorded.
@@ -52,7 +52,7 @@ describe('cache and refresh', () => {
   it('keeps the last copy only keepS from when it was fetched; with none, value is null', async () => {
     const s = setup();
     expect(await cached(s.deps, K, P, async () => null)).toEqual({ value: null, fetchedAt: '', stale: true });
-    expect(s.maxAge.get(K)).toBe('max-age=60'); // a failure with nothing kept is remembered for the retry minute
+    expect(s.maxAge.get(K)).toBe('max-age=60'); // a failure with nothing kept is remembered for the retry minute (and `oldMs`, none here)
     s.at(2);
     await cached(s.deps, K, P, async () => [1]);
     s.at(2 + 24 * 60 + 1);
@@ -64,27 +64,17 @@ describe('cache and refresh', () => {
     expect(await cached(s.deps, K, P, async () => [])).toMatchObject({ value: [], stale: false });
   });
 
-  it('lets freshness depend on the value (a partly failed day: 1 min)', async () => {
-    const s = setup();
-    const p: Policy<{ failed: boolean }> = { retryMs: 60_000, keepS: 86400, freshMs: (v) => (v.failed ? 60_000 : 600_000) };
-    let loads = 0;
-    await cached(s.deps, K, p, async () => { loads++; return { failed: true }; });
-    s.at(2);
-    await cached(s.deps, K, p, async () => { loads++; return { failed: false }; });
-    expect(loads).toBe(2);
-  });
-
   it('peek reads without loading, and says whether the copy is fresh', async () => {
     const s = setup();
     expect(await peek(s.deps, K, P)).toBeNull();
     await cached(s.deps, K, P, async () => [1]);
-    expect(await peek(s.deps, K, P)).toEqual({ value: [1], fresh: true });
+    expect(await peek(s.deps, K, P)).toMatchObject({ value: [1], settled: true });
     s.at(11);
-    expect(await peek(s.deps, K, P)).toEqual({ value: [1], fresh: false });
+    expect(await peek(s.deps, K, P)).toMatchObject({ value: [1], settled: false });
   });
 
   describe('just past fresh (oldMs)', () => {
-    const OLD = { ...P, oldMs: 5 * 60_000 };
+    const OLD = { ...P, oldMs: 5 * 60_000, busy: true as const };
     const later = () => { const jobs: Promise<unknown>[] = []; return { jobs, waitUntil: (p: Promise<unknown>) => { jobs.push(p); } }; };
 
     it('serves the old copy at once; one visitor refreshes it in the background', async () => {
@@ -126,6 +116,88 @@ describe('cache and refresh', () => {
       await bg.jobs[1];
       expect(await cached(deps, K, OLD, async () => [9])).toMatchObject({ value: [1], stale: true });
     });
+  });
+
+  describe('after a failure', () => {
+    const waits = () => { const jobs: Promise<unknown>[] = []; return { jobs, waitUntil: (p: Promise<unknown>) => { jobs.push(p); } }; };
+    // a value with parts: null = failed with nothing to show, 'old' = failed, its earlier sessions kept
+    type V = { parts: (string | null)[]; asked: string };
+    const Q: Policy<V> = { ...P, oldMs: 5 * 60_000, part: (v) => ({ fetchedAt: v.asked, failed: v.parts.filter((x) => x === null || x === 'old').length, blank: v.parts.includes(null) }) };
+    const noon = '2026-12-16T12:00:00.000Z';
+
+    it('never serves one with a blank part past the retry minute: that visitor waits for the retry', async () => {
+      const s = setup(), bg = waits(), deps = { ...s.deps, waitUntil: bg.waitUntil };
+      await cached(deps, K, Q, async () => ({ parts: ['a', null], asked: noon }));
+      s.at(0.5);
+      expect((await cached(deps, K, Q, async () => null)).value!.parts).toEqual(['a', null]); // inside the minute: not asked
+      s.at(5);
+      expect((await cached(deps, K, Q, async () => ({ parts: ['a', 'b'], asked: noon }))).value!.parts).toEqual(['a', 'b']);
+      expect(bg.jobs).toHaveLength(0);
+    });
+
+    it('serves one with something to show in every part at once, and retries after the response', async () => {
+      const s = setup(), bg = waits(), deps = { ...s.deps, waitUntil: bg.waitUntil };
+      await cached(deps, K, Q, async () => ({ parts: ['a', 'old'], asked: noon }));
+      s.at(2);
+      expect((await cached(deps, K, Q, async () => ({ parts: ['a', 'b'], asked: noon }))).value!.parts).toEqual(['a', 'old']);
+      await Promise.all(bg.jobs);
+      expect((await cached(deps, K, Q, async () => null)).value!.parts).toEqual(['a', 'b']);
+    });
+
+    it('keeps serving a good copy at once through a long outage, but waits when the last failure is long past', async () => {
+      const s = setup(), bg = waits(), deps = { ...s.deps, waitUntil: bg.waitUntil }, p = { ...P, oldMs: 5 * 60_000 };
+      await cached(deps, K, p, async () => [1]);
+      s.at(20);
+      expect((await cached(deps, K, p, async () => null)).stale).toBe(true); // this visitor waited
+      for (const m of [22, 24, 26]) {
+        s.at(m);
+        expect(await cached(deps, K, p, async () => null)).toMatchObject({ value: [1], stale: true, fetchedAt: noon });
+        expect(bg.jobs).toHaveLength((m - 20) / 2);
+        await Promise.all(bg.jobs);
+      }
+      s.at(60);
+      expect(await cached(deps, K, p, async () => [2])).toMatchObject({ value: [2], stale: false });
+    });
+
+    it('never replaces a better copy another visitor stored meanwhile, but does replace a worse one', async () => {
+      const s = setup();
+      const slowly = (v: V | null, meanwhile: V | null) => cached(s.deps, K, Q, async () => { await cached(s.deps, K, Q, async () => meanwhile); return v; });
+      expect((await slowly(null, { parts: ['a', 'b'], asked: noon })).value!.parts).toEqual(['a', 'b']);
+      expect((await cached(s.deps, K, Q, async () => null)).stale).toBe(false);
+      s.store.clear();
+      expect((await slowly({ parts: ['a', null], asked: noon }, { parts: ['a', 'b'], asked: noon })).value!.parts).toEqual(['a', 'b']);
+      s.store.clear();
+      expect((await slowly({ parts: ['a', null], asked: noon }, { parts: [null, null], asked: noon })).value!.parts).toEqual(['a', null]);
+      s.store.clear();
+      expect((await slowly({ parts: ['a', null], asked: noon }, null)).value!.parts).toEqual(['a', null]);
+    });
+
+    it('records a failure when the copy in the cache is only the one it started from', async () => {
+      const s = setup();
+      await cached(s.deps, K, P, async () => [1]);
+      s.at(11);
+      await cached(s.deps, K, P, async () => null);
+      expect((await cached(s.deps, K, P, async () => [2])).stale).toBe(true); // remembered: not asked again
+    });
+  });
+
+  it('a visitor who arrives during a busy load with nothing to show waits for it, once, then loads', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-16T12:00:00Z') });
+    const s = setup(), deps = { ...s.deps, now: () => new Date() }, busy = { ...P, busy: true as const };
+    let loads = 0;
+    const takes = (t: number) => async () => { loads++; await new Promise((r) => setTimeout(r, t)); return [loads]; };
+    const a = cached(deps, K, busy, takes(2000));
+    await vi.advanceTimersByTimeAsync(1000);
+    const b = cached(deps, K, busy, takes(2000));
+    await vi.advanceTimersByTimeAsync(WAIT_MS);
+    expect([(await a).value, (await b).value, loads]).toEqual([[1], [1], 1]);
+    s.store.clear();
+    cached(deps, K, busy, () => new Promise(() => {})); // this one died
+    await vi.advanceTimersByTimeAsync(100);
+    const c = cached(deps, K, busy, takes(10));
+    await vi.advanceTimersByTimeAsync(WAIT_MS + 20);
+    expect((await c).value).toEqual([2]);
+    vi.useRealTimers();
   });
 
   it('treats an entry in an older shape as missing', async () => {

@@ -1,83 +1,112 @@
 // Cache and refresh (ADR 0001): one cache entry per key, refreshed only when a visitor asks and the copy is old.
-// Costs one cache read, plus the loader's own requests and one cache write when the copy isn't fresh; one more write
-// when it refreshes in the background (that counts towards the same request's limit). Every timetable and lesson list
-// goes through here: Edinburgh Leisure's days and venue weeks, the ski slope, Oriam, AquaDash, lessons.
+// Every timetable and lesson list goes through here: Edinburgh Leisure's days and venue weeks, the ski slope, Oriam,
+// AquaDash, lessons. What a failed or partly failed load means is decided here and nowhere else.
+// Costs a cache read; when the copy isn't fresh also the loader's own requests, a write, one more read if the load
+// failed, and for `busy` loads a write that marks them. A background refresh counts towards the same request's limit.
 import type { Deps } from './data';
 
 export interface Policy<T> {
-  freshMs: number | ((value: T, fetchedAt: string) => number); // how long a copy is good for; may depend on it (a partly failed day: 1 min)
-  oldMs?: number;                            // how much longer it's still served, at once, while one visitor's request refreshes it in the background
-  retryMs: number;                           // after a failed load, how long to serve the last copy before asking again
-  keepS: number;                             // how long a copy may stand in for a failed load, counted from when it was fetched
+  freshMs: number;  // how long a copy is good for
+  oldMs?: number;   // how much longer it's still served, at once, while a visitor's request refreshes it in the background
+  retryMs: number;  // after a failed or partly failed load, how long before asking again
+  keepS: number;    // how long a copy may stand in for a failed load, counted from when it was fetched
+  busy?: true;      // a load is many requests: mark it, so visitors who arrive meanwhile wait for it instead of starting their own
+  /** For a value that can be partly failed: when all of it was last asked for, how many parts failed, and whether a failed part has nothing to show. */
+  part?: (value: T) => { fetchedAt: string; failed: number; blank: boolean };
 }
+/** stale: the last load got nothing, so this is an earlier copy (or null). fetchedAt: '' when value is null. */
 export interface Cached<T> { value: T | null; fetchedAt: string; stale: boolean }
-interface Entry<T> { value: T | null; fetchedAt: string; failedAt?: string; refreshingAt?: string }
-const REFRESH_MS = 30_000; // longer than any load: a refresh that died is tried again after this
+// failedAt: the last load failed, wholly (stale) or partly. loadingAt: a visitor's request is loading a new copy.
+interface Entry<T> { value: T | null; fetchedAt: string; failedAt?: string; stale?: true; loadingAt?: string }
+const LOADING_MS = 30_000; // longer than any load: one that died is started again after this
+export const WAIT_MS = 3000; // how long after a load began the visitors waiting for it look again: once, then they load it themselves
 
 // A cache that can't be read or written (past the subrequest limit, say) costs a refetch, never the page.
 const skip = (e: unknown) => { console.warn(`elfe: cache unavailable: ${e instanceof Error ? e.message : String(e)}`); return null; };
-async function readCache<T>(cache: Cache, key: string): Promise<T | null> {
+const ms = (iso: string | undefined) => (iso ? Date.parse(iso) : -Infinity);
+// An entry in another shape (written before this module) counts as missing: one refetch, once.
+async function read<T>(deps: Deps, key: string): Promise<Entry<T> | null> {
+  if (deps.spent) deps.spent.n++;
   try {
-    const hit = await cache.match(key);
-    return hit ? ((await hit.json()) as T) : null;
+    const hit = await deps.cache.match(key);
+    const e = hit ? ((await hit.json()) as Entry<T>) : null;
+    return e && 'value' in e ? e : null;
   } catch (e) { return skip(e); }
 }
-const writeCache = (cache: Cache, key: string, body: unknown, maxAge: number) =>
-  cache.put(key, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${maxAge}` } })).catch(skip);
+/** Kept until its copy is `keepS` old; one with no copy just long enough to remember the failure. */
+async function write<T>(deps: Deps, key: string, p: Policy<T>, e: Entry<T>): Promise<void> {
+  const left = e.value === null ? 0 : p.keepS - Math.floor((deps.now().getTime() - ms(e.fetchedAt)) / 1000);
+  const maxAge = Math.max(left, Math.ceil((p.retryMs + (p.oldMs ?? 0)) / 1000));
+  if (deps.spent) deps.spent.n++;
+  try {
+    await deps.cache.put(key, new Response(JSON.stringify(e), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${maxAge}` } }));
+  } catch (err) { skip(err); }
+}
 
-const ms = (iso: string) => (iso ? Date.parse(iso) : -Infinity);
-// An entry written before this module (another shape) counts as missing: one refetch, once.
-const read = async <T>(deps: Deps, key: string) => {
-  const e = await readCache<Entry<T>>(deps.cache, key);
-  return e && 'value' in e ? e : null;
-};
-const freshFor = <T>(p: Policy<T>, e: Entry<T>) => (typeof p.freshMs === 'function' ? p.freshMs(e.value!, e.fetchedAt) : p.freshMs);
-const isFresh = <T>(e: Entry<T>, p: Policy<T>, now: number) => e.value !== null && !e.failedAt && now - ms(e.fetchedAt) < freshFor(p, e);
+/** No need to ask: fresh, or it failed less than `retryMs` ago. */
+const settled = <T>(e: Entry<T>, p: Policy<T>, now: number) => (e.failedAt ? now - ms(e.failedAt) < p.retryMs : now - ms(e.fetchedAt) < p.freshMs);
+const loading = <T>(e: Entry<T> | null, now: number) => !!e && now - ms(e.loadingAt) < LOADING_MS;
+const usable = <T>(e: Entry<T> | null, p: Policy<T>, now: number): e is Entry<T> & { value: T } => !!e && e.value !== null && now - ms(e.fetchedAt) < p.keepS * 1000;
+const failedParts = <T>(value: T | null, p: Policy<T>) => (value === null ? Infinity : p.part?.(value).failed ?? 0);
+const result = <T>(e: Entry<T>, p: Policy<T>, now: number): Cached<T> =>
+  usable(e, p, now) ? { value: e.value, fetchedAt: e.fetchedAt, stale: !!e.stale } : { value: null, fetchedAt: '', stale: true };
 
 /**
- * The value under `key`: the cached copy while fresh, else `load(last)`. `load` gets the last good value (to fill
- * gaps in a partial answer) and returns null when it couldn't get one; an empty list is an answer, not a failure.
- * After a failure the last good copy (up to `keepS` old) comes back with stale: true, and `load` isn't called
- * again for `retryMs`. A copy just past fresh (`oldMs`) is returned at once and refreshed after the response, by one
- * visitor's request at a time (nearly: two in the same instant can both start). value is null only when there has
- * never been a good copy within `keepS`.
+ * The value under `key`: the cached copy while fresh, else `load(last, retry)`. `load` gets the last good value (to
+ * fill gaps in a partial answer) and whether the last load failed; it returns null when it got nothing at all (an
+ * empty list is an answer, not a failure). After a failure it isn't called again for `retryMs`.
+ * A copy just past fresh, or kept through a failure of the last few minutes, is returned at once and refreshed after
+ * the response. One with nothing to show for a failed part never is: that visitor waits for the retry.
  */
-export async function cached<T>(deps: Deps, key: string, policy: Policy<T>, load: (last: T | null) => Promise<T | null>): Promise<Cached<T>> {
-  const now = deps.now().getTime();
-  const e = await read<T>(deps, key);
-  if (e && isFresh(e, policy, now)) return { value: e.value, fetchedAt: e.fetchedAt, stale: false };
-  const kept = e && now - ms(e.fetchedAt) < policy.keepS * 1000 ? e.value : null;
-  if (e?.failedAt && now - ms(e.failedAt) < policy.retryMs) return { value: kept, fetchedAt: kept === null ? '' : e.fetchedAt, stale: true };
-  const left = (from: string) => policy.keepS - Math.floor((now - ms(from)) / 1000);
-  const refresh = () => reload(deps, key, policy, load, kept, e?.fetchedAt ?? '', left);
-  if (deps.waitUntil && e && kept !== null && now - ms(e.fetchedAt) < freshFor(policy, e) + (policy.oldMs ?? 0)) {
-    if (!e.refreshingAt || now - ms(e.refreshingAt) >= REFRESH_MS) {
-      deps.waitUntil((async () => {
-        await writeCache(deps.cache, key, { ...e, refreshingAt: new Date(now).toISOString() } satisfies Entry<T>, left(e.fetchedAt));
-        await refresh();
-      })().catch(skip));
+export async function cached<T>(deps: Deps, key: string, policy: Policy<T>, load: (last: T | null, retry: boolean) => Promise<T | null>): Promise<Cached<T>> {
+  let now = deps.now().getTime();
+  let e = await read<T>(deps, key);
+  if (e && settled(e, policy, now)) return result(e, policy, now);
+
+  const old = policy.oldMs ?? 0;
+  if (deps.waitUntil && usable(e, policy, now) && !policy.part?.(e.value).blank
+    && (now - ms(e.fetchedAt) < policy.freshMs + old || now - ms(e.failedAt) < policy.retryMs + old)) {
+    if (!loading(e, now)) deps.waitUntil(reload(deps, key, policy, load, e, true).catch(skip));
+    return result(e, policy, now);
+  }
+
+  const wait = policy.busy && loading(e, now);
+  if (wait) {
+    await new Promise((r) => setTimeout(r, Math.max(500, WAIT_MS - (now - ms(e!.loadingAt)))));
+    now = deps.now().getTime();
+    e = await read<T>(deps, key) ?? e;
+    if (settled(e!, policy, now)) return result(e!, policy, now);
+  }
+  return reload(deps, key, policy, load, e, !wait);
+}
+
+/** Load and store: the new value, or the last copy with a note of the failure. `e`: the entry this started from. */
+async function reload<T>(deps: Deps, key: string, policy: Policy<T>, load: (last: T | null, retry: boolean) => Promise<T | null>, e: Entry<T> | null, mark: boolean): Promise<Cached<T>> {
+  const now = deps.now().getTime(), at = new Date(now).toISOString();
+  const last = usable(e, policy, now) ? e : null;
+  if (policy.busy && mark) await write(deps, key, policy, { ...(e ?? { value: null, fetchedAt: '' }), loadingAt: at });
+  const value = await load(last?.value ?? null, !!e?.failedAt);
+  const part = value === null ? undefined : policy.part?.(value);
+  const failed = failedParts(value, policy);
+  let entry: Entry<T>;
+  if (value !== null) entry = { value, fetchedAt: part?.fetchedAt ?? at, ...(failed ? { failedAt: at } : {}) };
+  else entry = { value: last?.value ?? null, fetchedAt: last?.fetchedAt ?? '', failedAt: at, stale: true };
+  if (failed) {
+    // Another visitor's load may have done better meanwhile: a failure never replaces it.
+    const other = await read<T>(deps, key);
+    if (usable(other, policy, now) && !other.stale) {
+      const parts = failedParts(other.value, policy);
+      const changed = other.fetchedAt > (e?.fetchedAt ?? '') || parts < failedParts(e?.value ?? null, policy) || (!!e?.stale);
+      if (changed && parts <= failed) return result(other, policy, now);
     }
-    return { value: kept, fetchedAt: e.fetchedAt, stale: !!e.failedAt };
   }
-  return refresh();
+  await write(deps, key, policy, entry);
+  return result(entry, policy, now);
 }
 
-/** Load and store: the new value, or the kept copy with a note of the failure. */
-async function reload<T>(deps: Deps, key: string, policy: Policy<T>, load: (last: T | null) => Promise<T | null>, kept: T | null, keptAt: string, left: (from: string) => number): Promise<Cached<T>> {
+/** The cached copy under `key`, and whether it needs no asking again; null if none. Never loads. One cache read. */
+export async function peek<T>(deps: Deps, key: string, policy: Policy<T>): Promise<(Cached<T> & { value: T; settled: boolean }) | null> {
   const now = deps.now().getTime();
-  const value = await load(kept);
-  if (value !== null) {
-    const fetchedAt = new Date(now).toISOString();
-    await writeCache(deps.cache, key, { value, fetchedAt } satisfies Entry<T>, policy.keepS);
-    return { value, fetchedAt, stale: false };
-  }
-  const fetchedAt = kept === null ? '' : keptAt;
-  await writeCache(deps.cache, key, { value: kept, fetchedAt, failedAt: new Date(now).toISOString() } satisfies Entry<T>, Math.max(kept === null ? 0 : left(fetchedAt), Math.ceil(policy.retryMs / 1000)));
-  return { value: kept, fetchedAt, stale: true };
-}
-
-/** The cached copy under `key` and whether it's fresh, or null; never loads. One cache read. */
-export async function peek<T>(deps: Deps, key: string, policy: Policy<T>): Promise<{ value: T; fresh: boolean } | null> {
   const e = await read<T>(deps, key);
-  return e && e.value !== null ? { value: e.value, fresh: isFresh(e, policy, deps.now().getTime()) } : null;
+  return usable(e, policy, now) ? { value: e.value, fetchedAt: e.fetchedAt, stale: !!e.stale, settled: settled(e, policy, now) } : null;
 }

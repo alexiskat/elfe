@@ -102,7 +102,7 @@ export const providerOf = (v: Venue) => PROVIDERS.find((p) => p.venues.includes(
  * These providers' sessions for each date, and the venues whose data may be out of date: a provider's own say,
  * or its daily row over 48 h old. Their daily rows come in one database read.
  */
-export async function providerDays(dates: string[], deps: Deps, providers: Provider[] = PROVIDERS): Promise<Map<string, { slots: Slot[]; staleVenues: number[]; staleProviders: string[] }>> {
+export async function providerDays(dates: string[], deps: Deps, providers: Provider[] = PROVIDERS): Promise<Map<string, { slots: Slot[]; staleVenues: number[]; staleProviders: string[]; date: string; fetchedAt: string }>> {
   const rows = await readDaily(deps.db, providers.flatMap((p) => (p.daily ? [p.daily.row] : [])));
   const now = deps.now().getTime();
   const results = await Promise.all(providers.map(async (p) => {
@@ -111,16 +111,17 @@ export async function providerDays(dates: string[], deps: Deps, providers: Provi
     const old = !!p.daily && !!deps.db && (!row || now - Date.parse(row.fetchedAt) > STALE_MS);
     const vs = r.stale || old ? p.venues.map((s) => venueBySlug(s)!) : [];
     // at an Edinburgh Leisure venue only the provider is out of date, not the venue
-    return { slots: r.slots, staleVenues: vs.filter((v) => v.provider).map((v) => v.postId), staleProviders: vs.some((v) => !v.provider) ? [p.name] : [] };
+    return { slots: r.slots, fetchedAt: r.fetchedAt ?? row?.fetchedAt ?? '', staleVenues: vs.filter((v) => v.provider).map((v) => v.postId), staleProviders: vs.some((v) => !v.provider) ? [p.name] : [] };
   }));
   const staleVenues = results.flatMap((r) => r.staleVenues), staleProviders = results.flatMap((r) => r.staleProviders);
+  const fetchedAt = results.map((r) => r.fetchedAt).filter(Boolean).sort()[0] ?? ''; // the oldest
   // Weekly patterns don't know holidays: a venue whose hand-kept hours say it's shut that day has no sessions.
   // Not for hours with a label (Ratho's climbing, the slope's open practice): the rest of the venue may be open.
   const shut = (date: string) => new Set(HOURS.filter((h) => !h.label && !hoursOn(h, date).length).map((h) => venueBySlug(h.slug)!.postId));
   return new Map(dates.map((date) => {
     const closed = shut(date);
     const slots = results.flatMap((r) => r.slots).filter((s) => londonDate(new Date(s.start)) === date && !closed.has(s.venueId));
-    return [date, { slots, staleVenues, staleProviders }];
+    return [date, { date, fetchedAt, slots, staleVenues, staleProviders }];
   }));
 }
 

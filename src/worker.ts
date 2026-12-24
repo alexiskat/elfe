@@ -9,27 +9,33 @@ import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
 import { openRow } from './render/open';
 import { CRON_SOURCES, dailyAges, otherLessons, providerDays, providerOf, refreshDaily } from './providers';
-import { alertOn403, slack } from './slack';
+import { alertBlocked, slack } from './slack';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { MAIN_VENUES, venueById, venueBySlug } from './venues';
 import { fetchPlan, matchSlot, parseView, serverDayCount, WHATS, type View } from './view';
 import type { Env } from './types';
 
-export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps => ({
-  fetch: alertOn403((i, init) => fetch(i, init), env, ctx),
-  cache: caches.default,
-  now: () => new Date(),
-  venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched as their own day, only when golf is picked
-  db: env?.DB,
-  waitUntil: ctx && ((p) => ctx.waitUntil(p)),
-});
+/** What one request (or cron run) works with. Its background work is tracked, so the 403 alert can go last. */
+export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: () => Promise<void> } => {
+  const jobs: Promise<unknown>[] = [], blocked = new Set<string>(), spent = { n: 1 }; // 1: the page's database read, if any
+  return {
+    fetch: (i, init) => fetch(i, init),
+    cache: caches.default,
+    now: () => new Date(),
+    venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched as their own day, only when golf is picked
+    db: env?.DB,
+    waitUntil: ctx && ((p) => { jobs.push(p); ctx.waitUntil(p); }),
+    blocked, spent,
+    alerts: async () => { await Promise.allSettled(jobs); if (env) await alertBlocked(env, blocked, 50 - spent.n); },
+  };
+};
 
 /** Edinburgh Leisure's coaching classes plus other providers' courses (ski and snowboard, from the daily copy). */
 async function allLessons(deps: Deps): Promise<LessonsResult> {
   const [el, others] = await Promise.all([getLessons(deps), otherLessons(deps)]);
   if (!others.length) return el;
-  return { fetchedAt: el?.fetchedAt ?? deps.now().toISOString(), stale: el?.stale ?? true, lessons: sortLessons([...(el?.lessons ?? []), ...others]) };
+  return { fetchedAt: el?.fetchedAt ?? '', stale: el?.stale ?? true, lessons: sortLessons([...(el?.lessons ?? []), ...others]) };
 }
 
 const html = (body: string, status = 200) =>
@@ -86,10 +92,12 @@ export default {
   // Daily, 05:00 and 05:30 UTC (wrangler.jsonc): other providers' slow-changing data into D1, split by CRON_SOURCES.
   // Locally: wrangler dev --test-scheduled, then /__scheduled?cron=0+5+*+*+* and ?cron=30+5+*+*+*.
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(refreshDaily(makeDeps(env, ctx), CRON_SOURCES[event.cron]).then(async (r) => {
+    const deps = makeDeps(env, ctx);
+    ctx.waitUntil(refreshDaily(deps, CRON_SOURCES[event.cron]).then(async (r) => {
       console.log('elfe: daily refresh', event.cron, JSON.stringify(r));
       const failed = Object.keys(r).filter((k) => r[k] === 'failed');
       if (failed.length) await slack(env.SLACK_WEBHOOK_URL, `:warning: elfe daily refresh failed: ${failed.join(', ')} (cron \`${event.cron}\`). The site keeps the last good copy; it shows "may be out of date" after 48 h.`);
+      await deps.alerts();
     }));
   },
 
@@ -101,7 +109,9 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
-    const res = await route(req, env, ctx);
+    const deps = makeDeps(env, ctx);
+    const res = await route(req, env, ctx, deps);
+    ctx.waitUntil(deps.alerts());
     if (!/^\/(_|cal\/)/.test(pathname)) return withBeacon(res, env.CF_BEACON_TOKEN, pathname);
     const out = new Response(res.body, res); // machine endpoints: never in search results, whatever they answer
     out.headers.set('x-robots-tag', 'noindex');
@@ -109,11 +119,10 @@ export default {
   },
 };
 
-async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function route(req: Request, env: Env, ctx: ExecutionContext, deps: Deps): Promise<Response> {
     const url = new URL(req.url);
     if (url.hostname === 'www.elfe.cc') return Response.redirect(`https://elfe.cc${url.pathname}${url.search}`, 301); // one canonical host
     const { pathname, searchParams } = url;
-    const deps = makeDeps(env, ctx);
     const now = deps.now();
 
     if (pathname === '/_hit') {
@@ -174,7 +183,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (m) {
       const venue = venueById(+m[2]);
       // Edinburgh Leisure's ids are numbers; another id at its venue is a provider's (AquaDash)
-      const owner = venue && (venue.provider || !/^\d+$/.test(m[3])) ? providerOf(venue) : undefined; // ask only that provider: Eden Rock costs nothing, Oriam up to 5
+      const owner = venue && (venue.provider || !/^\d+$/.test(m[3])) ? providerOf(venue) : undefined; // ask only that provider: Eden Rock costs nothing, Oriam up to its cost
       if (!venue || !inHorizon(m[1], now) || (venue.provider && !owner)) return html(notFoundPage(), 404);
       const slots = owner ? (await providerDays([m[1]], deps, [owner])).get(m[1])!.slots : (await buildDay(m[1], deps, venue.postId)).slots;
       const slot = slots.find((s) => s.id === m![3] && s.venueId === venue.postId);

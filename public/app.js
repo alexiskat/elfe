@@ -173,24 +173,26 @@ const empty = () => {
   return d;
 };
 
+// One day after another: each can be 17 requests to Edinburgh Leisure, whose firewall blocks bursts. A newer view stops the rest.
 async function fillPending(t) {
-  await Promise.all($$('#results .day--pending').map(async (slot) => {
+  for (const slot of $$('#results .day--pending')) {
     try {
       const r = await fetch(slot.dataset.src);
       if (!r.ok) throw new Error(String(r.status));
       const html = await r.text();
       if (t !== token) return;
-      if (!html.trim()) return slot.remove();
+      if (!html.trim()) { slot.remove(); continue; }
       const section = parse(html);
       slot.replaceWith(section);
       upgradeHeads(section);
+      apply();
     } catch {
       if (t !== token) return;
       slot.classList.remove('day--pending');
       $$('.skeleton', slot).forEach((s) => s.remove());
       slot.insertAdjacentHTML('beforeend', '<p class="banner">Couldn’t load this day. <button type="button" class="link-details" data-retry>Try again</button></p>');
     }
-  }));
+  }
   if (t !== token) return;
   const n = $$('#results li.card').length;
   const count = $('[data-count]');

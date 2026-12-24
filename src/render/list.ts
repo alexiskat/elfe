@@ -95,11 +95,13 @@ export function staleBanner(days: DayData[]): Raw {
   return html`<p class="banner" role="status">Couldn't reach ${names.join(', ')}, so ${names.length === 1 ? 'its' : 'their'} times may be out of date.</p>`;
 }
 
-/** "Updated 4 min ago", from the oldest data on the page. */
+/** "Updated 4 min ago", from the oldest data on the page; '' when nothing on it has an age (nothing loaded, or hand-kept). */
 export function freshness(days: Pick<DayData, 'fetchedAt'>[], now: Date): string {
-  if (!days.length) return 'Updated just now';
-  const oldest = Math.min(...days.map((d) => Date.parse(d.fetchedAt)));
+  const at = days.map((d) => d.fetchedAt).filter(Boolean).map((t) => Date.parse(t));
+  if (!at.length) return '';
+  const oldest = Math.min(...at);
   const mins = Math.max(0, Math.floor((now.getTime() - oldest) / 60000));
+  if (mins >= 120) return `Updated ${Math.floor(mins / 60)} hours ago`;
   return mins === 0 ? 'Updated just now' : `Updated ${mins} min ago`;
 }
 

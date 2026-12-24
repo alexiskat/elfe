@@ -1,5 +1,6 @@
 import { it, expect, describe, vi, afterEach } from 'vitest';
-import { buildDay, buildDays, buildVenue, getJson, TIMEOUT_MS, type Deps } from '../src/data';
+import { buildDay, buildDays, buildVenue, type Deps } from '../src/data';
+import { askJson, TIMEOUT_MS } from '../src/upstream';
 import { GOLF_IDS } from '../src/venues';
 import dateFixture from './fixtures/date-rcp.json';
 import initialFixture from './fixtures/initial-rcp.json';
@@ -300,11 +301,11 @@ describe('buildDays for one venue on several dates', () => {
   });
 });
 
-describe('getJson logs why an upstream request failed', () => {
+describe('askJson logs why an upstream request failed', () => {
   const URL_ = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable/date?post_id=3261&date=2026-12-20';
   const logged = async (reply: Reply) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await getJson(makeDeps(reply).deps, URL_)).toBeNull();
+    expect(await askJson(makeDeps(reply).deps, URL_)).toBeNull();
     const lines = warn.mock.calls.map((c) => String(c[0]));
     warn.mockRestore();
     return lines;
@@ -318,14 +319,14 @@ describe('getJson logs why an upstream request failed', () => {
     vi.useFakeTimers();
     const hang: Reply = (_u, signal) => new Promise((_, reject) => signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const result = getJson(makeDeps(hang).deps, URL_);
+    const result = askJson(makeDeps(hang).deps, URL_);
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
     expect(await result).toBeNull();
     expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([`elfe: upstream failed: timed out after ${TIMEOUT_MS} ms: ${URL_}`]);
   });
   it('logs nothing when it works', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await getJson(makeDeps(okDay).deps, URL_)).not.toBeNull();
+    expect(await askJson(makeDeps(okDay).deps, URL_)).not.toBeNull();
     expect(warn).not.toHaveBeenCalled();
   });
 });
