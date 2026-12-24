@@ -273,7 +273,7 @@ describe('fetch plan with other providers', () => {
     expect(names('what=all&venue=alien-rock')).toEqual(['Alien Rock']);
   });
   it('leaves room for them in the subrequest budget', () => {
-    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(1); // (49 - 10) / 22: 10 = every provider's cost (4 + 5) + 1 daily read; 22 = 19 + AquaDash's 3
+    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(1); // (48 - 10) / 22: 10 = every provider's cost (4 + 5) + 1 daily read; 22 = 19 + AquaDash's 3
     expect(serverDayCount(v('what=snow&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(7);
   });
 });
@@ -485,7 +485,7 @@ describe('AquaDash (Roller)', () => {
     const { default: worker } = await import('../src/worker');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal('caches', { default: memCache() });
-    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => (String(u).includes('roller.app') ? new Response('', { status: 503 }) : new Response('{"slots":[]}'))));
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => (String(u).includes('roller.app') ? new Response('', { status: 503 }) : new Response(JSON.stringify({ slots: [], table: Array.from({ length: 8 }, (_, i) => ({ date: new Date(Date.UTC(2026, 11, 26 + i)).toISOString().slice(0, 10), slots: [] })) })))));
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;

@@ -174,7 +174,7 @@ it('www.elfe.cc redirects to elfe.cc, keeping path and query', async () => {
   expect(res.headers.get('location')).toBe('https://elfe.cc/weekend?what=gym');
 });
 
-it('GET /venues/{slug} renders that venue for the week, one call a day, within the budget', async () => {
+it('GET /venues/{slug} renders that venue for the week: one call for today, one for the rest', async () => {
   const f = vi.mocked(fetch);
   f.mockClear();
   const res = await get('/venues/royal-commonwealth-pool');
@@ -182,8 +182,8 @@ it('GET /venues/{slug} renders that venue for the week, one call a day, within t
   expect(res.headers.get('cache-control')).toBe('public, max-age=60');
   expect(await res.text()).toMatch(/<h1[^>]*>What&#39;s on this week at Royal Commonwealth Pool<\/h1>/);
   const el = f.mock.calls.filter((c) => !String(c[0]).includes('roller.app'));
-  expect(el.length).toBe(7);
-  expect(f.mock.calls.length).toBe(14); // and AquaDash's, one a day
+  expect(el.map((c) => String(c[0]).replace(/.*\/timetable\/(\w+).*/, '$1')).sort()).toEqual(['date', 'initial']);
+  expect(f.mock.calls.length).toBe(9); // and AquaDash's, one a day
   expect(el.every((c) => String(c[0]).includes('post_id=3272'))).toBe(true);
   expect((await get('/venues/royal-commonwealth-pool/swim')).status).toBe(200);
 });
