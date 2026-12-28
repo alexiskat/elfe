@@ -359,7 +359,7 @@ if (form) {
       if (e.key !== 'Enter') return;
       e.preventDefault(); // never submits the form; ticks the venue when only one is left
       const left = $$('label:not([hidden]) input', list);
-      if (input.value.trim() && left.length === 1) left[0].click();
+      if (input.value.trim() && left.length === 1 && !left[0].checked) left[0].click();
     });
     panel.addEventListener('toggle', () => { if (!panel.open && input.value) { input.value = ''; narrow(); } });
   }

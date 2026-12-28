@@ -161,6 +161,7 @@ describe('rows', () => {
     const opts = w.slice(w.indexOf('data-venue-label'), w.indexOf('</details>', w.indexOf('data-venue-label'))); // not the levels list
     const groups = [...opts.matchAll(/<p class="venue-area">([^<]+)<\/p>/g)].map((m) => m[1]);
     expect(groups.length).toBeGreaterThan(1);
+    expect(opts).toContain('data-venue-find hidden');
     expect(groups).not.toContain('Other'); // every centre in the fixture has an area
     expect(opts.indexOf('Portobello &amp; East')).toBeLessThan(opts.indexOf('value="tumbles-at-portobello"') >>> 0);
   });
