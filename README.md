@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://elfe.cc"><img src="public/og.png" alt="elfe: what's on at Edinburgh Leisure today, with live spaces and a link to book" width="720"></a>
+  <a href="https://elfe.cc"><img src="public/og.png" alt="elfe: what's on in Edinburgh today, with live spaces and a link to book" width="720"></a>
 </p>
 
 <h3 align="center">Every swim, class and gym session at Edinburgh Leisure, on one fast page.</h3>
