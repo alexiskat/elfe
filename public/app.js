@@ -1,6 +1,6 @@
 // elfe: progressive enhancement only. Every page works without this file
 // (the filters are a plain GET form; days beyond the server's budget have no-JS links).
-import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery, cutOff, railPill } from '/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest, findNames, savedQuery, cutOff, railPill } from '/core.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -294,7 +294,7 @@ if (form) {
 
   form.addEventListener('change', (e) => {
     const t = e.target;
-    if (t.id === 'qf') return; // the text filter narrows in place (input event), never refetches
+    if (t.type === 'search') return; // the text filter and Find a venue narrow in place (input event), never refetch
     if (t.type === 'checkbox' && t.checked && ['days', 'what', 'who'].includes(t.name)) hit('filter', `${t.name}:${t.value}`);
     schedule(t);
   });
@@ -336,6 +336,34 @@ if (form) {
     if (d) { d.open = false; $('summary', d).focus(); }
   });
 
+  // Find a venue: narrows the list in place. Ticked venues stay ticked while hidden; the button still counts them.
+  const find = $('[data-venue-find]', form);
+  if (find) {
+    const input = $('input', find), list = $('.venue-options', find.parentElement), panel = find.closest('details');
+    const narrow = () => {
+      const labels = $$('label', list), q = input.value.trim();
+      const { shown, close } = findNames(labels.map((l) => $('span', l).textContent), q);
+      labels.forEach((l, i) => { l.hidden = !shown[i]; });
+      // an area's heading goes when nothing under it shows; Near me sorts by distance, so then they all do
+      let head = null;
+      for (const el of list.children) {
+        if (el.matches('.venue-area')) { head = el; head.hidden = true; } else if (head && !el.hidden && !('sorted' in list.dataset)) head.hidden = false;
+      }
+      const n = shown.filter(Boolean).length;
+      $('.venue-find__status', find).textContent = !q ? '' : !n ? `No venue like “${q}”` : close ? `Closest to “${q}”` : `${n} ${n === 1 ? 'venue' : 'venues'}`;
+      list.scrollTop = 0;
+    };
+    find.hidden = false;
+    input.addEventListener('input', narrow);
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault(); // never submits the form; ticks the venue when only one is left
+      const left = $$('label:not([hidden]) input', list);
+      if (input.value.trim() && left.length === 1) left[0].click();
+    });
+    panel.addEventListener('toggle', () => { if (!panel.open && input.value) { input.value = ''; narrow(); } });
+  }
+
   // Near me: order venues by distance, show km, and pick the closest. The location is never stored or sent.
   const near = $('[data-near-me]', form);
   if (near && navigator.geolocation) {
@@ -354,6 +382,7 @@ if (form) {
           // a lessons centre without a position goes last, with no distance
           const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), only: i.dataset.only, d: i.dataset.lat ? km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) : Infinity }));
           for (const h of $$('.venue-area', form)) h.hidden = true; // sorted by distance now, not by area
+          near.parentElement.querySelector('.venue-options').dataset.sorted = '';
           rows.sort((a, b) => a.d - b.d).forEach(({ i, label, d }) => {
             let tag = $('.km', label);
             if (!tag) { tag = document.createElement('span'); tag.className = 'km'; label.append(tag); }
