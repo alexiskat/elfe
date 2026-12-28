@@ -383,6 +383,9 @@ if (form) {
           const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), only: i.dataset.only, d: i.dataset.lat ? km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) : Infinity }));
           for (const h of $$('.venue-area', form)) h.hidden = true; // sorted by distance now, not by area
           near.parentElement.querySelector('.venue-options').dataset.sorted = '';
+          const typed = $('[data-venue-find] input', form); // show every venue again: the closest may be one the search hid
+          typed.value = '';
+          typed.dispatchEvent(new Event('input'));
           rows.sort((a, b) => a.d - b.d).forEach(({ i, label, d }) => {
             let tag = $('.km', label);
             if (!tag) { tag = document.createElement('span'); tag.className = 'km'; label.append(tag); }
