@@ -10,7 +10,7 @@ import { londonDate } from '../time';
 import { byArea } from '../venues';
 import { layout } from './layout';
 import { busPills, freshness, periodOf, withPeriods } from './list';
-import { filterBar, timeDropdown, timeLabel } from './pages';
+import { filterBar, timeDropdown, timeLabel, venueFind } from './pages';
 
 export type LessonsResult = (LessonsData & { stale: boolean }) | null;
 
@@ -98,6 +98,7 @@ ${filterBar({ spaces: v.spaces, noun: 'classes', placeholder: 'Filter classes, v
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v, lessons)}</span>${raw(icons.chevron)}</summary>
   <div class="dropdown__panel">
     <button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
+    ${venueFind()}
     <div class="venue-options">${byArea(venueOptions(lessons), (x) => x.key).map(([area, xs]) => html`<p class="venue-area">${area}</p>${xs.map((x) => html`<label><input type="checkbox" name="venue" value="${x.key}"${x.lat !== null && x.lng !== null ? raw(` data-lat="${x.lat}" data-lng="${x.lng}"`) : ''}${on(v.venues.includes(x.key))}><span>${x.name}</span></label>`)}`)}</div>
   </div>
 </details>`] })}

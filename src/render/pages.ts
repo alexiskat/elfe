@@ -77,6 +77,14 @@ function hourSelect(name: 'from' | 'to', value: number | null): Raw {
   return html`<select name="${name}" id="f-${name}"><option value=""${sel(value === null)}>Any time</option>${HOURS.map((h) => html`<option value="${h}"${sel(value === h)}>${pad(h)}</option>`)}</select>`;
 }
 
+/** Type-to-find box above a venue list; forgives typos. Hidden until app.js wires it up. Shared with the lessons page. */
+export const venueFind = (): Raw => html`<div class="venue-find" data-venue-find hidden>
+  <label class="visually-hidden" for="vf">Find a venue</label>
+  ${raw(icons.search)}
+  <input id="vf" type="search" placeholder="Find a venue…" autocomplete="off" spellcheck="false" enterkeyhint="done">
+  <p class="venue-find__status" aria-live="polite"></p>
+</div>`;
+
 /** Time presets and from/until hours. Shared with the lessons page. */
 export const timeDropdown = (v: Pick<View, 'from' | 'to'>): Raw => html`<details class="dropdown">
   <summary class="chip">${raw(icons.clock)}<span data-time-label>${timeLabel(v)}</span>${raw(icons.chevron)}</summary>
@@ -124,6 +132,7 @@ ${filterBar({ spaces: v.spaces, noun: 'sessions', dropdowns: [timeDropdown(v), h
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v)}</span>${raw(icons.chevron)}</summary>
   <div class="dropdown__panel">
     <button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
+    ${venueFind()}
     <div class="venue-options">${byArea(venues, (x) => x.slug).map(([area, xs]) => html`<p class="venue-area">${area}</p>${xs.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${onlyFor(x) ? html` data-only="${onlyFor(x)!}"` : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}`)}</div>
   </div>
 </details>`] })}

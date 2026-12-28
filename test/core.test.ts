@@ -1,5 +1,6 @@
 import { it, expect, describe } from 'vitest';
-import { readSort, sortQuery, matchesText, compareBy, nearest, savedQuery, cutOff, railPill } from '../public/core.js';
+import { readSort, sortQuery, matchesText, compareBy, nearest, findNames, savedQuery, cutOff, railPill } from '../public/core.js';
+import { venues } from '../src/venues';
 import { parseView } from '../src/view';
 
 const card = (o: Record<string, string> = {}) => ({
@@ -60,6 +61,27 @@ describe('compareBy', () => {
     expect(order('venue', 'asc')).toEqual(['Alpha', 'Drop', 'Bravo']);
     expect(order('spaces', 'desc')).toEqual(['Drop', 'Alpha', 'Bravo']); // drop in = unlimited
     expect(order('spaces', 'asc')).toEqual(['Bravo', 'Alpha', 'Drop']);
+  });
+});
+
+describe('findNames (Find a venue)', () => {
+  const names = venues.map((v) => v.name);
+  const find = (q: string) => { const r = findNames(names, q); return { close: r.close, found: names.filter((_, i) => r.shown[i]) }; };
+  it('finds names by any part, in any order, without punctuation', () => {
+    expect(find('pool common')).toEqual({ close: false, found: ['Royal Commonwealth Pool'] });
+    expect(find('kings')).toEqual({ close: false, found: ["King's Theatre"] });
+    expect(find('eica')).toEqual({ close: false, found: ['E.I.C.A. Ratho'] });
+    expect(find('golf').found).toHaveLength(6);
+    expect(find('  ').found).toHaveLength(names.length);
+  });
+  it('forgives typos, even half-way through a word', () => {
+    for (const [typed, name] of [['comonwelth', 'Royal Commonwealth Pool'], ['glenogel', 'Glenogle Swim Centre'], ['portobelo swim', 'Portobello Swim Centre'], ['flimhouse', 'Filmhouse'], ['travrse', 'Traverse Theatre'], ['warendr', 'Warrender Swim Centre'], ['domnion', 'Dominion Cinema']])
+      expect(find(typed), typed).toEqual({ close: true, found: [name] });
+  });
+  it('never guesses when a name is spelled that way, or from a few letters', () => {
+    expect(find('leith')).toEqual({ close: false, found: ['Leith Victoria Swim Centre'] });
+    expect(find('xqz')).toEqual({ close: false, found: [] });
+    expect(find('bowling alley')).toEqual({ close: false, found: [] });
   });
 });
 

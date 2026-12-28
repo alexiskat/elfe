@@ -176,6 +176,7 @@ describe('filters', () => {
   it('venues are checkboxes with coordinates for Near me', () => {
     expect(home).toMatch(/<input type="checkbox" name="venue" value="royal-commonwealth-pool" data-lat="[-\d.]+" data-lng="[-\d.]+">/);
     expect(home).toContain('data-near-me hidden');
+    expect(home).toMatch(/data-venue-find hidden>[\s\S]*<input id="vf" type="search"/); // no name: never in the URL
   });
 });
 

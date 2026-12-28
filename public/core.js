@@ -43,6 +43,33 @@ export function matchesText(c, q) {
   return [c.title, c.venueName, c.room, c.tag ?? '', c.sub ?? '', c.provider ?? ''].some((x) => fold(x).includes(t));
 }
 
+/** Fewest typos (a wrong, missing, extra or swapped letter) between `q` and the start of `word`: "comonw" is 1 from "commonwealth". */
+function typos(q, word) {
+  let before = [], row = Array.from({ length: word.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= q.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= word.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (q[i - 1] === word[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && q[i - 1] === word[j - 2] && q[i - 2] === word[j - 1]) next[j] = Math.min(next[j], before[j - 2] + 1);
+    }
+    [before, row] = [row, next];
+  }
+  return Math.min(...row);
+}
+
+/**
+ * Find a venue: which `names` fit the typed text, every typed word in any order. Names spelled that way win; only when
+ * there are none, `close` ones: 1 typo in a word of 4 to 6 letters, 2 in a longer one, none in a shorter one.
+ */
+export function findNames(names, q) {
+  const typed = fold(q).split(' ').filter(Boolean);
+  const exact = names.map((n) => typed.every((t) => fold(n).includes(t)));
+  if (exact.includes(true)) return { shown: exact, close: false };
+  const near = (t, w) => typos(t, w) <= (t.length < 4 ? 0 : t.length < 7 ? 1 : 2);
+  const shown = names.map((n) => typed.every((t) => fold(n).split(' ').some((w) => near(t, w))));
+  return { shown, close: shown.includes(true) };
+}
+
 // Drop in (spaces -1) has no limit, so it counts as the most space.
 const spaces = (c) => (+c.spaces < 0 ? Infinity : +c.spaces);
 const KEYS = {
