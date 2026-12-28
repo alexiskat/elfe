@@ -184,7 +184,7 @@ describe('results head', () => {
     const home = page();
     expect(home).toMatch(/<h1[^>]*>Swimming today<\/h1>/);
     // the front page's link preview covers the whole site, not its default Swim filter
-    expect(home).toContain('<title>What&#39;s on in Edinburgh today: swimming, classes, gym, climbing, skiing and golf | elfe</title>');
+    expect(home).toContain('<title>What&#39;s on in Edinburgh today: swimming, classes, gym, climbing, golf, theatre and film | elfe</title>');
     expect(home).not.toMatch(/Unofficial/i);
     expect(home).toContain('<link rel="canonical" href="https://elfe.cc/">');
     expect(home).toContain('<html lang="en-GB" data-theme="dark">');
@@ -263,7 +263,7 @@ describe('page shell', () => {
   });
   it('search box with an icon, and the low-key disclaimer', () => {
     expect(page()).toMatch(/<div class="quickfilter" hidden>[\s\S]*<svg[\s\S]*<input id="qf" type="search"/);
-    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls and clubs it lists.");
+    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls, clubs, theatres and cinemas it lists.");
   });
 });
 
@@ -339,8 +339,8 @@ describe('venues index', () => {
   const p = venuesIndexPage();
   it('links every venue, leisure and golf in their own groups, with address and postcode', () => {
     expect(count(p, 'href="/venues/')).toBe(venues.length);
-    expect(venues.length).toBe(32); // 23 Edinburgh Leisure + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds
-    expect(p).toMatch(/<h2[^>]*>Climbing, skiing and other sports<\/h2>[\s\S]*Alien Rock[\s\S]*Oriam[\s\S]*Goldenacre/);
+    expect(venues.length).toBe(38); // 23 Edinburgh Leisure + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds + 4 theatres + 2 cinemas
+    expect(p).toMatch(/<h2[^>]*>Climbing, skiing and other sports<\/h2>[\s\S]*Alien Rock[\s\S]*Oriam[\s\S]*Goldenacre[\s\S]*Theatres and cinemas<\/h2>[\s\S]*Festival Theatre[\s\S]*Dominion/);
     expect(p).toMatch(/<h1[^>]*>Venues<\/h1>/);
     expect(p).toMatch(/<h2[^>]*>[^<]*<\/h2>[\s\S]*Royal Commonwealth Pool[\s\S]*<h2[^>]*>Golf courses<\/h2>[\s\S]*Braid Hills Golf Course/);
     expect(p).toContain('Dalkeith Road, EH16 5BB');
@@ -377,8 +377,9 @@ describe('data sources page', () => {
 
 it('marks golf courses in the venue picker (Near me skips them unless Golf is on)', () => {
   const h = page('/');
-  expect(h).toMatch(/value="braid-hills-golf-course"[^>]*data-golf/);
-  expect(h).not.toMatch(/value="royal-commonwealth-pool"[^>]*data-golf/);
+  expect(h).toMatch(/value="braid-hills-golf-course"[^>]*data-only="golf"/);
+  expect(h).toMatch(/value="filmhouse"[^>]*data-only="film"/);
+  expect(h).not.toMatch(/value="royal-commonwealth-pool"[^>]*data-only/);
 });
 
 it('a single-day page still has a day h2 (hidden) so headings go h1 → h2 → h3', () => {

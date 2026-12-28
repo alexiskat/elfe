@@ -1,0 +1,205 @@
+// Daily: this week's theatre performances and film showings, one D1 `daily` row per provider (src/providers/stage.ts).
+// Run: node scripts/stage.ts stage.sql   (CI: .github/workflows/stage.yml, which then loads the file into D1)
+// Requests are 3 s apart per site (~6 min in all). A site that fails gets no row, so its last good copy stays.
+// Reads only pages their robots.txt allows: never the cinemas' /graphql or /checkout, nor Spektrix (Disallow: /).
+// Facts only: no descriptions, images or names of cast and staff.
+import type { Show, Showing } from '../src/providers/stage';
+
+const UA = { 'user-agent': 'elfe.cc stage and screen listings (timetable viewer)' };
+const DAYS = 9; // the site shows 7; two more in case the next run fails
+
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', pound: '£', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', eacute: 'é' };
+const point = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
+/** HTML → plain text: tags out, entities decoded, spaces collapsed. */
+export const text = (s: string) => s.replace(/<[^>]*>/g, ' ')
+  .replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (m, h, d, n) => (h ? point(parseInt(h, 16)) : d ? point(+d) : NAMED[n.toLowerCase()] ?? m)).replace(/\s+/g, ' ').trim();
+
+const london = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/London', dateStyle: 'short', timeStyle: 'short' }); // "2026-12-28 15:30"
+/** The London dates to keep, first and last. */
+export function dateRange(now: Date): [string, string] {
+  const from = london.format(now).slice(0, 10);
+  return [from, new Date(Date.parse(from) + (DAYS - 1) * 86_400_000).toISOString().slice(0, 10)];
+}
+type Range = [string, string];
+const inRange = (local: string, [from, to]: Range) => local.slice(0, 10) >= from && local.slice(0, 10) <= to;
+
+/** "Approx. 2 hours 10 minutes (including interval)" → 130. "90 mins plus interval" → undefined: the end isn't known. */
+export function minutes(s: string): number | undefined {
+  if (/plus/i.test(s)) return undefined;
+  const h = s.match(/(\d+)\s*h(?:ou)?rs?\b/i), m = s.match(/(\d+)\s*min/i);
+  const n = (h ? +h[1] * 60 : 0) + (m && (!h || m.index! < (s.indexOf('(') + 1 || Infinity)) ? +m[1] : 0);
+  return n > 0 && n < 600 ? n : undefined;
+}
+/** "STRICTLY 14+ Do not admit…" → "14+". */
+export const ageOf = (s: string): string | undefined => s.match(/\b\d{1,2}\+/)?.[0] ?? (/\ball ages\b/i.test(s) ? 'All ages' : undefined);
+/** Every £ amount in a text → "£15", or "£15–£40". */
+export function prices(s: string): string | undefined {
+  const ps = [...s.matchAll(/£\s?(\d+(?:\.\d\d)?)/g)].map((m) => +m[1]).sort((a, b) => a - b);
+  const gbp = (n: number) => `£${Number.isInteger(n) ? n : n.toFixed(2)}`;
+  return !ps.length ? undefined : ps[0] === ps.at(-1) ? gbp(ps[0]) : `${gbp(ps[0])}–${gbp(ps.at(-1)!)}`;
+}
+/** "7:30pm", "2pm", "19.30" → "19:30". */
+export function clock(s: string): string | undefined {
+  const m = s.trim().match(/^(\d{1,2})(?:[:.](\d\d))?\s*([ap]m)?$/i);
+  if (!m || (!m[2] && !m[3])) return undefined;
+  const h = m[3] ? (+m[1] % 12) + (/pm/i.test(m[3]) ? 12 : 0) : +m[1];
+  return h < 24 && +(m[2] ?? 0) < 60 ? `${String(h).padStart(2, '0')}:${m[2] ?? '00'}` : undefined;
+}
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** "Mon 4 Jan" → the first such date from `from` on, "2027-01-04". */
+export function datedFrom(s: string, from: string): string | undefined {
+  const m = s.match(/(\d{1,2})\s+([a-z]{3})/i), mon = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1;
+  if (!m || mon < 0) return undefined;
+  const md = `${String(mon + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`, y = +from.slice(0, 4);
+  return `${md >= from.slice(5) ? y : y + 1}-${md}`;
+}
+
+// ---- Filmhouse and Dominion (INDY Systems): each film page lists its showings as schema.org data.
+const nodes = (x: any): any[] => (Array.isArray(x) ? x.flatMap(nodes) : x && typeof x === 'object' ? [x, ...nodes(x['@graph'])] : []);
+
+/** One film page → the film and its showings in range; null if it has none. */
+export function parseFilm(html: string, url: string, venue: string, range: Range): Show | null {
+  const all = [...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)].flatMap((m) => { try { return nodes(JSON.parse(m[1])); } catch { return []; } });
+  const film = all.find((n) => n['@type'] === 'Movie' && n.name);
+  const booking = `${new URL(url).origin}/checkout/showing/`;
+  const times = all.filter((n) => n['@type'] === 'ScreeningEvent').flatMap((n): Showing[] => {
+    const start = Date.parse(n.startDate), id = String(n.url).match(/\/(\d+)\/?$/)?.[1];
+    if (Number.isNaN(start) || !id || !String(n.url).startsWith(booking)) return [];
+    const local = london.format(start), mins = Math.round((Date.parse(n.endDate) - start) / 60_000), stock = String(n.offers?.availability);
+    if (!inRange(local, range)) return [];
+    return [{ id, start: local, ...(mins > 0 && mins < 600 ? { mins } : {}), book: n.url, ...(/SoldOut/.test(stock) ? { badge: 'Sold out' as const } : /LimitedAvailability/.test(stock) ? { badge: 'Few left' as const } : {}) }];
+  });
+  if (!film || !times.length) return null;
+  const age = text(String(film.contentRating ?? '')), pt = String(film.duration).match(/^PT(?:(\d+)H)?(?:(\d+)M)?$/);
+  const length = pt ? +(pt[1] ?? 0) * 60 + +(pt[2] ?? 0) : 0, genre = text(String(film.genre ?? ''));
+  return {
+    title: text(film.name), venue, details: url, ...(age === 'U' ? { kids: true as const } : {}), ...(age && age !== 'TBC' && age.length <= 8 ? { age } : {}),
+    ...(genre ? { genre } : {}), ...(length ? { length } : {}), times,
+  };
+}
+
+// ---- Capital Theatres: whats-on.json (their own listing's data) says what's on when; each show's page adds price, length, age, sold out.
+export interface CapitalItem { id: string; type: string; venue: string[]; genre: string[]; instances: { date: string; booking_url: string; iframe_id: string }[] }
+const CAPITAL_BOOK = 'https://www.capitaltheatres.com/book-online/';
+
+export function parseCapital(item: CapitalItem, html: string, url: string, range: Range): Show {
+  const title = text([...html.matchAll(/<h1(?![^>]*dialogTitle)[^>]*>([\s\S]*?)<\/h1>/g)][0]?.[1] ?? '');
+  if (!title) throw new Error(`${url}: no title, did the page change?`);
+  const facts = new Map([...html.matchAll(/<dt[^>]*>((?:(?!<dt)[\s\S])*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => [text(m[1]).toLowerCase(), text(m[2])]));
+  const rows = html.split('event-instance__time-list--item').slice(1);
+  if (!rows.length) throw new Error(`${url}: no performances, did the page change?`);
+  const length = minutes(facts.get('running time') ?? ''), age = ageOf(facts.get('age suitability') ?? '');
+  const times = item.instances.filter((i) => inRange(i.date, range) && i.booking_url.startsWith(CAPITAL_BOOK)).map((i): Showing => {
+    const row = rows.find((r) => r.includes(`/book-online/${i.iframe_id}/`)) ?? '';
+    const price = prices(text(row.match(/event-instance__price">([\s\S]*?)<\/p>/)?.[1] ?? '')), status = row.match(/\bstatus="([^"]*)"/)?.[1];
+    return {
+      id: i.iframe_id, start: i.date.slice(0, 16), ...(length ? { mins: length } : {}), book: i.booking_url, ...(price ? { price } : {}),
+      ...(status === 'sold-out' ? { badge: 'Sold out' as const } : status === 'last-few' || status === 'limited' ? { badge: 'Few left' as const } : {}),
+    };
+  });
+  const genre = item.genre[0]?.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  return { title, venue: item.venue[0], details: url, ...(item.genre.includes('family') ? { kids: true as const } : {}), ...(age ? { age } : {}), ...(genre ? { genre } : {}), ...(length ? { length } : {}), times };
+}
+
+// ---- Traverse: the What's On pages list events by first date; each event's page has its times.
+export const parseTraverseList = (html: string) =>
+  [...html.matchAll(/<a href="(https:\/\/www\.traverse\.co\.uk\/whats-on\/[a-z0-9-]+)" class="c-event"([\s\S]*?)<\/a>/g)].flatMap((m) => {
+    const ds = [...m[2].matchAll(/datetime="(\d{4}-\d\d-\d\d)/g)].map((d) => d[1]);
+    return ds.length ? [{ url: m[1], from: ds[0], to: ds.at(-1)! }] : [];
+  });
+
+/** One event page → its performances in range; null when it isn't at the Traverse (touring, online). */
+export function parseTraverse(html: string, url: string, range: Range): Show | null {
+  const title = text(html.match(/c-page-header__title-text">([\s\S]*?)<\/span>/)?.[1] ?? '');
+  const facts = new Map([...html.matchAll(/c-metadata__key">([\s\S]*?)<\/span>\s*<span class="c-metadata__value">([\s\S]*?)<\/span>/g)].map((m) => [text(m[1]).toLowerCase(), text(m[2])]));
+  const rows = html.split('class="c-instance"').slice(1);
+  if (!title || !rows.length) throw new Error(`${url}: no title or performances, did the page change?`);
+  const room = facts.get('venue') ?? '';
+  if (!/traverse/i.test(room)) return null;
+  const length = minutes(facts.get('duration') ?? ''), age = ageOf(facts.get('age guide') ?? ''), price = prices(facts.get('price') ?? '');
+  const times = rows.flatMap((r): Showing[] => {
+    const date = datedFrom(text(r.match(/c-instance__date[^>]*>([\s\S]*?)<\/h3>/)?.[1] ?? ''), range[0]);
+    const at = clock(text(r.match(/c-instance__time[^>]*>([\s\S]*?)<\/time>/)?.[1] ?? '')), id = r.match(/traverse\.co\.uk\/book\?id=(\d+)/)?.[1];
+    if (!date || !at || !id || !inRange(date, range)) return [];
+    return [{ id, start: `${date} ${at}`, ...(length ? { mins: length } : {}), book: `https://www.traverse.co.uk/book?id=${id}`, ...(price ? { price } : {}), room }];
+  });
+  const kids = [...html.matchAll(/c-tag--keyword">([^<]*)</g)].some((m) => /famil|child|kids/i.test(m[1]));
+  return times.length ? { title, venue: 'traverse-theatre', details: url, ...(kids ? { kids: true as const } : {}), ...(age ? { age } : {}), ...(length ? { length } : {}), times } : null;
+}
+
+type Get = (url: string) => Promise<string | null>; // null: 404, the page is gone
+const must = async (get: Get, url: string) => { const s = await get(url); if (s === null) throw new Error(`${url}: not found, did it move?`); return s; };
+
+const films = (origin: string, venue: string) => async (get: Get, range: Range): Promise<Show[]> => {
+  const urls = [...(await must(get, `${origin}/sitemap.xml`)).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).filter((u) => u.startsWith(`${origin}/movie/`));
+  const out: Show[] = [];
+  for (const u of urls) { const page = await get(u); const s = page && parseFilm(page, u, venue, range); if (s) out.push(s); }
+  if (!out.length) throw new Error(`${origin}: no showings on ${urls.length} film pages, did they change?`); // a cinema always has some
+  return out;
+};
+
+export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[]>> = {
+  filmhouse: films('https://www.filmhouse.org.uk', 'filmhouse'),
+  dominion: films('https://www.dominioncinema.co.uk', 'dominion-cinema'),
+  capital: async (get, range) => {
+    const items: CapitalItem[] = JSON.parse(await must(get, 'https://www.capitaltheatres.com/wp-content/uploads/whats-on.json'));
+    const events = items.filter((i) => i.type === 'event');
+    if (!events.length) throw new Error('Capital Theatres: no events listed, did the file change?');
+    const out: Show[] = []; // may be empty: theatres go dark for a week
+    for (const i of events.filter((e) => e.venue.length && e.instances.some((x) => inRange(x.date, range)))) {
+      const url = `https://www.capitaltheatres.com/shows/${i.id}/`, page = await get(url);
+      if (page) out.push(parseCapital(i, page, url, range));
+    }
+    return out;
+  },
+  traverse: async (get, range) => {
+    const out: Show[] = [];
+    for (let n = 1; n <= 5; n++) {
+      const html = await must(get, `https://www.traverse.co.uk/whats-on${n > 1 ? `/page-${n}` : ''}`), list = parseTraverseList(html);
+      if (!list.length) throw new Error(`Traverse: no events on page ${n}, did it change?`);
+      for (const e of list.filter((x) => x.from <= range[1] && x.to >= range[0])) { const page = await get(e.url); const s = page && parseTraverse(page, e.url, range); if (s) out.push(s); }
+      if (list.at(-1)!.from > range[1] || !html.includes(`/whats-on/page-${n + 1}"`)) break;
+    }
+    return out;
+  },
+};
+
+/** The statement that stores a provider's row, as the Worker's own cron does (src/providers/index.ts). */
+export function rowSql(row: string, shows: Show[], at: Date): string {
+  const q = (s: string) => `'${s.replace(/'/g, "''")}'`; // SQLite's only escape inside a string
+  const sql = `INSERT INTO daily (name, fetched_at, body) VALUES (${q(row)}, ${q(at.toISOString())}, ${q(JSON.stringify(shows))}) ON CONFLICT (name) DO UPDATE SET fetched_at = excluded.fetched_at, body = excluded.body;`;
+  if (new TextEncoder().encode(sql).length > 100_000) throw new Error(`${row}: over D1's 100 KB per statement`);
+  return sql;
+}
+
+if ((import.meta as { main?: boolean }).main) {
+  // shortcut: getBuiltinModule, not `import 'node:fs'`, because tsc type-checks this file with Workers types only
+  const proc = (globalThis as unknown as { process: { argv: string[]; exitCode?: number; getBuiltinModule(m: string): { writeFileSync(p: string, d: string): void } } }).process;
+  const file = proc.argv[2];
+  if (!file) throw new Error('usage: node scripts/stage.ts <out.sql>');
+  const once = async (url: string) => {
+    await new Promise((r) => setTimeout(r, 3_000));
+    return fetch(url, { headers: UA, signal: AbortSignal.timeout(30_000) }).catch((e: Error) => e);
+  };
+  const get: Get = async (url) => {
+    let res = await once(url);
+    if (res instanceof Error || res.status >= 500) res = await once(url); // one more try; never after a 403, which means stop
+    if (res instanceof Error) throw new Error(`${url}: ${res.message}`);
+    if (res.status === 404 || res.status === 410) return null;
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    return res.text();
+  };
+  const now = new Date(), range = dateRange(now);
+  const sql = await Promise.all(Object.entries(SITES).map(async ([row, read]) => {
+    try {
+      const shows = await read(get, range);
+      console.log(`ok   ${row}: ${shows.length} shows, ${shows.reduce((n, s) => n + s.times.length, 0)} times, ${range.join(' to ')}`);
+      return rowSql(row, shows, now);
+    } catch (e) {
+      console.log(`FAIL ${row}: ${(e as Error).message}`);
+      proc.exitCode = 1; // the others are still written
+      return '';
+    }
+  }));
+  if (sql.some(Boolean)) proc.getBuiltinModule('node:fs').writeFileSync(file, sql.filter(Boolean).join('\n') + '\n');
+}

@@ -106,5 +106,77 @@
   "lng": -3.203267,
   "url": "https://touch.scot/edinburgh/",
   "provider": "George Heriot's School"
+ },
+ {
+  "postId": 900010,
+  "code": "FST",
+  "name": "Festival Theatre",
+  "slug": "festival-theatre",
+  "address": "13-29 Nicolson Street",
+  "postcode": "EH8 9FT",
+  "lat": 55.94656,
+  "lng": -3.186499,
+  "url": "https://www.capitaltheatres.com/our-venues/festival-theatre/",
+  "provider": "Capital Theatres"
+ },
+ {
+  "postId": 900011,
+  "code": "KNG",
+  "name": "King's Theatre",
+  "slug": "kings-theatre",
+  "address": "2 Leven Street",
+  "postcode": "EH3 9LQ",
+  "lat": 55.941941,
+  "lng": -3.202793,
+  "url": "https://www.capitaltheatres.com/our-venues/kings-theatre/",
+  "provider": "Capital Theatres"
+ },
+ {
+  "postId": 900012,
+  "code": "STU",
+  "name": "Studio Theatre",
+  "slug": "studio-theatre",
+  "address": "22 Potterrow",
+  "postcode": "EH8 9BL",
+  "lat": 55.946375,
+  "lng": -3.187177,
+  "url": "https://www.capitaltheatres.com/our-venues/studio-theatre/",
+  "provider": "Capital Theatres"
+ },
+ {
+  "postId": 900013,
+  "code": "TRV",
+  "name": "Traverse Theatre",
+  "slug": "traverse-theatre",
+  "address": "10 Cambridge Street",
+  "postcode": "EH1 2ED",
+  "lat": 55.947651,
+  "lng": -3.204784,
+  "url": "https://www.traverse.co.uk/",
+  "provider": "Traverse Theatre"
+ },
+ {
+  "postId": 900014,
+  "code": "FLM",
+  "name": "Filmhouse",
+  "slug": "filmhouse",
+  "address": "88 Lothian Road",
+  "postcode": "EH3 9BZ",
+  "lat": 55.946456,
+  "lng": -3.20616,
+  "url": "https://www.filmhouse.org.uk/",
+  "provider": "Filmhouse"
+ },
+ {
+  "postId": 900015,
+  "code": "DOM",
+  "name": "Dominion Cinema",
+  "slug": "dominion-cinema",
+  "address": "18 Newbattle Terrace",
+  "postcode": "EH10 4RT",
+  "lat": 55.930619,
+  "lng": -3.208722,
+  "url": "https://www.dominioncinema.co.uk/",
+  "provider": "Dominion Cinema"
  }
 ]

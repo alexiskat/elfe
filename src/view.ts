@@ -3,7 +3,7 @@
 import { CHIP_CATS, isChip, NOT_IN_ALL, WHATS, type What } from './activities';
 import { elCost, type ElPlan } from './data';
 import { londonMinutes, weekDays, windowDates } from './time';
-import { providersCost, providersDayCost, providersFor } from './providers';
+import { providersCost, providersDayCost, providersFor, onlyFor } from './providers';
 import type { Provider } from './providers/provider';
 import { venueBySlug, venues } from './venues';
 import type { Slot, Venue, WindowName } from './types';
@@ -11,7 +11,7 @@ import type { Slot, Venue, WindowName } from './types';
 export { WHATS, type What };
 export interface View {
   days: string[];      // YYYY-MM-DD, in date order, within the next 7 days
-  what: What[];        // empty = every activity except those left out of All (golf)
+  what: What[];        // empty = every activity except those left out of All (golf, theatre, film)
   kids: boolean;       // only sessions for kids (AND with what)
   from: number | null; // hour, inclusive
   to: number | null;   // hour, exclusive
@@ -32,11 +32,12 @@ export function parseView(pathname: string, q: URLSearchParams, now: Date): View
   const week = weekDays(now);
   let chip: string | undefined;
   if (parts[0] === 'venues') {
-    // /venues/{slug}[/{chip}]: that venue, the whole week (golf courses only have tee times)
+    // /venues/{slug}[/{chip}]: that venue, the whole week (golf courses, theatres and cinemas: their one Activity)
     const venue = venueBySlug(parts[1] ?? '');
     if (!venue || parts.length > 3) return null;
     v.days = week.map((d) => d.date);
-    v.what = venue.golf ? ['golf'] : [];
+    const only = onlyFor(venue);
+    v.what = only ? [only] : [];
     v.venues = [venue];
     chip = parts[2];
   } else if (parts.length) {

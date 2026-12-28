@@ -12,7 +12,7 @@ describe('Activity catalogue', () => {
     expect(new Set(ACTIVITIES.map((a) => a.category)).size).toBe(ACTIVITIES.length);
     expect(WHATS).not.toContain('kids');
     expect(CHIP_CATS.kids).toBe('kids-family');
-    expect([...NOT_IN_ALL]).toEqual(['golf']);
+    expect([...NOT_IN_ALL]).toEqual(['golf', 'theatre', 'film']);
   });
   it('has a colour in both themes and a .kind rule in app.css for each Activity', () => {
     for (const { id } of ACTIVITIES) {
