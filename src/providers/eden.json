@@ -54,6 +54,16 @@
   "kids": false
  },
  {
+  "slug": "parent-toddler-class-3-4-years",
+  "title": "Parent & Toddler class (3-4 years)",
+  "day": 3,
+  "start": "11:00",
+  "end": "12:00",
+  "from": "2024-05-01",
+  "until": "2027-02-10",
+  "kids": true
+ },
+ {
   "slug": "pre-nicas-drop-in-class",
   "title": "Pre-NICAS Drop-in Class",
   "day": 6,
