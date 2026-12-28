@@ -4,10 +4,11 @@
 //   Oriam's classes (oriam.ts), AquaDash at the Royal Commonwealth Pool (aquadash.ts)
 // - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
 //   Alien Rock's events (bookwhen.ts)
+// - a page per show, more than the Worker may fetch: a daily GitHub job writes the row (stage.ts): theatres and cinemas
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
 // - opening hours only, hand-kept: hours.ts
 // - weekly team sessions published only as a web page, hand-kept: teams.ts
-import type { What } from '../activities';
+import { CHIP_CATS, NOT_IN_ALL, type What } from '../activities';
 import type { Lesson } from '../coaching';
 import type { Deps } from '../data';
 import { londonDate } from '../time';
@@ -21,16 +22,19 @@ import { HOURS, hoursOn } from './hours';
 import { ORIAM } from './oriam';
 import type { DailyRefresh, Provider } from './provider';
 import { SNOW, SNOW_COURSES, upcomingCourses } from './snow';
+import { STAGE } from './stage';
 import { TEAM_SPORTS } from './teams';
 
 /** Every registered provider, in the order their out-of-date venues are listed. */
-export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EDEN, TEAM_SPORTS];
+export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EDEN, TEAM_SPORTS, ...STAGE];
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read
 
 /** What the daily cron refreshes: registered providers' rows, and ski courses for /lessons. */
-const JOBS: DailyRefresh<unknown>[] = [...PROVIDERS.flatMap((p) => (p.daily ? [p.daily] : [])), SNOW_COURSES];
+const JOBS: DailyRefresh<unknown>[] = [...PROVIDERS.flatMap((p) => (p.daily && 'refresh' in p.daily ? [p.daily] : [])), SNOW_COURSES];
+/** Every stored row: the cron's, then the GitHub job's. */
+const ROWS = [...JOBS.map((j) => j.row), ...PROVIDERS.flatMap((p) => (p.daily && !('refresh' in p.daily) ? [p.daily.row] : []))];
 
 interface Daily { fetchedAt: string; body: unknown }
 
@@ -82,12 +86,14 @@ export async function refreshDaily(deps: Deps, only: string[] = JOBS.map((j) => 
 export async function dailyAges(db: D1Database): Promise<Record<string, string | null>> {
   const { results } = await db.prepare('SELECT name, fetched_at FROM daily').all<{ name: string; fetched_at: string }>();
   const at = new Map(results.map((r) => [r.name, r.fetched_at]));
-  return Object.fromEntries(JOBS.map((j) => [j.row, at.get(j.row) ?? null]));
+  return Object.fromEntries(ROWS.map((r) => [r, at.get(r) ?? null]));
 }
 
-/** The providers a view needs: those serving one of its Activities (any, if none picked) at one of its venues (any, if none). */
+const inAll = (w: What) => !NOT_IN_ALL.has(CHIP_CATS[w]);
+
+/** The providers a view needs: those serving one of its Activities (none picked: any that "All" includes) at one of its venues (any, if none). */
 export const providersFor = (what: What[], venues: Venue[]): Provider[] =>
-  PROVIDERS.filter((p) => (!what.length || p.activities.some((a) => what.includes(a))) && (!venues.length || venues.some((v) => p.venues.includes(v.slug))));
+  PROVIDERS.filter((p) => p.activities.some((a) => (what.length ? what.includes(a) : inAll(a))) && (!venues.length || venues.some((v) => p.venues.includes(v.slug))));
 
 /** Worst-case subrequests a page load spends on these providers: their own, plus one shared read if any is daily. */
 export const providersCost = (ps: Provider[]) => ps.reduce((n, p) => n + p.cost, 0) + (ps.some((p) => p.daily) ? DAILY_READ : 0);
@@ -97,6 +103,9 @@ export const providersDayCost = (ps: Provider[]) => ps.reduce((n, p) => n + (p.d
 
 /** The registered provider of a venue: its own, or the one adding sessions to an Edinburgh Leisure venue. */
 export const providerOf = (v: Venue) => PROVIDERS.find((p) => p.venues.includes(v.slug));
+
+/** The one Activity a venue is for, when "All" leaves it out: golf courses, theatres, cinemas. */
+export const onlyFor = (v: Venue): What | undefined => (v.golf ? 'golf' : providerOf(v)?.activities.every((a) => !inAll(a)) ? providerOf(v)!.activities[0] : undefined);
 
 /**
  * These providers' sessions for each date, and the venues whose data may be out of date: a provider's own say,

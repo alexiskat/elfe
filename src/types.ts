@@ -3,7 +3,7 @@ export type WindowName = 'today' | 'tomorrow' | 'weekend';
 export interface Venue { postId: number; code: string; name: string; slug: string; address: string; postcode: string; lat: number; lng: number; url: string; golf?: true; provider?: string }
 export interface Slot {
   id: string; title: string; group: string; venueId: number; venueName: string; room: string;
-  start: string; end: string;          // ISO UTC, e.g. "2027-07-01T13:00:00.000Z"
+  start: string; end: string;          // ISO UTC, e.g. "2027-07-01T13:00:00.000Z"; end '' = not published (some theatre)
   spaces: number | null;               // null = drop in, 0 = full or closed
   capacity: number | null;
   cats: string[];                      // category slugs
@@ -13,6 +13,9 @@ export interface Slot {
   sub?: string;                        // the class under an umbrella title: "Pickleball" under "Social Sports"
   provider?: string;                   // who runs it, when not Edinburgh Leisure: "The Climbing Hangar"
   ask?: true;                          // "Check with venue": the provider doesn't publish spaces (spaces is null)
+  cal?: true;                          // can go in a calendar even with `ask`: its id doesn't change
+  age?: string;                        // age rating or guide of a film or show: "12A", "3+"
+  badge?: 'Sold out' | 'Few left';     // shown instead of a count: a theatre says which, never how many
 }
 // staleProviders: names of providers that failed at a venue that isn't theirs (AquaDash): the venue's own times are fine.
 // fetchedAt: when every venue was last asked. goodAt: when an out-of-date venue last answered (its sessions are from then); '' = never, and it's failed more than once.

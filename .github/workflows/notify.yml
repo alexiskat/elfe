@@ -1,11 +1,11 @@
 # Posts to Slack (#elfe) when a workflow fails on main, on a schedule, or when run by hand: deploys, the smoke and
-# daily-data check, the venue and Eden refreshes, the bus and links checks. Failures on PRs stay on the PR.
+# daily-data check, the venue, Eden and stage refreshes, the bus and links checks. Failures on PRs stay on the PR.
 # workflow_run has secrets, so this job never checks out or runs repo code: it only reads the finished run's
 # name, event, branch and link, passed through env (no ${{ }} inside run). Manual run: sends a test message.
 name: notify
 on:
   workflow_run:
-    workflows: [ci, smoke, venues, eden, bus, links]
+    workflows: [ci, smoke, venues, eden, stage, bus, links]
     types: [completed]
   workflow_dispatch:
 

@@ -32,7 +32,7 @@ describe('daily data freshness (smoke --daily)', () => {
   it('names a source that is old or was never stored', () => {
     expect(dailyProblems({ hangar: '2026-12-20T05:00:00.000Z', alien: '2026-12-22T05:00:00.000Z', snowCourses: null }, now)).toEqual([
       'hangar: last refreshed 2026-12-20T05:00:00.000Z, over 48 h ago',
-      'snowCourses: never refreshed (run the cron: docs/ci.md)',
+      'snowCourses: never refreshed (run the cron or stage.yml: docs/ci.md)',
     ]);
     expect(dailyProblems({ error: 'no database' }, now)).toEqual(['no daily data: no database']);
     expect(dailyProblems({}, now)).toEqual(['no daily rows listed']);

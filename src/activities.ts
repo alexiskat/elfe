@@ -13,6 +13,9 @@ export const ACTIVITIES = [
   { id: 'snow', category: 'snowsports', label: 'Snow', noun: 'Snowsports', icon: icons.snowflake },
   // not in "All": tee times would swamp every list; ticked on its own
   { id: 'golf', category: 'golf', label: 'Golf', noun: 'Golf tee times', icon: icons.flag, notInAll: true },
+  // nor these: a night out, not something to go and do, and film times would swamp the rest
+  { id: 'theatre', category: 'theatre', label: 'Theatre', noun: 'Theatre', icon: icons.drama, notInAll: true },
+  { id: 'film', category: 'film', label: 'Film', noun: 'Films', icon: icons.clapperboard, notInAll: true },
 ] as const;
 
 export type What = (typeof ACTIVITIES)[number]['id'];

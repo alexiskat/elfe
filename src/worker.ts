@@ -189,7 +189,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, deps: Deps):
       if (!venue || !inHorizon(m[1], now) || (venue.provider && !owner)) return html(notFoundPage(), 404);
       const slots = owner ? (await providerDays([m[1]], deps, [owner])).get(m[1])!.slots : (await buildDay(m[1], deps, venue.postId)).slots;
       const slot = slots.find((s) => s.id === m![3] && s.venueId === venue.postId);
-      if (!slot || slot.closed || slot.ask) return html(notFoundPage(), 404); // no calendar button on these: nothing to look up
+      if (!slot || slot.closed || (slot.ask && !slot.cal)) return html(notFoundPage(), 404); // no calendar button on these: nothing to look up
       if (m[4] === '/google') return Response.redirect(googleUrl(slot, venue), 302);
       if (m[4] === '/outlook') return Response.redirect(outlookUrl(slot, venue, 'personal'), 302);
       if (m[4] === '/office') return Response.redirect(outlookUrl(slot, venue, 'work'), 302);

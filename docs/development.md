@@ -15,7 +15,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 
 - Data is fetched only when someone is looking, so what you see is at most about 15 minutes old: after 10 minutes the old copy is still shown for up to 5 more while a new one is fetched.
 - No cookies, no accounts and no personal data: click counts are one daily total per button.
-- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable, Oriam's classes and AquaDash (Roller) are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable and Alien Rock's events (Bookwhen) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`, and team sports that only publish a weekly slot on a web page in `src/providers/teams.ts`. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
+- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable, Oriam's classes and AquaDash (Roller) are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable and Alien Rock's events (Bookwhen) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`, and team sports that only publish a weekly slot on a web page in `src/providers/teams.ts`; theatres and cinemas need a page per show, so a daily GitHub job (`scripts/stage.ts`) writes them into D1. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
 - Lessons & coaching (`/lessons`) come from a different system, their Course Pro booking site: one public request (`/api/booking/all-classes`) lists every termly class with its weekday, time and spaces, cached 5 minutes. If it fails, the last good copy (up to a day old) is shown as stale.
 
 | Path | Role |
@@ -25,7 +25,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 | `src/cache.ts` | Cache and refresh: one cache entry per key, fresh for N minutes, last good copy after a failure, and every rule about failures. Every timetable and lesson list uses it |
 | `src/slack.ts` | Posts an alert to Slack #elfe when a daily refresh fails or a provider answers 403, at most hourly per provider (secret `SLACK_WEBHOOK_URL`, [ci.md](ci.md)) |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |
-| `src/providers/` | Other providers: `live.ts` (live timetables, cached 10 minutes via `cache.ts`), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `aquadash.ts` (AquaDash at the Royal Commonwealth Pool), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `teams.ts` (hand-kept weekly team sessions), `provider.ts` (what each provider declares), `page.ts` (HTML fetch for the cron), `index.ts` (the registry: `PROVIDERS`, which ones a view needs and their cost, the daily cron and reads) |
+| `src/providers/` | Other providers: `live.ts` (live timetables, cached 10 minutes via `cache.ts`), `snow.ts` (Midlothian Snowsports timetable and courses), `oriam.ts` (Oriam's classes), `aquadash.ts` (AquaDash at the Royal Commonwealth Pool), `hangar.ts` (Climbing Hangar's weekly timetable), `bookwhen.ts` (Alien Rock's events), `eden.ts` + `eden.json` (Eden Rock's classes, snapshot from `scripts/eden.ts`), `hours.ts` (hand-kept opening hours), `teams.ts` (hand-kept weekly team sessions), `stage.ts` (theatres and cinemas, from the row `scripts/stage.ts` writes), `provider.ts` (what each provider declares), `page.ts` (HTML fetch for the cron), `index.ts` (the registry: `PROVIDERS`, which ones a view needs and their cost, the daily cron and reads) |
 | `src/upstream.ts` | Every request to another site: timeout, user agent, why it failed in the log, and no more requests to a site that answered 403 |
 | `src/render/open.ts` | The "Turn up while open" row: hours-only venues above a day's sessions |
 | `src/venues-other.json` | Other providers' venues, hand-kept (ids from 900001) |
@@ -48,7 +48,7 @@ npm run db:local   # create the local click-count database
 npm run dev        # wrangler dev, on http://localhost:8787
 ```
 
-The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` (Hangar, Alien Rock) and `/__scheduled?cron=30+5+*+*+*` (ski courses) once.
+The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` (Hangar, Alien Rock) and `/__scheduled?cron=30+5+*+*+*` (ski courses) once. Theatres and cinemas: `node scripts/stage.ts /tmp/stage.sql` (~6 min), then `npx wrangler d1 execute elfe --local --file /tmp/stage.sql`.
 
 ```sh
 npm test           # vitest
@@ -63,6 +63,7 @@ Pushing to `main` runs the checks, then deploys to Cloudflare with `wrangler dep
 |---|---|---|
 | `smoke` | every 6 hours | elfe.cc is up and showing sessions and lessons, and the timetable and coaching APIs still have the fields we read. Opens a `smoke` issue on failure. |
 | `links` | Mondays 06:53 UTC | Every Details link this week still opens a page. Opens a `links` issue on a 404; fix by adding the post id to `DEAD_POSTS` in `src/normalise.ts`. |
+| `stage` | daily 04:23 UTC | Reads this week's theatre and film times and stores them in D1. |
 | `venues` | Mondays 05:41 UTC | Rebuilds `src/venues.json` and opens a PR if it changed. |
 | `ai-triage` | Mondays 07:07 UTC | Only while a `smoke` issue is open: Claude proposes a fix on the issue. |
 | `claude-review`, `claude` | on PRs, and on `@claude` from the owner or collaborators | Code review, and Claude Code on request. |

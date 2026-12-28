@@ -4,7 +4,7 @@ import other from './venues-other.json';
 import bus from './bus.json';
 import type { Venue } from './types';
 
-// Edinburgh Leisure's venues, then other providers' (hand-kept: climbing walls, the ski slope).
+// Edinburgh Leisure's venues, then other providers' (hand-kept: climbing walls, the ski slope, theatres, cinemas).
 export const venues: Venue[] = [...(data as Venue[]), ...(other as Venue[])];
 const byId = new Map(venues.map((v) => [v.postId, v]));
 const bySlug = new Map(venues.map((v) => [v.slug, v]));
@@ -21,7 +21,8 @@ export const venueBySlug = (slug: string): Venue | undefined => bySlug.get(slug)
 const AREAS: [string, string[]][] = [
   ['Leith & North', ['alien-rock', 'alien-bloc', 'goldenacre', 'leith-victoria-swim-centre', 'ainslie-park-leisure-centre', 'glenogle-swim-centre', 'trinity-academy-sports-campus', 'silverknowes-golf-course']],
   ['Portobello & East', ['climbing-hangar-edinburgh', 'portobello-swim-centre', 'meadowbank-sports-centre', 'craigentinny-golf-course', 'portobello-golf-course', 'tumbles-at-portobello']],
-  ['South', ['royal-commonwealth-pool', 'warrender-swim-centre', 'meadows-tennis', 'gracemount-leisure-centre', 'braid-hills-golf-course', 'wee-braids-golf-course']],
+  ['City Centre', ['filmhouse', 'traverse-theatre', 'kings-theatre', 'festival-theatre', 'studio-theatre']],
+  ['South', ['dominion-cinema', 'royal-commonwealth-pool', 'warrender-swim-centre', 'meadows-tennis', 'gracemount-leisure-centre', 'braid-hills-golf-course', 'wee-braids-golf-course']],
   ['West & South West', ['world-of-football-corn-exchange', 'tynecastle-park', 'dalry-swim-centre', 'drumbrae-leisure-centre', 'carrick-knowe-golf-course', 'craiglockhart-leisure-tennis-centre', 'wester-hailes-high-school', 'currie-community-high-school']],
   ['Outskirts', ['edinburgh-international-climbing-arena', 'eden-rock-edinburgh', 'midlothian-snowsports-centre', 'oriam', 'kirkliston-leisure-centre', 'queensferry-high-school']],
 ];

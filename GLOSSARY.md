@@ -13,14 +13,14 @@ A place people go to do an activity, run by one provider, within about 45 minute
 _Avoid_: Centre, location, site, facility
 
 **Activity**:
-What a visitor wants to do (Swim, Gym, Climbing, Snowsports); the first thing they choose, ahead of venue or provider.
+What a visitor wants to do (Swim, Gym, Climbing, Theatre, Film); the first thing they choose, ahead of venue or provider.
 _Avoid_: Category, type, chip
 
 ## What's on
 
 **Session**:
-One timed thing at a venue, with a start and an end, that a visitor can turn up to or book.
-_Avoid_: Slot, class, event
+One timed thing at a venue that a visitor can turn up to or book: a swim, a class, a theatre performance, a film showing. It has a start and, unless the provider doesn't publish it, an end.
+_Avoid_: Slot, class, event, screening
 
 **Opening hours**:
 When a venue is open for visitors to turn up without booking a session; never shown as a session.
@@ -40,7 +40,10 @@ A session whose spaces the provider doesn't publish; it may need booking.
 _Avoid_: Unknown, n/a
 
 **Full**:
-A session with no spaces left, or a closure.
+A session with no spaces left, or a closure. Theatres and cinemas say **Sold out**.
+
+**Few left**:
+A session whose provider says it's nearly full, without saying how many spaces are left.
 
 ## Freshness
 

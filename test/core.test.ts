@@ -64,13 +64,17 @@ describe('compareBy', () => {
 });
 
 describe('nearest (Near me)', () => {
-  const rows = [{ d: 0.5, golf: true }, { d: 1.2, golf: false }, { d: 3, golf: false }];
-  it('skips golf courses unless golf is wanted', () => {
-    expect(nearest(rows, false)).toBe(rows[1]);
-    expect(nearest(rows, true)).toBe(rows[0]);
+  const rows = [{ d: 0.3, only: 'film' }, { d: 0.5, only: 'golf' }, { d: 1.2 }, { d: 3, only: 'theatre' }];
+  it('skips golf courses, theatres and cinemas unless theirs is ticked', () => {
+    expect(nearest(rows, ['swim'])).toBe(rows[2]);
+    expect(nearest(rows, [])).toBe(rows[2]); // All leaves them out
+    expect(nearest(rows, ['golf', 'swim'])).toBe(rows[1]);
+  });
+  it('skips the pools when only theatre is ticked', () => {
+    expect(nearest(rows, ['theatre'])).toBe(rows[3]);
   });
   it('falls back to the closest when nothing else fits', () => {
-    expect(nearest([{ d: 2, golf: true }], false)).toEqual({ d: 2, golf: true });
+    expect(nearest([{ d: 2, only: 'golf' }], ['swim'])).toEqual({ d: 2, only: 'golf' });
   });
 });
 

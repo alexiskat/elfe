@@ -352,7 +352,7 @@ if (form) {
           near.removeAttribute('aria-busy');
           const me = { lat: coords.latitude, lng: coords.longitude };
           // a lessons centre without a position goes last, with no distance
-          const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), golf: 'golf' in i.dataset, d: i.dataset.lat ? km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) : Infinity }));
+          const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), only: i.dataset.only, d: i.dataset.lat ? km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) : Infinity }));
           for (const h of $$('.venue-area', form)) h.hidden = true; // sorted by distance now, not by area
           rows.sort((a, b) => a.d - b.d).forEach(({ i, label, d }) => {
             let tag = $('.km', label);
@@ -361,7 +361,7 @@ if (form) {
             label.parentElement.append(label);
             i.checked = false;
           });
-          nearest(rows, boxes('what').some((b) => b.value === 'golf' && b.checked)).i.checked = true; // golf only if Golf is on
+          nearest(rows, boxes('what').filter((b) => b.checked).map((b) => b.value)).i.checked = true;
           schedule();
         },
         () => { near.removeAttribute('aria-busy'); near.textContent = 'Location blocked'; },

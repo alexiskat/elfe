@@ -569,6 +569,7 @@ describe('daily refresh and reads', () => {
     const { db, reads } = fakeDb({
       hangar: { fetched_at: '2026-12-20T05:00:00.000Z', body: JSON.stringify(week) },
       alien: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
+      ...Object.fromEntries(['capital', 'traverse', 'filmhouse', 'dominion'].map((r) => [r, { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' }])),
     });
     const fetch = vi.fn(async () => new Response('down', { status: 503 })) as unknown as typeof globalThis.fetch;
     const at = (iso: string): Deps => ({ fetch, cache: memCache(), now: () => new Date(iso), venueIds: [], db });
@@ -617,7 +618,7 @@ describe('the cron, through the Worker', () => {
     const DB = { prepare: () => ({ all: async () => ({ results: Object.entries(rows).map(([name, r]) => ({ name, fetched_at: r.fetched_at })) }) }) };
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
     const res = await worker.fetch(new Request('https://elfe.cc/_data/daily'), { DB } as never, ctx);
-    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, snowCourses: null }); // every row the cron writes
+    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, snowCourses: null, capital: null, traverse: null, filmhouse: null, dominion: null }); // every row the cron or the GitHub job writes
     expect((await worker.fetch(new Request('https://elfe.cc/_data/daily'), {} as never, ctx)).status).toBe(503);
     vi.unstubAllGlobals();
   });
@@ -679,13 +680,14 @@ describe('provider registry', () => {
     const writes = { n: 0 };
     const { db } = fakeDb();
     const counted = { prepare: (sql: string) => { const s = db.prepare(sql); return { bind: (...a: unknown[]) => { const b = s.bind(...a); return { all: b.all, run: async () => { writes.n++; return b.run(); } }; } }; } } as unknown as D1Database;
-    for (const p of PROVIDERS.filter((x) => x.daily)) {
+    for (const p of PROVIDERS) {
+      if (!p.daily || !('refresh' in p.daily)) continue; // a GitHub job writes the theatres' and cinemas' rows
       let n = 0;
       writes.n = 0;
       const fetch = vi.fn(async (u: RequestInfo | URL) => { n++; const url = String(u); return new Response(url.includes('theclimbinghangar') ? HANGAR : url.includes('/e/') ? EVENT : AGENDA); }) as unknown as typeof globalThis.fetch;
       const deps: Deps = { fetch, cache: memCache(), now: () => new Date('2027-01-25T05:00:00Z'), venueIds: [], db: counted };
-      expect(await refreshDaily(deps, [p.daily!.row]), p.name).toEqual({ [p.daily!.row]: 'ok' });
-      expect(n + writes.n, p.name).toBeLessThanOrEqual(p.daily!.cost);
+      expect(await refreshDaily(deps, [p.daily.row]), p.name).toEqual({ [p.daily.row]: 'ok' });
+      expect(n + writes.n, p.name).toBeLessThanOrEqual(p.daily.cost);
     }
   });
 

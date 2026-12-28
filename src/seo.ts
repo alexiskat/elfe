@@ -51,14 +51,14 @@ export const websiteJsonLd = () => ({
   '@type': 'WebSite',
   name: 'elfe',
   url: `${SITE}/`,
-  description: "What's on in Edinburgh today: swims, fitness classes, gym, climbing walls, the Hillend ski slope, golf and kids' sessions, with live spaces where they're published and links to book.",
+  description: "What's on in Edinburgh today: swims, fitness classes, gym, climbing walls, the Hillend ski slope, golf, theatre, films and kids' sessions, with live spaces where they're published and links to book.",
   inLanguage: 'en-GB',
 });
 
 export function llmsTxt(): string {
   return `# elfe
 
-> elfe (${SITE}) is an unofficial, fast, phone-friendly view of Edinburgh Leisure's public timetable: swimming, fitness classes, gym sessions, golf tee times and kids' activities at their venues across Edinburgh, Scotland, with live spaces. Unofficial: elfe is not affiliated with Edinburgh Leisure. Nobody books on elfe; every session links to Edinburgh Leisure's own site to book.
+> elfe (${SITE}) is an unofficial, fast, phone-friendly view of Edinburgh Leisure's public timetable: swimming, fitness classes, gym sessions, golf tee times and kids' activities at their venues across Edinburgh, Scotland, with live spaces. Unofficial: elfe is not affiliated with Edinburgh Leisure. It also lists performances at the Festival, King's, Studio and Traverse theatres and films at the Filmhouse and Dominion, read once a day from their own sites. Nobody books on elfe; every session links to the venue's own site to book.
 
 - Covers today and the next 6 days. Times are UK time (Europe/London).
 - Data comes from Edinburgh Leisure's public timetable and is at most about 15 minutes old. Spaces change fast, so treat them as a guide.
@@ -66,12 +66,12 @@ export function llmsTxt(): string {
 
 ### URLs
 
-Path views (indexed): \`/today\`, \`/tomorrow\`, \`/weekend\`, and \`/{today|tomorrow|weekend}/{swim|fitness|gym|golf|kids}\`, e.g. ${SITE}/weekend/kids. \`/\` is swimming today.
+Path views (indexed): \`/today\`, \`/tomorrow\`, \`/weekend\`, and \`/{today|tomorrow|weekend}/{swim|fitness|gym|golf|theatre|film|kids}\`, e.g. ${SITE}/weekend/kids. \`/\` is swimming today.
 
 Any mix of filters works as query parameters on \`/\` (comma-separated lists):
 
 - \`days=\`: weekday keys \`mon,tue,wed,thu,fri,sat,sun\` within the next 7 days (default today)
-- \`what=\`: \`swim,fitness,gym,golf\`, or \`all\` (default swim; golf is only shown when asked for)
+- \`what=\`: \`swim,fitness,gym,golf,theatre,film\`, or \`all\` (default swim; golf, theatre and film are only shown when asked for)
 - \`who=kids\`: only kids' and family sessions
 - \`from=\`, \`to=\`: hour of day, 0-23 (\`to\` is exclusive)
 - \`venue=\`: venue slugs from the list below

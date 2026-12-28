@@ -64,9 +64,13 @@ export function compareBy(key, dir) {
   };
 }
 
-/** Near me: the closest row ({ d, golf }), skipping golf courses unless golf is wanted. Rows sorted by d. */
-export function nearest(rows, golf) {
-  return rows.find((r) => golf || !r.golf) ?? rows[0];
+/**
+ * Near me: the closest row ({ d, only }) with something in the ticked activities. `only` = the one activity a golf
+ * course, theatre or cinema is for; the other venues don't have it. Rows sorted by d.
+ */
+export function nearest(rows, what) {
+  const single = new Set(rows.map((r) => r.only));
+  return rows.find((r) => (r.only ? what.includes(r.only) : !what.length || what.some((w) => !single.has(w)))) ?? rows[0];
 }
 
 /** Lessons' sports rail: how many chips ({ left, right }) aren't fully inside the visible box. `fade` px at the right

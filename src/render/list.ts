@@ -30,6 +30,7 @@ export function withPeriods<T>(items: T[], mins: (x: T) => number, row: (x: T) =
 
 export function spacesLabel(s: Slot): Raw {
   if (s.closed) return html`<p class="spaces spaces--full">Closed</p>`;
+  if (s.badge) return html`<p class="spaces spaces--${s.spaces === 0 ? 'full' : 'low'}">${s.badge}</p>`;
   if (s.ask) return html`<p class="spaces spaces--ask">Check with venue</p>`; // the provider doesn't publish spaces
   if (s.spaces === null) return html`<p class="spaces spaces--drop">Drop in</p>`;
   if (s.spaces === 0) return html`<p class="spaces spaces--full">Full</p>`;
@@ -54,16 +55,16 @@ export function card(s: Slot, kinds: Chip[] = []): Raw {
   const kind = kinds.length > 1 ? kinds.filter((k) => s.cats.includes(CHIP_CATS[k])) : [];
   // data-* feed sorting and the text filter in the browser (public/core.js)
   return html`<li class="card" data-venue="${s.venueId}"${geo} data-start="${s.start}" data-title="${s.title}" data-venue-name="${v?.name ?? s.venueName}" data-room="${s.room}"${s.provider ? html` data-provider="${s.provider}"` : ''} data-spaces="${s.spaces ?? -1}" data-period="${periodOf(londonMinutes(s.start))}"${s.tag ? html` data-tag="${s.tag}"` : ''}${s.sub ? html` data-sub="${s.sub}"` : ''}${kind.length ? raw(` data-kind="${kind[0]}"`) : ''}>
-  <div class="card__time"><time datetime="${s.start}">${formatTime(s.start)}</time><span class="until">–<time datetime="${s.end}">${formatTime(s.end)}</time></span></div>
+  <div class="card__time"><time datetime="${s.start}">${formatTime(s.start)}</time>${s.end ? html`<span class="until">–<time datetime="${s.end}">${formatTime(s.end)}</time></span>` : ''}</div>
   <div class="card__body">
-    <h3 class="card__title">${kind.map((k) => html`<span class="kind kind--${k}">${CHIP_ICON[k]}${CHIP_LABEL[k]}</span>`)}${s.title}${s.tag ? html` <span class="tag tag--restrict">${s.tag}</span>` : ''}${s.sub ? html` <span class="card__sub">${s.sub}</span>` : ''}</h3>
+    <h3 class="card__title">${kind.map((k) => html`<span class="kind kind--${k}">${CHIP_ICON[k]}${CHIP_LABEL[k]}</span>`)}${s.title}${s.tag ? html` <span class="tag tag--restrict">${s.tag}</span>` : ''}${s.age ? html` <span class="tag"><span class="visually-hidden">Age rating </span>${s.age}</span>` : ''}${s.sub ? html` <span class="card__sub">${s.sub}</span>` : ''}</h3>
     <div class="card__meta"><span class="card__venue">${venue}<span class="dist"></span></span>${s.room ? html`<span class="sep"> · </span>` : ''}<span class="card__room">${s.room}</span>${s.provider && !venueName.includes(s.provider) ? html`<span class="card__provider">${s.provider}</span>` : ''}${busPills(v?.slug)}</div>
     ${spacesLabel(s)}
   </div>
   <div class="card__actions">
     ${s.book ? html`<a class="btn-book" href="${s.book}" target="_blank" rel="noopener">Book ${raw(icons.external)}</a>` : ''}
     <a class="btn-outline" href="${s.details}" target="_blank" rel="noopener">Details</a>
-    ${s.closed || s.ask ? raw('<span class="btn-cal btn-cal--none" aria-hidden="true"></span>') /* no stable session id to look it up again */ : html`<a class="btn-cal" href="${calPath(s)}" aria-label="Add ${s.title} at ${formatTime(s.start)} to your calendar" title="Add to calendar">${raw(icons.calendar)}</a>`}
+    ${s.closed || (s.ask && !s.cal) ? raw('<span class="btn-cal btn-cal--none" aria-hidden="true"></span>') /* no stable session id to look it up again */ : html`<a class="btn-cal" href="${calPath(s)}" aria-label="Add ${s.title} at ${formatTime(s.start)} to your calendar" title="Add to calendar">${raw(icons.calendar)}</a>`}
   </div>
 </li>`;
 }
