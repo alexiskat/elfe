@@ -1,3 +1,4 @@
+import { BOOKING_HOST } from './booking';
 import { getLessons, sortLessons } from './coaching';
 import { buildDay, buildDays, buildVenue, type Deps } from './data';
 import { selectSlots } from './filter';
@@ -17,7 +18,7 @@ import { fetchPlan, matchSlot, parseView, serverDayCount, WHATS, type View } fro
 import type { Env } from './types';
 
 /** What one request (or cron run) works with. Its background work is tracked, so the 403 alert can go last. */
-export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: () => Promise<void> } => {
+export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: (country?: unknown) => Promise<void> } => {
   const jobs: Promise<unknown>[] = [], blocked = new Set<string>(), spent = { n: 1 }; // 1: the page's database read, if any
   return {
     fetch: (i, init) => fetch(i, init),
@@ -27,7 +28,11 @@ export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: ()
     db: env?.DB,
     waitUntil: ctx && ((p) => { jobs.push(p); ctx.waitUntil(p); }),
     blocked, spent, booking: {},
-    alerts: async () => { await Promise.allSettled(jobs); if (env) await alertBlocked(env, blocked, 50 - spent.n); },
+    // the booking site refuses everyone outside the UK: not news
+    alerts: async (country) => {
+      await Promise.allSettled(jobs);
+      if (env) await alertBlocked(env, [...blocked].filter((h) => h !== BOOKING_HOST || !country || country === 'GB'), 50 - spent.n);
+    },
   };
 };
 
@@ -111,7 +116,7 @@ export default {
     }
     const deps = makeDeps(env, ctx);
     const res = await route(req, env, ctx, deps);
-    ctx.waitUntil(deps.alerts());
+    ctx.waitUntil(deps.alerts(req.cf?.country));
     if (!/^\/(_|cal\/)/.test(pathname)) return withBeacon(res, env.CF_BEACON_TOKEN, pathname);
     const out = new Response(res.body, res); // machine endpoints: never in search results, whatever they answer
     out.headers.set('x-robots-tag', 'noindex');

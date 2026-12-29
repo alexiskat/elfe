@@ -20,8 +20,8 @@ export interface Slot {
 }
 // staleProviders: names of providers that failed at a venue that isn't theirs (AquaDash): the venue's own times are fine.
 // fetchedAt: when every venue was last asked. goodAt: when an out-of-date venue last answered (its sessions are from then); '' = never, and it's failed more than once.
-// spacesAt: when the booking site last gave the spaces; spacesFailed: it didn't answer the last time it was asked (src/booking.ts).
-export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[]; staleProviders?: string[]; goodAt?: Record<number, string>; spacesAt?: string; spacesFailed?: true }
+// spacesAt: when the booking site last gave the spaces; spacesFailed: it didn't the last time it was asked ('blocked': 403) (src/booking.ts).
+export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[]; staleProviders?: string[]; goodAt?: Record<number, string>; spacesAt?: string; spacesFailed?: 'blocked' | 'failed' }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received
 export interface Env {
   ASSETS: Fetcher;

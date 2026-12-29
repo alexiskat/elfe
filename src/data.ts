@@ -131,13 +131,13 @@ async function loadDay(date: string, deps: Deps, last: DayData | null, retry: bo
   const unknown = new Map(slots.filter((s) => !venueById(s.venueId)).map((s) => [s.venueId, s.venueName]));
   for (const [id, name] of unknown) console.warn(`elfe: slots for venue ${id} (${name}) not in venues.json; run node scripts/venues.ts`);
   staleVenues.sort((a, b) => a - b);
-  const { set, age } = await liveSpaces(slots, date, date, deps, now.getTime(), retry, last);
+  const { set, age } = await liveSpaces(slots, date, date, deps, now.getTime(), last);
   return { date, fetchedAt: again ? again.fetchedAt : now.toISOString(), slots: slots.map(set).sort(byStart), staleVenues, ...age, ...(staleVenues.length ? { goodAt } : {}) };
 }
 
 /** One venue's next 8 days. Cached the same way as buildDay. */
 export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]> {
-  const week = await cached(deps, `${KEY}/venue/${postId}`, WEEK, async (last, retry) => {
+  const week = await cached(deps, `${KEY}/venue/${postId}`, WEEK, async (last) => {
     const now = deps.now();
     // only the booking site failed, and the timetable is fresh: ask just the booking site again
     let days = last?.[0]?.spacesFailed && now.getTime() - Date.parse(last[0].fetchedAt) < FRESH_MS ? last : null;
@@ -147,7 +147,7 @@ export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]>
       const fetchedAt = deps.now().toISOString();
       days = (body.table as { date: string; slots: unknown }[]).map((d) => ({ date: d.date, fetchedAt, slots: normaliseAll(d.slots).sort(byStart), staleVenues: [] }));
     }
-    const { set, age } = await liveSpaces(days.flatMap((d) => d.slots), days[0]?.date ?? '', days.at(-1)?.date ?? '', deps, now.getTime(), retry,
+    const { set, age } = await liveSpaces(days.flatMap((d) => d.slots), days[0]?.date ?? '', days.at(-1)?.date ?? '', deps, now.getTime(),
       last && { spacesAt: last[0]?.spacesAt, slots: last.flatMap((d) => d.slots) });
     return days.map(({ date, fetchedAt, slots, staleVenues }) => ({ date, fetchedAt, slots: slots.map(set), staleVenues, ...age }));
   });
