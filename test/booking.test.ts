@@ -160,6 +160,24 @@ describe('while the booking system is blocked', () => {
     expect(await spaces(15_000)).toEqual([null, 'failed']);
     vi.useRealTimers();
   });
+  it('waits less when the timetable was slow too: a load ends within 20 s in all', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { deps } = setup([slot('A1', '11:00', '30')], () => Response.json([]));
+    const real = deps.fetch;
+    let now = NOW.getTime(), done = false;
+    const fetch = (async (u: string, i?: RequestInit) => {
+      if (u.includes('/timetable/')) now += 15_000; // the venues took 15 s
+      if (u.includes('/sessions')) await new Promise((_, no) => { i!.signal!.addEventListener('abort', () => no(new Error('aborted'))); });
+      return real(u, i);
+    }) as typeof globalThis.fetch;
+    const p = buildDay('2026-12-29', { ...deps, fetch, now: () => new Date(now) }).then((d) => { done = true; return d; });
+    await vi.advanceTimersByTimeAsync(3900);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(100); // 19 s in all
+    expect((await p).slots[0].ask).toBe(true);
+    vi.useRealTimers();
+  });
   it('says so when it was a 403', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { deps } = setup([slot('A1', '11:00', '30')], () => new Response('', { status: 403 }));

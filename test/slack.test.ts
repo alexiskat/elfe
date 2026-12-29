@@ -70,6 +70,9 @@ describe('Slack alert on a 403', () => {
     expect(posts[0]).toContain('(spaces, GladstoneGo) answered 403');
     expect(posts[0]).toContain('Check with venue');
     expect(posts[0]).not.toContain('last good copy');
+    vi.setSystemTime(new Date('2026-12-16T13:00:00Z'));
+    await get('/today/gym'); // country unknown: alerts, to be safe
+    expect(posts).toHaveLength(2);
   });
 
   it('covers the daily refresh too', async () => {
