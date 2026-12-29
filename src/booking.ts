@@ -11,7 +11,7 @@ import { ask, askJson, failed, TIMEOUT_MS } from './upstream';
 const BASE = 'https://edinburghleisure.gladstonego.cloud';
 const ANON = '/api/samlauthentication/anonymous', SESSIONS = '/api/availability/V2/sessions';
 const HEADERS = { 'x-use-sso': '1', accept: 'application/json' }; // what their own page sends
-const TIMEOUT = 6000; // usually 1–2 s, up to 4 s for a busy day
+const TIMEOUT = 6000, RETRY_TIMEOUT = 12_000; // usually 1–4 s, but the same request can take 10: a retry, mostly after the response, waits longer
 // shortcut: sessions past this say "Check with venue", so the address stays short; ~100 on a day, ~210 for golf. Split into two requests if it's ever hit
 const MAX_IDS = 400;
 const RECENT_MS = 15 * 60_000; // how old a count may be when it stands in for one we couldn't get: as old as any count on the site
@@ -30,7 +30,7 @@ async function anonymous(deps: Deps, timeoutMs: number): Promise<string | null> 
 }
 
 /** The counts for these activities, or null when the booking site didn't give any. */
-async function askSpaces(ids: string[], from: string, to: string, deps: Deps, began: number): Promise<Map<string, number> | null> {
+async function askSpaces(ids: string[], from: string, to: string, deps: Deps, began: number, retry: boolean): Promise<Map<string, number> | null> {
   if (ids.length > MAX_IDS) console.warn(`elfe: ${ids.length} activities on ${from}; asking spaces for ${MAX_IDS}`);
   // a load must end within LOADING_MS, or another visitor starts a second one
   const within = (ms: number) => Math.max(0, Math.min(ms, began + LOADING_MS - 1000 - deps.now().getTime()));
@@ -40,7 +40,7 @@ async function askSpaces(ids: string[], from: string, to: string, deps: Deps, be
   const today = londonDate(deps.now()); // they answer 400 to a past date
   const raw = await askJson(deps, `${BASE}${SESSIONS}?webBookableOnly=true&activityIds=${ids.slice(0, MAX_IDS).join(',')}`
     + `&dateFrom=${from > today ? from : today}T00:00:00.000Z&dateTo=${to}T23:59:59.999Z`,
-    { init: { headers: { ...HEADERS, cookie } }, timeoutMs: within(TIMEOUT), as: BASE + SESSIONS });
+    { init: { headers: { ...HEADERS, cookie } }, timeoutMs: within(retry ? RETRY_TIMEOUT : TIMEOUT), as: BASE + SESSIONS });
   if (raw === null) return null;
   const left = new Map<string, number>();
   for (const a of list(raw).map(obj)) for (const l of list(a.locations).map(obj)) for (const s of list(l.slots).map(obj)) {
@@ -56,18 +56,19 @@ export interface SpacesAge { spacesAt?: string; spacesFailed?: true }
 /**
  * Real spaces for these dates' sessions: `set` puts them on a session. When the booking site doesn't answer, the ones in
  * `last` (the copy before) if it gave them in the last 15 minutes, else "Check with venue", as for a session it doesn't
- * list. Never the feed's count. `began`: when this load started (ms).
+ * list. Never the feed's count. `began`: when this load started (ms). `retry`: the last load failed.
  */
-export async function liveSpaces(slots: Slot[], from: string, to: string, deps: Deps, began: number, last: (SpacesAge & { slots: Slot[] }) | null): Promise<{ set: (s: Slot) => Slot; age: SpacesAge }> {
+export async function liveSpaces(slots: Slot[], from: string, to: string, deps: Deps, began: number, retry: boolean, last: (SpacesAge & { slots: Slot[] }) | null): Promise<{ set: (s: Slot) => Slot; age: SpacesAge }> {
   const ids = [...new Set(slots.flatMap((s) => s.act ?? []))];
   if (!ids.length) return { set: (s) => s, age: {} };
-  let left = await askSpaces(ids, from, to, deps, began);
+  let left = await askSpaces(ids, from, to, deps, began, retry);
   const now = deps.now();
   const age: SpacesAge = left ? { spacesAt: now.toISOString() } : { ...(last?.spacesAt ? { spacesAt: last.spacesAt } : {}), spacesFailed: true };
   if (!left && last?.spacesAt && now.getTime() - Date.parse(last.spacesAt) < RECENT_MS)
     left = new Map(last.slots.flatMap((s) => (s.act && s.spaces !== null ? [[key(s.act, s.start), s.spaces] as const] : [])));
   const set = (s: Slot): Slot => {
     if (!s.act) return s;
+    // not listed: none were in 440 sessions a week ahead, full ones included (Dec 2026), so it's rare, and the feed's count can't be trusted
     const { ask: _ask, cal: _cal, ...rest } = s;
     const n = left?.get(key(s.act, s.start));
     const book = n === 0 ? undefined : bookUrl(s.act, s.start);

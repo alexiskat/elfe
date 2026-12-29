@@ -48,6 +48,11 @@ describe('live spaces', () => {
     expect(reopened.book).toContain('/book/calendar/B2');
   });
 
+  it('a full session is listed with 0, so says Full; one the booking site leaves out says to check, and the rest keep their numbers', async () => {
+    const { day } = setup([slot('A1', '11:00', '30'), slot('B2', '12:00', '7'), slot('C3', '13:00', '0')], () => Response.json([act('A1', '11:00', 3), act('B2', '12:00', 0)]));
+    expect((await day()).map((s) => (s.ask ? 'ask' : s.spaces))).toEqual([3, 0, 'ask']);
+  });
+
   it('are used for a venue\'s week too', async () => {
     const { deps, urls } = setup([slot('A1', '11:00', '30')], () => Response.json([act('A1', '11:00', 1)]));
     expect((await buildVenue(3272, deps))[0].slots[0].spaces).toBe(1);
@@ -121,6 +126,24 @@ describe('while the booking system is blocked', () => {
     expect(s.booking).toBe(0);           // all well: nothing to ask until the copy is 10 minutes old
     await visit(21.1);
     expect(s.timetable).toBe(1);         // and the timetable keeps its own 10 minutes (last asked at 11)
+  });
+  it('a first load gives up on a slow answer after 6 s, but the retry waits for it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { deps } = setup([slot('A1', '11:00', '30')], () => Response.json([act('A1', '11:00', 1)]));
+    const real = deps.fetch;
+    const slow = (async (u: string, i?: RequestInit) => {
+      if (u.includes('/sessions')) await new Promise((ok, no) => { setTimeout(ok, 10_000); i!.signal!.addEventListener('abort', () => no(new Error('aborted'))); });
+      return real(u, i);
+    }) as typeof globalThis.fetch;
+    const visit = async (min: number, wait: number) => {
+      const p = buildDay('2026-12-29', { ...deps, fetch: slow, now: () => at(min), booking: {} });
+      await vi.advanceTimersByTimeAsync(wait);
+      return (await p).slots[0].spaces;
+    };
+    expect(await visit(0, 6000)).toBeNull();
+    expect(await visit(1.1, 10_000)).toBe(1);
+    vi.useRealTimers();
   });
   it('a first visit during a block recovers after a minute', async () => {
     const { s, visit } = timeline(async (d) => (await buildDay('2026-12-29', d)).slots);
