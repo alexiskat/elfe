@@ -53,6 +53,20 @@ describe('live spaces', () => {
     expect((await day()).map((s) => (s.ask ? 'ask' : s.spaces))).toEqual([3, 0, 'ask']);
   });
 
+  it.each<[string, () => Response]>([
+    ['answers', () => Response.json([act('A1', '11:00', 3)])],
+    ['is blocked', () => new Response('', { status: 403 })],
+  ])('leave closures and drop-ins (capacity -1) as they were when the booking system %s', async (_, sessions) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { day, urls } = setup([slot('A1', '11:00', '30'), slot('B2', '12:00', '-1', { capacity: '-1', title: 'Pool Closed' }), slot('C3', '13:00', '-1', { capacity: '-1' })], sessions);
+    const [, closed, dropIn] = await day();
+    expect(closed).toMatchObject({ closed: true, spaces: 0 });
+    expect(closed.book).toBeUndefined();
+    expect(dropIn.spaces).toBeNull();
+    for (const s of [closed, dropIn]) for (const k of ['act', 'ask', 'cal']) expect(s).not.toHaveProperty(k);
+    expect(urls[1].searchParams.get('activityIds')).toBe('A1');
+  });
+
   it('are used for a venue\'s week too', async () => {
     const { deps, urls } = setup([slot('A1', '11:00', '30')], () => Response.json([act('A1', '11:00', 1)]));
     expect((await buildVenue(3272, deps))[0].slots[0].spaces).toBe(1);
