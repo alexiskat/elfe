@@ -7,19 +7,21 @@ export interface Slot {
   spaces: number | null;               // null = drop in, 0 = full or closed
   capacity: number | null;
   cats: string[];                      // category slugs
+  act?: string;                        // the booking site's activity id, when it has the spaces (src/booking.ts)
   book?: string; details: string; instructor?: string;
   closed?: true;                       // a closure (pool, sauna, holiday): shown so people don't set off for nothing
   tag?: string;                        // "Women only", "Men only" or "Adults only", when the title doesn't say so
   sub?: string;                        // the class under an umbrella title: "Pickleball" under "Social Sports"
   provider?: string;                   // who runs it, when not Edinburgh Leisure: "The Climbing Hangar"
-  ask?: true;                          // "Check with venue": the provider doesn't publish spaces (spaces is null)
+  ask?: true;                          // "Check with venue": the provider doesn't publish spaces, or we couldn't get them (spaces is null)
   cal?: true;                          // can go in a calendar even with `ask`: its id doesn't change
   age?: string;                        // age rating or guide of a film or show: "12A", "3+"
   badge?: 'Sold out' | 'Few left';     // shown instead of a count: a theatre says which, never how many
 }
 // staleProviders: names of providers that failed at a venue that isn't theirs (AquaDash): the venue's own times are fine.
 // fetchedAt: when every venue was last asked. goodAt: when an out-of-date venue last answered (its sessions are from then); '' = never, and it's failed more than once.
-export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[]; staleProviders?: string[]; goodAt?: Record<number, string> }
+// spacesAt: when the booking site last gave the spaces; spacesFailed: it didn't answer the last time it was asked (src/booking.ts).
+export interface DayData { date: string; fetchedAt: string; slots: Slot[]; staleVenues: number[]; staleProviders?: string[]; goodAt?: Record<number, string>; spacesAt?: string; spacesFailed?: true }
 export interface RawSlot { [k: string]: unknown }   // the WordPress slot object as received
 export interface Env {
   ASSETS: Fetcher;

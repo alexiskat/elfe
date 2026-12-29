@@ -23,6 +23,9 @@ const HOSTS: Record<string, string> = {
   'www.theclimbinghangar.com': 'The Climbing Hangar',
   'bookwhen.com': 'Alien Rock (Bookwhen)',
 };
+const MEANWHILE: Record<string, string> = { // when it isn't the last good copy
+  'edinburghleisure.gladstonego.cloud': 'elfe keeps the last real spaces for up to 15 minutes, then says “Check with venue”; times still show',
+};
 const HOUR_MS = 3600_000;
 
 /**
@@ -40,7 +43,7 @@ export async function alertBlocked(env: Env, hosts: Iterable<string>, room: numb
       const now = Date.now();
       const { meta } = await db.prepare("INSERT INTO daily (name, fetched_at, body) VALUES (?1, ?2, '') ON CONFLICT (name) DO UPDATE SET fetched_at = ?2 WHERE fetched_at <= ?3")
         .bind(`403:${host}`, new Date(now).toISOString(), new Date(now - HOUR_MS).toISOString()).run();
-      if (meta.changes) await slack(hook, `:no_entry: elfe: ${HOSTS[host] ?? host} answered 403 (blocked or throttled). Until it answers again, elfe shows the last good copy where it has one. No more alerts about this provider for an hour.`);
+      if (meta.changes) await slack(hook, `:no_entry: elfe: ${HOSTS[host] ?? host} answered 403 (blocked or throttled). Until it answers again, ${MEANWHILE[host] ?? 'elfe shows the last good copy where it has one'}. No more alerts about this provider for an hour.`);
     } catch (e) {
       console.warn('elfe: 403 alert failed', e);
     }

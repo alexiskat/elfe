@@ -1,6 +1,7 @@
 // Spaces come from the booking system, as the timetable feed's own counts can be old (src/booking.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildDays, buildVenue, type Deps } from '../src/data';
+import { buildDay, buildDays, buildVenue, type Deps } from '../src/data';
+import type { Slot } from '../src/types';
 
 const NOW = new Date('2026-12-29T10:00:00Z');
 const slot = (id: string, time: string, availability: string, more = {}) => ({
@@ -56,13 +57,16 @@ describe('live spaces', () => {
   it.each<[string, () => Response, string?]>([
     ['is blocked', () => new Response('', { status: 403 })],
     ['answers in another shape', () => Response.json({ error: 'x' })],
+    ['lists nothing', () => Response.json([null, 'x', { id: 'A1', locations: 'x' }])],
     ['gives no cookie', () => Response.json([act('A1', '11:00', 1)]), ''],
-    ['leaves the session out', () => Response.json([null, 'x', { id: 'A1', locations: 'x' }, act('A1', '12:00', 5)])],
-    ['has no number for it', () => Response.json([act('A1', '11:00', null)])],
-  ])('keep the feed\'s count when the booking system %s', async (_, sessions, cookie) => {
+    ['leaves the session out', () => Response.json([act('A1', '12:00', 5)])],
+    ['has no number for it', () => Response.json([act('A1', '11:00', null), act('B2', '12:00', 5)])],
+  ])('say "Check with venue", never the feed\'s count, when the booking system %s', async (_, sessions, cookie) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { day } = setup([slot('A1', '11:00', '30')], sessions, cookie);
-    expect((await day())[0].spaces).toBe(30);
+    const [s] = await day();
+    expect(s).toMatchObject({ spaces: null, ask: true, cal: true });
+    expect(s.book).toBe('https://edinburghleisure.gladstonego.cloud/book/calendar/A1?activityDate=2026-12-29T11:00:00Z');
   });
 
   it('are asked for only where there are any: not for drop-ins, other systems or odd ids', async () => {
@@ -76,5 +80,53 @@ describe('live spaces', () => {
     await buildDays(['2026-12-29', '2026-12-30'], deps, { main: true, ids: [] });
     expect(urls.filter((u) => u.pathname.endsWith('/anonymous'))).toHaveLength(1);
     expect(urls).toHaveLength(3);
+  });
+});
+
+describe('while the booking system is blocked', () => {
+  const at = (min: number) => new Date(NOW.getTime() + min * 60_000);
+  /** Visits at these minutes; each is a new page load, as in worker.ts. */
+  function timeline(load: (deps: Deps) => Promise<Slot[]>) {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const s = { up: true, left: 1, timetable: 0, booking: 0 };
+    const { deps, urls } = setup([slot('A1', '11:00', '30')], () => (s.up ? Response.json([act('A1', '11:00', s.left)]) : new Response('', { status: 403 })));
+    const real = deps.fetch;
+    const fetch = (async (u: string, i?: RequestInit) => { if (!u.includes('gladstonego')) s.timetable++; return real(u, i); }) as typeof globalThis.fetch;
+    const visit = async (min: number) => {
+      s.timetable = 0; urls.length = 0;
+      const [x] = await load({ ...deps, fetch, now: () => at(min), booking: {}, blocked: new Set() });
+      s.booking = urls.length;
+      return x.ask ? 'ask' : x.spaces;
+    };
+    return { s, visit };
+  }
+  it.each<[string, (d: Deps) => Promise<Slot[]>]>([
+    ['a day', async (d) => (await buildDay('2026-12-29', d)).slots],
+    ['a venue\'s week', async (d) => (await buildVenue(3272, d))[0].slots],
+  ])('%s keeps recent real counts, then says to check, and asks again each minute', async (_, load) => {
+    const { s, visit } = timeline(load);
+    expect(await visit(0)).toBe(1);
+    s.up = false;
+    expect(await visit(11)).toBe(1);     // blocked: the count from 11 minutes ago, not the feed's 30
+    expect(await visit(11.5)).toBe(1);
+    expect(s.booking).toBe(0);           // not asked again within the minute
+    expect(await visit(12.1)).toBe(1);
+    expect(s.booking).toBe(2);           // asked again after it...
+    expect(s.timetable).toBe(0);         // ...without asking for the timetable, which is fresh
+    expect(await visit(15.1)).toBe('ask'); // too old to trust
+    s.up = true; s.left = 4;
+    expect(await visit(16.2)).toBe(4);
+    expect(s.timetable).toBe(0);
+    await visit(17.5);
+    expect(s.booking).toBe(0);           // all well: nothing to ask until the copy is 10 minutes old
+    await visit(21.1);
+    expect(s.timetable).toBe(1);         // and the timetable keeps its own 10 minutes (last asked at 11)
+  });
+  it('a first visit during a block recovers after a minute', async () => {
+    const { s, visit } = timeline(async (d) => (await buildDay('2026-12-29', d)).slots);
+    s.up = false;
+    expect(await visit(0)).toBe('ask');
+    s.up = true;
+    expect(await visit(1.1)).toBe(1);
   });
 });
