@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ageOf, clock, datedFrom, dateRange, minutes, parseCapital, parseFilm, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
+import { ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
 import { onlyFor, PROVIDERS, providersFor } from '../src/providers';
 import { duration, stageSlots, type Show } from '../src/providers/stage';
 import { venueBySlug } from '../src/venues';
@@ -28,7 +28,7 @@ describe('reading their text', () => {
     expect(['Approx. 2 hours 10 minutes (including a 20 min interval)', '2 hours (including a 20 min interval)', 'Approx. 1hour, 55 mins (including 20 min interval)', 'Approx. 45 minutes, no interval', 'Approx 90 mins plus interval', 'TBC'].map(minutes)).toEqual([130, 120, 115, 45, undefined, undefined]);
   });
   it('reads ages, prices, clock times and dates without a year', () => {
-    expect(['STRICTLY 14+ Do not', '3+ and their families', 'Suitable for all ages', 'TBC'].map(ageOf)).toEqual(['14+', '3+', 'All ages', undefined]);
+    expect(['STRICTLY 14+ Do not', '3+ and their families', 'Suitable for all ages', 'TBC', 'Age 12 + (Guideline)'].map(ageOf)).toEqual(['14+', '3+', 'All ages', undefined, '12+']);
     expect(['£26', '£40.00', '£15.00 - £40.50', 'Free'].map(prices)).toEqual(['£26', '£40', '£15–£40.50', undefined]);
     expect(['7:30pm', '2pm', '12pm', '12.15am', '19:30', '7', 'late'].map(clock)).toEqual(['19:30', '14:00', '12:00', '00:15', '19:30', undefined, undefined]);
     expect(datedFrom('Tue 29 Dec', '2026-12-28')).toBe('2026-12-29');
@@ -86,6 +86,75 @@ describe('parseTraverse', () => {
   it('leaves out events elsewhere', () => expect(parseTraverse(traverse('Online'), 'u', RANGE)).toBeNull());
 });
 
+const lyInstance = (day: string, at: string, id: number, said = 'syncValue') => `<li><event-manager :availability-data="{ &#039;availabilityOverride&#039; : &#039;${said}&#039;, }" :button-data="{ &#039;buttonDefaultUrl&#039; : &#039;https://lyceum.org.uk/book/instance/${id}&#039;, }" class="c-instance"><h4 class="c-instance__date"><time>${day} <span class="c-instance__datetime">${at}</span></time></h4></event-manager></li>`;
+const LYCEUM = `<h1 class="c-page-header__title "> A Christmas Carol </h1><event-manager mode="entry">Book</event-manager>${lyInstance('Tue 29 Dec', '7pm', 1, 'Selling Fast')}${lyInstance('Sat 2 Jan', '2pm', 2, 'Sold Out')}${lyInstance('Sat 30 Jan', '2pm', 3)}
+<dt class="c-meta__key">Age</dt><dd class="c-meta__value">7+</dd><dt class="c-meta__key">Running Time</dt><dd class="c-meta__value">Approx. 1hour, 55 mins (including 20 min interval)</dd>`;
+const lyCard = (slug: string, title: string, ...ds: string[]) => `<div class="c-media c-media--event"><h3 class="c-media__title "> ${title} </h3>${ds.map((d) => `<time datetime="${d}T19:00:00+00:00">x</time>`).join('')}<a href="https://lyceum.org.uk/events/${slug}">More info</a></div>`;
+
+describe('the Lyceum', () => {
+  it('reads times, age and length, and says sold out only when the page does', () => {
+    expect(parseLyceum(LYCEUM, 'u', RANGE)).toEqual({ title: 'A Christmas Carol', venue: 'royal-lyceum-theatre', details: 'u', age: '7+', length: 115, times: [
+      { id: '1', start: '2026-12-29 19:00', mins: 115, book: 'https://lyceum.org.uk/book/instance/1' },
+      { id: '2', start: '2027-01-02 14:00', mins: 115, book: 'https://lyceum.org.uk/book/instance/2', badge: 'Sold out' },
+    ] });
+    expect(() => parseLyceum('<h1>New</h1>', 'u', RANGE)).toThrow('did the page change');
+  });
+  it('lists shows, not cheap-seat copies of them, courses or gift vouchers', () => {
+    const html = lyCard('carol', 'A Christmas Carol', '2026-11-28', '2027-01-03') + lyCard('carol-secret-seats', 'A Christmas Carol - SECRET SEATS', '2026-12-02', '2027-01-03') + lyCard('short', 'Young Artists: Short Courses', '2027-01-04') + lyCard('vouchers', 'Gift Vouchers');
+    expect(parseLyceumList(html)).toEqual([{ url: 'https://lyceum.org.uk/events/carol', from: '2026-11-28', to: '2027-01-03' }]);
+  });
+});
+
+describe('Church Hill Theatre', () => {
+  const when = (iso: string, id: string, extra = '') => `{\\"firstInstanceDateTime\\":\\"${iso}\\",\\"bookingUrl\\":\\"https://tickets.example/x\\",\\"soldOut\\":false${extra},\\"id\\":\\"${id}\\"}`;
+  const event = (slug: string, type: string, ...ps: string[]) => `\\"performances\\":[${ps.join(',')}],\\"slug\\":\\"${slug}\\",\\"type\\":[\\"${type}\\"]`;
+  const card = (slug: string, title: string, venue = 'Church Hill Theatre') => `<a class="w" href="/events/${slug}"><h3>${title}</h3><p>${venue}</p></a>`;
+  it('takes each show\'s own times from the page data, as London time, and skips 4 am placeholders', () => {
+    const html = card('darling', 'Home, I&#x27;m Darling') + card('messiah', 'Messiah', 'Usher Hall') + event('messiah', 'music', when('2027-07-01T18:30:00.000Z', 'aaaaaaaaaaaa')) + event('darling', 'family', when('2027-07-01T18:30:00.000Z', 'bbbbbbbbbbbb'), when('2027-07-02T03:00:00.000Z', 'cccccccccccc'));
+    expect(parseChurchHill(html, ['2027-07-01', '2027-07-09'])).toEqual([{ title: "Home, I'm Darling", venue: 'church-hill-theatre', details: 'https://cultureedinburgh.com/events/darling', kids: true, genre: 'Family', times: [{ id: 'bbbbbbbbbbbb', start: '2027-07-01 19:30', book: 'https://tickets.example/x' }] }]);
+    expect(parseChurchHill(html, RANGE)).toEqual([]); // nothing on this week is fine
+    expect(() => parseChurchHill('<h1>New site</h1>', RANGE)).toThrow('did the page change');
+  });
+});
+
+describe('Bedlam', () => {
+  const B = 'https://tickets.bedlamtheatre.co.uk/', time = (iso: string, a: string, b: string) => `<span data-time="${iso}"><time datetime="${a}">x</time><time datetime="${b}">x</time></span>`;
+  const home = `<h2>Upcoming events</h2><article><a href="${B}ledger/">Ledger</a><time datetime="2026-12-30">x</time><time datetime="2027-01-20">x</time></article><article><a href="${B}ball/">Andromeda&#x27;s Dance</a><time datetime="2027-01-02">x</time>${time('2027-01-02T21:00:00+00:00', '21:00', '01:30')}</article><article><a href="${B}later/">Later</a><time datetime="2027-02-02">x</time></article>`;
+  const week = `<details data-date="2027-01-04"><a class="event soldout" href="${B}ledger/7/">${time('2027-01-04T19:30:00+00:00', '19:30', '21:15')}</a><a class="event available" href="https://evil.example/ledger/8/">${time('2027-01-04T19:30:00+00:00', '19:30', '21:15')}</a></details>`;
+  it('opens a calendar page per week of a run, takes a single date from the list, and leaves later shows alone', async () => {
+    const asked: string[] = [];
+    const shows = await SITES.bedlam(async (u) => { asked.push(u.slice(B.length)); return u === B ? home : u.endsWith('W01') ? week : '<details data-date="x"></details>'; }, RANGE);
+    expect(asked).toEqual(['', 'ledger/?date=2026-W53', 'ledger/?date=2027-W01']);
+    expect(shows.map((s) => [s.title, s.times])).toEqual([
+      ['Ledger', [{ id: '7', start: '2027-01-04 19:30', mins: 105, book: `${B}ledger/7/`, badge: 'Sold out' }]],
+      ["Andromeda's Dance", [{ id: 'ball', start: '2027-01-02 21:00', mins: 270, book: `${B}ball/` }]], // past midnight
+    ]);
+    expect(await SITES.bedlam(async () => '<h2>Upcoming events</h2>', RANGE)).toEqual([]); // students are away
+    await expect(SITES.bedlam(async () => '<h1>New shop</h1>', RANGE)).rejects.toThrow('did the page change');
+    expect(() => parseBedlamWeek('<p>x</p>', 'u', RANGE)).toThrow('no calendar');
+  });
+  it('knows ISO weeks around New Year', () => expect(['2026-12-31', '2027-01-03', '2027-01-04', '2027-12-31'].map(isoWeek)).toEqual(['2026-W53', '2026-W53', '2027-W01', '2027-W52']));
+});
+
+describe('Assembly Roxy', () => {
+  // Nuxt's flat list: each field's value is a position in the list
+  const nuxt = (...objects: object[]) => { const all: unknown[] = []; for (const o of objects) { const refs: Record<string, number> = {}; for (const [k, v] of Object.entries(o)) refs[k] = all.push(v) - 1; all.push(refs); } return `<script type="application/json" id="__NUXT_DATA__">${JSON.stringify(all)}</script>`; };
+  const show = (slug: string, first: string | null, last = first) => ({ slug, name: `Show ${slug}`, first_performance_date: first, last_performance_date: last, red61_event_id: `3:${slug}`, event_type: 'Comedy', price_from: '11.25', description: 'NOT STORED' });
+  const perf = (slug: string, id: string, datetime: string, extra = {}) => ({ id, eventid: `3:${slug}`, datetime, duration: '90', is_sold_out: false, isCancelled: false, ...extra });
+  it('follows links to shows the home page leaves out, and opens the booking page of this week\'s only', async () => {
+    const R = 'https://assemblyroxy.com', asked: string[] = [];
+    const pages: Record<string, string> = {
+      '/': nuxt(show('a', '2027-03-01T19:30:00')),
+      '/whats-on/a': nuxt(show('a', '2027-03-01T19:30:00'), show('b', '2026-12-30T19:30:00', '2027-02-01T19:30:00'), show('sold-elsewhere', null)),
+      '/whats-on/b/performances': nuxt(show('b', ''), { id: '3:b', venue: 'Roxy Theatre', subvenue: 'Upstairs', ageSuitabilityTitle: 'Age 12 + (Guideline)' }, perf('b', '3:1', '2026-12-30 19:30:00', { is_sold_out: true }), perf('b', '3:2', '2026-12-31 19:30:00', { isCancelled: true }), perf('b', '3:3', '2027-02-01 19:30:00'), perf('other', '3:4', '2026-12-30 19:30:00')),
+    };
+    const shows = await SITES.roxy(async (u) => { asked.push(u.slice(R.length)); return pages[u.slice(R.length)] ?? null; }, RANGE);
+    expect(asked).toEqual(['/', '/whats-on/a', '/whats-on/b', '/whats-on/sold-elsewhere', '/whats-on/b/performances']);
+    expect(shows).toEqual([{ title: 'Show b', venue: 'assembly-roxy', details: `${R}/whats-on/b`, age: '12+', genre: 'Comedy', length: 90, times: [{ id: '3-1', start: '2026-12-30 19:30', mins: 90, book: `${R}/whats-on/b/performances`, price: 'from £11.25', room: 'Upstairs', badge: 'Sold out' }] }]);
+    await expect(SITES.roxy(async () => '<h1>New site</h1>', RANGE)).rejects.toThrow('did the site change');
+  });
+});
+
 describe('reading a whole site', () => {
   it('asks Traverse for the next page only while events there could be in range, and opens only those in range', async () => {
     const asked: string[] = [], T = 'https://www.traverse.co.uk/whats-on';
@@ -127,10 +196,10 @@ describe('stageSlots', () => {
   });
   it('is asked for only when Theatre or Film is ticked, never for "All"', () => {
     const names = (what: Parameters<typeof providersFor>[0]) => providersFor(what, []).map((p) => p.name);
-    expect(names(['film'])).toEqual(['Filmhouse', 'Dominion Cinema']);
-    expect(names(['theatre'])).toEqual(['Capital Theatres', 'Traverse Theatre']);
+    expect(names(['film'])).toEqual(['Filmhouse', 'Dominion Cinema', 'Scotsman Picturehouse']);
+    expect(names(['theatre'])).toEqual(['Capital Theatres', 'Traverse Theatre', 'Royal Lyceum Theatre', 'Church Hill Theatre', 'Bedlam Theatre', 'Assembly Roxy']);
     expect(names([])).not.toContain('Filmhouse');
-    expect(names([])).toHaveLength(PROVIDERS.length - 4);
+    expect(names([])).toHaveLength(PROVIDERS.length - 9);
     expect(['filmhouse', 'kings-theatre', 'braid-hills-golf-course', 'oriam', 'warrender-swim-centre'].map((s) => onlyFor(venueBySlug(s)!))).toEqual(['film', 'theatre', 'golf', undefined, undefined]);
   });
 });
