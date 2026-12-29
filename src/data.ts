@@ -8,8 +8,8 @@ import type { DayData, RawSlot, Slot } from './types';
 import { askJson } from './upstream';
 import { GOLF_IDS, MAIN_VENUES, venueById } from './venues';
 
-export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database; waitUntil?: (p: Promise<unknown>) => void; blocked?: Set<string>; spent?: { n: number }; careful?: boolean; booking?: { cookie?: Promise<string | null> } };
-// waitUntil: work after the response. For this page load: blocked = sites that answered 403 (upstream.ts), spent = subrequests so far, careful = the browser says the day before was blocked, booking = the booking site's cookie, asked for once (booking.ts)
+export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database; waitUntil?: (p: Promise<unknown>) => void; blocked?: Set<string>; spent?: { n: number }; careful?: boolean; booking?: { cookie?: Promise<string | null>; noCookie?: string; fault?: string } };
+// waitUntil: work after the response. For this page load: blocked = sites that answered 403 (upstream.ts), spent = subrequests so far, careful = the browser says the day before was blocked, booking = the booking site's cookie, asked for once, why there was none, and a fault worth an alert (booking.ts)
 
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
 const KEY = 'https://elfe.cc/_data';
@@ -148,7 +148,7 @@ export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]>
       days = (body.table as { date: string; slots: unknown }[]).map((d) => ({ date: d.date, fetchedAt, slots: normaliseAll(d.slots).sort(byStart), staleVenues: [] }));
     }
     const { set, age } = await liveSpaces(days.flatMap((d) => d.slots), days[0]?.date ?? '', days.at(-1)?.date ?? '', deps, now.getTime(),
-      last && { spacesAt: last[0]?.spacesAt, slots: last.flatMap((d) => d.slots) });
+      last && { spacesAt: last[0]?.spacesAt, spacesFailed: last[0]?.spacesFailed, slots: last.flatMap((d) => d.slots) });
     return days.map(({ date, fetchedAt, slots, staleVenues }) => ({ date, fetchedAt, slots: slots.map(set), staleVenues, ...age }));
   });
   return week.stale ? (week.value ?? []).map((d) => ({ ...d, staleVenues: [postId] })) : week.value!;

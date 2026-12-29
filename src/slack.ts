@@ -28,24 +28,30 @@ const MEANWHILE: Record<string, string> = { // when it isn't the last good copy
 };
 const HOUR_MS = 3600_000;
 
+/** Post `text` unless `key` was posted in the last hour (alertBlocked says how). 2 subrequests. */
+async function hourly(db: D1Database, hook: string, key: string, text: string): Promise<void> {
+  try {
+    const now = Date.now();
+    const { meta } = await db.prepare("INSERT INTO daily (name, fetched_at, body) VALUES (?1, ?2, '') ON CONFLICT (name) DO UPDATE SET fetched_at = ?2 WHERE fetched_at <= ?3")
+      .bind(key, new Date(now).toISOString(), new Date(now - HOUR_MS).toISOString()).run();
+    if (meta.changes) await slack(hook, text);
+  } catch (e) {
+    console.warn('elfe: alert failed', e);
+  }
+}
+
 /**
  * Post each site in `hosts` (they answered 403: blocked or throttled) to Slack, at most once an hour per site, for all
  * visitors together. The hour is kept in the `daily` table, as one statement, so of many at once only one posts.
  * Costs 2 subrequests per site, so it's called last, once every copy is saved. `room`: how many are left; with too few,
- * the next blocked page load posts it.
+ * the next blocked page load posts it. `fault`: a site that answered, or timed out, without what we need, and why.
  */
-export async function alertBlocked(env: Env, hosts: Iterable<string>, room: number): Promise<void> {
+export async function alertBlocked(env: Env, hosts: Iterable<string>, room: number, fault?: { host: string; why: string }): Promise<void> {
   const { DB: db, SLACK_WEBHOOK_URL: hook } = env;
   if (!db || !hook) return;
   for (const host of hosts) {
     if ((room -= 2) < 0) return;
-    try {
-      const now = Date.now();
-      const { meta } = await db.prepare("INSERT INTO daily (name, fetched_at, body) VALUES (?1, ?2, '') ON CONFLICT (name) DO UPDATE SET fetched_at = ?2 WHERE fetched_at <= ?3")
-        .bind(`403:${host}`, new Date(now).toISOString(), new Date(now - HOUR_MS).toISOString()).run();
-      if (meta.changes) await slack(hook, `:no_entry: elfe: ${HOSTS[host] ?? host} answered 403 (blocked or throttled). Until it answers again, ${MEANWHILE[host] ?? 'elfe shows the last good copy where it has one'}. No more alerts about this provider for an hour.`);
-    } catch (e) {
-      console.warn('elfe: 403 alert failed', e);
-    }
+    await hourly(db, hook, `403:${host}`, `:no_entry: elfe: ${HOSTS[host] ?? host} answered 403 (blocked or throttled). Until it answers again, ${MEANWHILE[host] ?? 'elfe shows the last good copy where it has one'}. No more alerts about this provider for an hour.`);
   }
+  if (fault && room >= 2) await hourly(db, hook, `fault:${fault.host}`, `:warning: elfe: ${HOSTS[fault.host] ?? fault.host} isn't giving elfe what it needs: ${fault.why}. Until it does, ${MEANWHILE[fault.host] ?? 'elfe shows the last good copy where it has one'}. No more alerts about this fault for an hour.`);
 }
