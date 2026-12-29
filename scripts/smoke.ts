@@ -46,11 +46,12 @@ export function dailyProblems(ages: unknown, now: Date): string[] {
   });
 }
 
-/** /_data/day: the booking site gave its spaces within the hour (src/booking.ts), so a short block isn't a fault. No bookable sessions: nothing to check. */
+/** /_data/day: the booking site gave its spaces within the hour (src/booking.ts). Not a fault: no bookable
+ * sessions, or a 403, which it gives everyone outside the UK, so to elfe when GitHub's machine in the US asks. A 403 in the UK alerts Slack. */
 export function spacesProblems(day: unknown, now: Date): string[] {
-  const d = (day ?? {}) as { slots?: { act?: string }[]; spacesAt?: string };
+  const d = (day ?? {}) as { slots?: { act?: string }[]; spacesAt?: string; spacesFailed?: string };
   if (!Array.isArray(d.slots)) return ['no sessions list'];
-  if (!d.slots.some((s) => s.act)) return [];
+  if (!d.slots.some((s) => s.act) || d.spacesFailed === 'blocked') return [];
   if (!d.spacesAt) return ['the booking site has given no spaces for today'];
   return now.getTime() - Date.parse(d.spacesAt) < 3_600_000 ? [] : [`last real spaces from ${d.spacesAt}, over an hour ago`];
 }

@@ -42,9 +42,10 @@ describe('daily data freshness (smoke --daily)', () => {
 
 it('real spaces: given within the hour, or no bookable sessions', () => {
   const now = new Date('2026-12-29T12:00:00Z'), slots = [{ act: 'A1' }];
-  expect(spacesProblems({ slots, spacesAt: '2026-12-29T11:30:00.000Z', spacesFailed: true }, now)).toEqual([]);
+  expect(spacesProblems({ slots, spacesAt: '2026-12-29T11:30:00.000Z', spacesFailed: 'failed' }, now)).toEqual([]);
+  expect(spacesProblems({ slots, spacesFailed: 'blocked' }, now)).toEqual([]); // outside the UK
   expect(spacesProblems({ slots, spacesAt: '2026-12-29T10:59:00.000Z' }, now)).toEqual(['last real spaces from 2026-12-29T10:59:00.000Z, over an hour ago']);
-  expect(spacesProblems({ slots, spacesFailed: true }, now)).toEqual(['the booking site has given no spaces for today']);
+  expect(spacesProblems({ slots, spacesFailed: 'failed' }, now)).toEqual(['the booking site has given no spaces for today']);
   expect(spacesProblems({ slots: [{}] }, now)).toEqual([]);
   expect(spacesProblems({ error: 'x' }, now)).toEqual(['no sessions list']);
 });

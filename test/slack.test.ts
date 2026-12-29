@@ -9,8 +9,8 @@ const { DatabaseSync } = node.getBuiltinModule('node:sqlite');
 const HOOK = 'https://hooks.slack.test/x';
 let posts: string[], jobs: Promise<unknown>[], DB: D1Database, blocked: (url: string) => boolean;
 const ctx = { waitUntil: (p: Promise<unknown>) => { jobs.push(p); }, passThroughOnException() {} } as unknown as ExecutionContext;
-const get = async (path: string, env: object = { DB, SLACK_WEBHOOK_URL: HOOK }) => {
-  const res = await worker.fetch(new Request('https://elfe.cc' + path), env as never, ctx);
+const get = async (path: string, env: object = { DB, SLACK_WEBHOOK_URL: HOOK }, country?: string) => {
+  const res = await worker.fetch(Object.assign(new Request('https://elfe.cc' + path), country ? { cf: { country } } : {}), env as never, ctx);
   while (jobs.length) await Promise.all(jobs.splice(0));
   return res;
 };
@@ -63,11 +63,16 @@ describe('Slack alert on a 403', () => {
     const real = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => (u.includes('/timetable/') ? Response.json({ slots }) : real(u, i))));
     posts.length = 0;
-    await get('/today/gym');
+    await get('/today/gym', undefined, 'US'); // it refuses everyone abroad: no alert, and the hour's one is still to come
+    expect(posts).toEqual([]);
+    await get('/today/gym', undefined, 'GB');
     expect(posts).toHaveLength(1);
     expect(posts[0]).toContain('(spaces, GladstoneGo) answered 403');
     expect(posts[0]).toContain('Check with venue');
     expect(posts[0]).not.toContain('last good copy');
+    vi.setSystemTime(new Date('2026-12-16T13:00:00Z'));
+    await get('/today/gym'); // country unknown: alerts, to be safe
+    expect(posts).toHaveLength(2);
   });
 
   it('covers the daily refresh too', async () => {
