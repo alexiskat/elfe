@@ -340,7 +340,7 @@ describe('venues index', () => {
   const p = venuesIndexPage();
   it('links every venue, leisure and golf in their own groups, with address and postcode', () => {
     expect(count(p, 'href="/venues/')).toBe(venues.length);
-    expect(venues.length).toBe(43); // 23 Edinburgh Leisure + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds + 8 theatres + 3 cinemas
+    expect(venues.length).toBe(42); // 23 Edinburgh Leisure + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds + 7 theatres + 3 cinemas
     expect(p).toMatch(/<h2[^>]*>Climbing, skiing and other sports<\/h2>[\s\S]*Alien Rock[\s\S]*Oriam[\s\S]*Goldenacre[\s\S]*Theatres and cinemas<\/h2>[\s\S]*Festival Theatre[\s\S]*Dominion/);
     expect(p).toMatch(/<h1[^>]*>Venues<\/h1>/);
     expect(p).toMatch(/<h2[^>]*>[^<]*<\/h2>[\s\S]*Royal Commonwealth Pool[\s\S]*<h2[^>]*>Golf courses<\/h2>[\s\S]*Braid Hills Golf Course/);

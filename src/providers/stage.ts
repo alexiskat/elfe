@@ -64,6 +64,5 @@ export const STAGE = [
   site('Royal Lyceum Theatre', 'lyceum', 'theatre', ['royal-lyceum-theatre']),
   site('Church Hill Theatre', 'churchHill', 'theatre', ['church-hill-theatre']),
   site('Bedlam Theatre', 'bedlam', 'theatre', ['bedlam-theatre']),
-  site('Assembly Roxy', 'roxy', 'theatre', ['assembly-roxy']),
   site('Scotsman Picturehouse', 'scotsman', 'film', ['scotsman-picturehouse']),
 ];

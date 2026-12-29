@@ -58,7 +58,7 @@ export const websiteJsonLd = () => ({
 export function llmsTxt(): string {
   return `# elfe
 
-> elfe (${SITE}) is an unofficial, fast, phone-friendly view of Edinburgh Leisure's public timetable: swimming, fitness classes, gym sessions, golf tee times and kids' activities at their venues across Edinburgh, Scotland, with live spaces. Unofficial: elfe is not affiliated with Edinburgh Leisure. It also lists performances at the Festival, King's, Studio, Traverse, Royal Lyceum, Church Hill and Bedlam theatres and Assembly Roxy, and films at the Filmhouse, Dominion and Scotsman Picturehouse, read once a day from their own sites. Nobody books on elfe; every session links to the venue's own site to book.
+> elfe (${SITE}) is an unofficial, fast, phone-friendly view of Edinburgh Leisure's public timetable: swimming, fitness classes, gym sessions, golf tee times and kids' activities at their venues across Edinburgh, Scotland, with live spaces. Unofficial: elfe is not affiliated with Edinburgh Leisure. It also lists performances at the Festival, King's, Studio, Traverse, Royal Lyceum, Church Hill and Bedlam theatres, and films at the Filmhouse, Dominion and Scotsman Picturehouse, read once a day from their own sites. Nobody books on elfe; every session links to the venue's own site to book.
 
 - Covers today and the next 6 days. Times are UK time (Europe/London).
 - Data comes from Edinburgh Leisure's public timetable and is at most about 15 minutes old. Spaces change fast, so treat them as a guide.

@@ -1,8 +1,8 @@
 // Daily: this week's theatre performances and film showings, one D1 `daily` row per provider (src/providers/stage.ts).
 // Run: node scripts/stage.ts stage.sql   (CI: .github/workflows/stage.yml, which then loads the file into D1)
 // Requests are 3 s apart per site (~7 min in all). A site that fails gets no row, so its last good copy stays.
-// Reads only pages their robots.txt allows: never the cinemas' /graphql or /checkout, nor Spektrix or Assembly Roxy's
-// data server (assemblyroxy.pazaz.studio), which both disallow everything.
+// Reads only pages their robots.txt allows: never the cinemas' /graphql or /checkout, nor Spektrix,
+// which disallows everything.
 // Facts only: no descriptions, images or names of cast and staff.
 import type { Show, Showing } from '../src/providers/stage';
 
@@ -205,30 +205,6 @@ export function isoWeek(date: string): string {
 }
 const daysFrom = (from: string, to: string) => Array.from({ length: Math.max(0, (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1) }, (_, i) => new Date(Date.parse(from) + i * 86_400_000).toISOString().slice(0, 10));
 
-// ---- Assembly Roxy: no page lists everything, so follow the links from show to show; a show's booking page has its times.
-type Dict = Record<string, unknown>;
-/** Every object in a Nuxt page's data, its fields filled in one level deep. */
-export function nuxtObjects(html: string): Dict[] {
-  const m = html.match(/<script[^>]*__NUXT_DATA__[^>]*>([\s\S]*?)<\/script>/);
-  if (!m) throw new Error('Assembly Roxy: no page data, did the site change?');
-  const all: unknown[] = JSON.parse(m[1]); // a flat list: a field's value is its position in it
-  return all.filter((o): o is Dict => !!o && typeof o === 'object' && !Array.isArray(o)).map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? all[v] : v])));
-}
-export const roxyShows = (objects: Dict[]) => objects.filter((o) => typeof o.slug === 'string' && /^[a-z0-9-]+$/.test(o.slug) && typeof o.name === 'string' && 'first_performance_date' in o);
-export function parseRoxy(html: string, show: Dict, range: Range): Show | null {
-  const objects = nuxtObjects(html), raw = objects.find((o) => o.id === show.red61_event_id && 'ageSuitabilityTitle' in o);
-  if (raw && !/roxy/i.test(String(raw.venue))) return null; // Assembly runs other venues in August
-  const details = `https://assemblyroxy.com/whats-on/${show.slug}`, price = +String(show.price_from) > 0 ? `from ${prices(`£${show.price_from}`)}` : undefined;
-  const seen = new Map(objects.filter((o) => typeof o.datetime === 'string' && o.eventid === show.red61_event_id && o.isCancelled !== true).map((o) => [String(o.id), o]));
-  if (!seen.size) throw new Error(`${details}: no performances, did the page change?`);
-  const times = [...seen].flatMap(([id, o]): Showing[] => {
-    const start = String(o.datetime).slice(0, 16), mins = +String(o.duration);
-    return inRange(start, range) ? [{ id: id.replace(/\D+/g, '-'), start, ...(mins > 0 && mins < 600 ? { mins } : {}), book: `${details}/performances`, ...(price ? { price } : {}), ...(raw?.subvenue ? { room: text(String(raw.subvenue)) } : {}), ...(o.is_sold_out === true ? { badge: 'Sold out' as const } : {}) }] : [];
-  });
-  const age = ageOf(String(raw?.ageSuitabilityTitle ?? '')), length = times[0]?.mins, genre = text(String(show.event_type ?? '')).replace(/^theatre$/i, '');
-  return times.length ? { title: text(String(show.name)), venue: 'assembly-roxy', details, ...(/famil|child/i.test(genre) ? { kids: true as const } : {}), ...(age ? { age } : {}), ...(genre ? { genre } : {}), ...(length ? { length } : {}), times } : null;
-}
-
 type Get = (url: string) => Promise<string | null>; // null: 404, the page is gone
 const must = async (get: Get, url: string) => { const s = await get(url); if (s === null) throw new Error(`${url}: not found, did it move?`); return s; };
 
@@ -283,23 +259,6 @@ export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[]>> 
       if (e.once) times.push({ id: e.slug, ...e.once, book: e.url, ...(e.soldOut ? { badge: 'Sold out' as const } : {}) });
       else for (const w of new Set(daysFrom(e.from > range[0] ? e.from : range[0], e.to < range[1] ? e.to : range[1]).map(isoWeek))) times.push(...parseBedlamWeek(await must(get, `${e.url}?date=${w}`), e.url, range));
       if (times.length) out.push({ title: e.title, venue: 'bedlam-theatre', details: e.url, times });
-    }
-    return out;
-  },
-  roxy: async (get, range) => {
-    const R = 'https://assemblyroxy.com', shows = new Map(roxyShows(nuxtObjects(await must(get, `${R}/`))).map((s) => [s.slug as string, s])), out: Show[] = [];
-    if (!shows.size) throw new Error('Assembly Roxy: no shows on the home page, did it change?');
-    let left = 40; // shortcut: at most 40 show pages; they had 12 in December 2026. Raise it if the log says it ran out
-    for (const slug of shows.keys()) { // grows as it goes: a Map's loop also visits what's added on the way
-      if (!left--) { console.log('note roxy: more than 40 shows, the rest were not read'); break; }
-      const page = await get(`${R}/whats-on/${slug}`);
-      for (const s of page ? roxyShows(nuxtObjects(page)) : []) if (!shows.has(s.slug as string)) shows.set(s.slug as string, s);
-    }
-    const day = (x: unknown) => String(x ?? '').slice(0, 10);
-    for (const s of shows.values()) {
-      if (!s.first_performance_date || day(s.first_performance_date) > range[1] || day(s.last_performance_date) < range[0]) continue; // no date: sold by someone else
-      const page = await get(`${R}/whats-on/${s.slug}/performances`), show = page && parseRoxy(page, s, range);
-      if (show) out.push(show);
     }
     return out;
   },
