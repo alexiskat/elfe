@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe('Slack alert on a 403', () => {
+describe('Slack alerts', () => {
   it('names the provider, once an hour however many visitors and calls are blocked', async () => {
     await Promise.all([get('/today/gym'), get('/tomorrow/gym')]);
     expect(posts).toHaveLength(1);
@@ -73,6 +73,92 @@ describe('Slack alert on a 403', () => {
     vi.setSystemTime(new Date('2026-12-16T13:00:00Z'));
     await get('/today/gym'); // country unknown: alerts, to be safe
     expect(posts).toHaveLength(2);
+  });
+
+  describe('when the booking site fails without a 403', () => {
+    const START = Date.parse('2026-12-16T13:00:00Z');
+    const act = (i: number, slot: object) => ({ id: `A${i}`, locations: [{ slots: [slot] }] });
+    const good = (n = 5) => Response.json(Array.from({ length: n }, (_, i) => act(i, { startTime: new Date(START).toISOString(), availability: { inCentre: 3 } })));
+    let sessions: () => Response | Promise<Response>, cookie: Response | null;
+    const at = (hhmm: string) => vi.setSystemTime(new Date(`2026-12-16T${hhmm}:00Z`));
+    const serve = (n = 5) => {
+      const slots = Array.from({ length: n }, (_, i) => ({ id: String(i), title: 'Gym', venuePostId: '3272', activity_id: `A${i}`, capacity: '9', availability: '5', data_source: 'gladstone', start_time: '2026-12-16 13:00:00', end_time: '2026-12-16 14:00:00', category: [] }));
+      const store = new Map<string, Response>(), real = globalThis.fetch;
+      vi.stubGlobal('caches', { default: { match: async (k: string) => store.get(k)?.clone(), put: async (k: string, r: Response) => { store.set(k, r); } } });
+      vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => {
+        if (u.includes('/timetable/')) return Response.json({ slots: u.includes('post_id=3272&') ? slots : [] });
+        if (u.endsWith('/anonymous')) return cookie ?? new Response('', { headers: { 'set-cookie': 'Jwt=x' } });
+        return u.includes('/sessions') ? sessions() : real(u, i);
+      }));
+    };
+    const visit = (country = 'GB') => get('/_data/day/2026-12-16', undefined, country);
+    beforeEach(() => { cookie = null; sessions = () => good(); serve(); });
+
+    it.each<[string, () => Response, string]>([
+      ['refuses the request', () => new Response('', { status: 400 }), 'HTTP 400'],
+      ['sends a web page', () => new Response('<html>'), 'not JSON'],
+      ['answers in another shape', () => Response.json({ data: [] }), 'no spaces in the answer'],
+      ['renames the count', () => Response.json([act(0, { startTime: '2026-12-16T13:00:00Z', availability: { left: 3 } })]), 'no spaces in the answer'],
+      ['changes its times', () => Response.json([act(0, { startTime: '13:00', availability: { inCentre: 3 } })]), 'no spaces in the answer'],
+    ])('alerts at once when it %s', async (_, answer, why) => {
+      sessions = answer;
+      await visit();
+      expect(posts).toHaveLength(1);
+      expect(posts[0]).toContain('(spaces, GladstoneGo)');
+      expect(posts[0]).toContain(why);
+      expect(posts[0]).toContain('Check with venue');
+    });
+
+    it('alerts when it gives no cookie', async () => {
+      cookie = new Response('');
+      await visit();
+      expect(posts).toHaveLength(1);
+      expect(posts[0]).toContain('no cookie');
+    });
+
+    it('alerts once an hour, and not for a visitor abroad', async () => {
+      sessions = () => new Response('', { status: 400 });
+      await visit('US');
+      expect(posts).toEqual([]);
+      at('12:02'); await visit();
+      at('12:04'); await visit();
+      at('13:01'); await visit();
+      expect(posts).toHaveLength(1);
+      at('13:03'); await visit();
+      expect(posts).toHaveLength(2);
+    });
+
+    it.each<[string, () => Response, string]>([
+      ['timeout', () => { throw new Error('aborted'); }, 'network error'],
+      ['HTTP 503', () => new Response('', { status: 503 }), 'HTTP 503'],
+    ])('one %s is not news, two running are', async (_, answer, why) => {
+      sessions = answer; await visit();
+      at('12:02'); sessions = () => good(); await visit();
+      at('12:20'); sessions = answer; await visit();
+      expect(posts).toEqual([]);
+      at('12:22'); await visit();
+      expect(posts).toHaveLength(1);
+      expect(posts[0]).toContain(why);
+      expect(posts[0]).toContain('twice running');
+    });
+
+    it('counts two failures running of a venue\'s week too', async () => {
+      const real = globalThis.fetch;
+      const slots = Array.from({ length: 5 }, (_, i) => ({ id: String(i), title: 'Gym', venuePostId: '3272', activity_id: `A${i}`, capacity: '9', availability: '5', data_source: 'gladstone', start_time: '2026-12-16 13:00:00', end_time: '2026-12-16 14:00:00', category: [] }));
+      vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => (u.includes('/initial') ? Response.json({ table: [{ date: '2026-12-16', slots }] }) : real(u, i))));
+      sessions = () => new Response('', { status: 503 });
+      await get('/_data/venue/3272', undefined, 'GB');
+      expect(posts).toEqual([]);
+      at('12:02'); await get('/_data/venue/3272', undefined, 'GB');
+      expect(posts).toHaveLength(1);
+    });
+
+    it('stays quiet when all is well, or when it lists none of just a few sessions', async () => {
+      await visit();
+      serve(4); sessions = () => Response.json([]);
+      await visit();
+      expect(posts).toEqual([]);
+    });
   });
 
   it('covers the daily refresh too', async () => {

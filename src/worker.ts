@@ -17,9 +17,9 @@ import { MAIN_VENUES, venueById, venueBySlug } from './venues';
 import { fetchPlan, matchSlot, parseView, serverDayCount, WHATS, type View } from './view';
 import type { Env } from './types';
 
-/** What one request (or cron run) works with. Its background work is tracked, so the 403 alert can go last. */
+/** What one request (or cron run) works with. Its background work is tracked, so the alerts can go last. */
 export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: (country?: unknown) => Promise<void> } => {
-  const jobs: Promise<unknown>[] = [], blocked = new Set<string>(), spent = { n: 1 }; // 1: the page's database read, if any
+  const jobs: Promise<unknown>[] = [], blocked = new Set<string>(), spent = { n: 1 }, booking: Deps['booking'] = {}; // 1: the page's database read, if any
   return {
     fetch: (i, init) => fetch(i, init),
     cache: caches.default,
@@ -27,11 +27,12 @@ export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: (c
     venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched as their own day, only when golf is picked
     db: env?.DB,
     waitUntil: ctx && ((p) => { jobs.push(p); ctx.waitUntil(p); }),
-    blocked, spent, booking: {},
+    blocked, spent, booking,
     // the booking site refuses everyone outside the UK: not news
     alerts: async (country) => {
       await Promise.allSettled(jobs);
-      if (env) await alertBlocked(env, [...blocked].filter((h) => h !== BOOKING_HOST || !country || country === 'GB'), 50 - spent.n);
+      const uk = !country || country === 'GB';
+      if (env) await alertBlocked(env, [...blocked].filter((h) => h !== BOOKING_HOST || uk), 50 - spent.n, uk && booking.fault ? { host: BOOKING_HOST, why: booking.fault } : undefined);
     },
   };
 };
