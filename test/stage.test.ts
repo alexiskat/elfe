@@ -136,25 +136,6 @@ describe('Bedlam', () => {
   it('knows ISO weeks around New Year', () => expect(['2026-12-31', '2027-01-03', '2027-01-04', '2027-12-31'].map(isoWeek)).toEqual(['2026-W53', '2026-W53', '2027-W01', '2027-W52']));
 });
 
-describe('Assembly Roxy', () => {
-  // Nuxt's flat list: each field's value is a position in the list
-  const nuxt = (...objects: object[]) => { const all: unknown[] = []; for (const o of objects) { const refs: Record<string, number> = {}; for (const [k, v] of Object.entries(o)) refs[k] = all.push(v) - 1; all.push(refs); } return `<script type="application/json" id="__NUXT_DATA__">${JSON.stringify(all)}</script>`; };
-  const show = (slug: string, first: string | null, last = first) => ({ slug, name: `Show ${slug}`, first_performance_date: first, last_performance_date: last, red61_event_id: `3:${slug}`, event_type: 'Comedy', price_from: '11.25', description: 'NOT STORED' });
-  const perf = (slug: string, id: string, datetime: string, extra = {}) => ({ id, eventid: `3:${slug}`, datetime, duration: '90', is_sold_out: false, isCancelled: false, ...extra });
-  it('follows links to shows the home page leaves out, and opens the booking page of this week\'s only', async () => {
-    const R = 'https://assemblyroxy.com', asked: string[] = [];
-    const pages: Record<string, string> = {
-      '/': nuxt(show('a', '2027-03-01T19:30:00')),
-      '/whats-on/a': nuxt(show('a', '2027-03-01T19:30:00'), show('b', '2026-12-30T19:30:00', '2027-02-01T19:30:00'), show('sold-elsewhere', null)),
-      '/whats-on/b/performances': nuxt(show('b', ''), { id: '3:b', venue: 'Roxy Theatre', subvenue: 'Upstairs', ageSuitabilityTitle: 'Age 12 + (Guideline)' }, perf('b', '3:1', '2026-12-30 19:30:00', { is_sold_out: true }), perf('b', '3:2', '2026-12-31 19:30:00', { isCancelled: true }), perf('b', '3:3', '2027-02-01 19:30:00'), perf('other', '3:4', '2026-12-30 19:30:00')),
-    };
-    const shows = await SITES.roxy(async (u) => { asked.push(u.slice(R.length)); return pages[u.slice(R.length)] ?? null; }, RANGE);
-    expect(asked).toEqual(['/', '/whats-on/a', '/whats-on/b', '/whats-on/sold-elsewhere', '/whats-on/b/performances']);
-    expect(shows).toEqual([{ title: 'Show b', venue: 'assembly-roxy', details: `${R}/whats-on/b`, age: '12+', genre: 'Comedy', length: 90, times: [{ id: '3-1', start: '2026-12-30 19:30', mins: 90, book: `${R}/whats-on/b/performances`, price: 'from £11.25', room: 'Upstairs', badge: 'Sold out' }] }]);
-    await expect(SITES.roxy(async () => '<h1>New site</h1>', RANGE)).rejects.toThrow('did the site change');
-  });
-});
-
 describe('reading a whole site', () => {
   it('asks Traverse for the next page only while events there could be in range, and opens only those in range', async () => {
     const asked: string[] = [], T = 'https://www.traverse.co.uk/whats-on';
@@ -197,9 +178,9 @@ describe('stageSlots', () => {
   it('is asked for only when Theatre or Film is ticked, never for "All"', () => {
     const names = (what: Parameters<typeof providersFor>[0]) => providersFor(what, []).map((p) => p.name);
     expect(names(['film'])).toEqual(['Filmhouse', 'Dominion Cinema', 'Scotsman Picturehouse']);
-    expect(names(['theatre'])).toEqual(['Capital Theatres', 'Traverse Theatre', 'Royal Lyceum Theatre', 'Church Hill Theatre', 'Bedlam Theatre', 'Assembly Roxy']);
+    expect(names(['theatre'])).toEqual(['Capital Theatres', 'Traverse Theatre', 'Royal Lyceum Theatre', 'Church Hill Theatre', 'Bedlam Theatre']);
     expect(names([])).not.toContain('Filmhouse');
-    expect(names([])).toHaveLength(PROVIDERS.length - 9);
+    expect(names([])).toHaveLength(PROVIDERS.length - 8);
     expect(['filmhouse', 'kings-theatre', 'braid-hills-golf-course', 'oriam', 'warrender-swim-centre'].map((s) => onlyFor(venueBySlug(s)!))).toEqual(['film', 'theatre', 'golf', undefined, undefined]);
   });
 });

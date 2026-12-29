@@ -216,18 +216,6 @@
   "provider": "Bedlam Theatre"
  },
  {
-  "postId": 900019,
-  "code": "RXY",
-  "name": "Assembly Roxy",
-  "slug": "assembly-roxy",
-  "address": "2 Roxburgh Place",
-  "postcode": "EH8 9SU",
-  "lat": 55.947273,
-  "lng": -3.184566,
-  "url": "https://assemblyroxy.com/",
-  "provider": "Assembly Roxy"
- },
- {
   "postId": 900020,
   "code": "SCP",
   "name": "Scotsman Picturehouse",
