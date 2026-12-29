@@ -1,3 +1,4 @@
+import { COOKIE_COST, liveSpaces, SPACES_COST } from './booking';
 import { cached, peek, type Policy } from './cache';
 import { normaliseSlot } from './normalise';
 import { providerDays } from './providers';
@@ -7,8 +8,8 @@ import type { DayData, RawSlot, Slot } from './types';
 import { askJson } from './upstream';
 import { GOLF_IDS, MAIN_VENUES, venueById } from './venues';
 
-export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database; waitUntil?: (p: Promise<unknown>) => void; blocked?: Set<string>; spent?: { n: number }; careful?: boolean };
-// waitUntil: work after the response. For this page load: blocked = sites that answered 403 (upstream.ts), spent = subrequests so far, careful = the browser says the day before was blocked
+export type Deps = { fetch: typeof fetch; cache: Cache; now: () => Date; venueIds: number[]; db?: D1Database; waitUntil?: (p: Promise<unknown>) => void; blocked?: Set<string>; spent?: { n: number }; careful?: boolean; booking?: { cookie?: Promise<string | null> } };
+// waitUntil: work after the response. For this page load: blocked = sites that answered 403 (upstream.ts), spent = subrequests so far, careful = the browser says the day before was blocked, booking = the booking site's cookie, asked for once (booking.ts)
 
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
 const KEY = 'https://elfe.cc/_data';
@@ -45,13 +46,14 @@ const WEEK: Policy<DayData[]> = { freshMs: FRESH_MS, oldMs: 300_000, retryMs: 60
 
 // Worst-case subrequests of the loaders below, for the page budget (view.ts), on top of the fetches (see cache.ts).
 const COPY = 3;                  // read, write, and a read when the load failed
-const GROUP_COPY = COPY + 1;     // and the mark
-const VENUE_DAY = 1 + COPY + 1;  // buildDay for one venue: a look at the group's copy first, and its one fetch
+const GROUP_COPY = COPY + 1 + SPACES_COST;    // and the mark, and the live spaces
+const VENUE_DAY = 1 + COPY + 1 + SPACES_COST; // buildDay for one venue: a look at the group's copy first, its one fetch, and the live spaces
 export interface ElPlan { main: boolean; golf?: boolean; ids: number[] }
 /** What Edinburgh Leisure's part of `buildDays` costs for this many days. */
 export function elCost(p: ElPlan, days: number): number {
-  if (!p.main && !p.golf && p.ids.length === 1) return days < 3 ? days * VENUE_DAY : VENUE_DAY + COPY + 1; // venueDays: today, then the week
-  return days * ((p.main ? GROUP_COPY + MAIN_VENUES.length : 0) + (p.golf ? GROUP_COPY + GOLF_IDS.length : 0) + p.ids.length * VENUE_DAY);
+  if (!p.main && !p.golf && !p.ids.length) return 0;
+  if (!p.main && !p.golf && p.ids.length === 1) return COOKIE_COST + (days < 3 ? days * VENUE_DAY : VENUE_DAY + COPY + 1 + SPACES_COST); // venueDays: today, then the week
+  return COOKIE_COST + days * ((p.main ? GROUP_COPY + MAIN_VENUES.length : 0) + (p.golf ? GROUP_COPY + GOLF_IDS.length : 0) + p.ids.length * VENUE_DAY);
 }
 
 const golfKey = (date: string) => `${KEY}/day/${date}/golf`;
@@ -100,19 +102,20 @@ async function loadDay(date: string, deps: Deps, last: DayData | null, retry: bo
   const ids = again ? deps.venueIds.filter((id) => again.staleVenues.includes(id)) : deps.venueIds;
   const one = async (id: number) => {
     const body = (await askJson(deps, `${API}/date?post_id=${id}&date=${date}`)) as { slots?: unknown } | null;
-    return { id, slots: body && Array.isArray(body.slots) ? normaliseAll(body.slots) : null };
+    return { id, slots: body && Array.isArray(body.slots) ? (body.slots as unknown[]) : null };
   };
   const probe = retry && ids.length > 0; // none left when the failed venue has since gone from venues.json
   const from = probe ? Math.floor(now.getTime() / 60_000) % ids.length : 0;
   const order = [...ids.slice(from), ...ids.slice(0, from)];
   const first = probe ? [await one(order.shift()!)] : [];
   const results = [...first, ...await pool(order, CONCURRENCY, one)];
+  const live = await liveSpaces(results.flatMap((r) => r.slots ?? []), date, date, deps, now.getTime());
 
   const staleVenues: number[] = [];
   const goodAt: Record<number, string> = {};
   const slots: Slot[] = again ? again.slots.filter((s) => !again.staleVenues.includes(s.venueId)) : [];
   for (const r of results) {
-    if (r.slots) slots.push(...r.slots);
+    if (r.slots) slots.push(...normaliseAll(r.slots.map(live)));
     else {
       staleVenues.push(r.id);
       const at = last?.staleVenues.includes(r.id) ? last.goodAt?.[r.id] : last?.fetchedAt; // its sessions' real age, however often it fails
@@ -133,10 +136,13 @@ async function loadDay(date: string, deps: Deps, last: DayData | null, retry: bo
 /** One venue's next 8 days. Cached the same way as buildDay. */
 export async function buildVenue(postId: number, deps: Deps): Promise<DayData[]> {
   const week = await cached(deps, `${KEY}/venue/${postId}`, WEEK, async () => {
+    const began = deps.now().getTime();
     const body = (await askJson(deps, `${API}/initial?post_id=${postId}&load_by_venue=false`)) as { table?: unknown } | null;
     if (!body || !Array.isArray(body.table)) return null;
     const fetchedAt = deps.now().toISOString();
-    return (body.table as { date: string; slots: unknown }[]).map((d) => ({ date: d.date, fetchedAt, slots: normaliseAll(d.slots).sort(byStart), staleVenues: [] }));
+    const table = (body.table as { date: string; slots: unknown }[]).map((d) => ({ date: d.date, slots: Array.isArray(d.slots) ? (d.slots as unknown[]) : [] }));
+    const live = table.length ? await liveSpaces(table.flatMap((d) => d.slots), table[0].date, table.at(-1)!.date, deps, began) : (s: unknown) => s;
+    return table.map((d) => ({ date: d.date, fetchedAt, slots: normaliseAll(d.slots.map(live)).sort(byStart), staleVenues: [] }));
   });
   return week.stale ? (week.value ?? []).map((d) => ({ ...d, staleVenues: [postId] })) : week.value!;
 }

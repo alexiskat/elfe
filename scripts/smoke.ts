@@ -1,9 +1,10 @@
 // Live check of elfe.cc and of the upstream API fields we depend on. Exit 1 with a report on any problem.
 // Run: node scripts/smoke.ts   (CI: .github/workflows/smoke.yml, and after each deploy)
-import { coachingProblems, dateProblems, initialProblems } from './contract.ts';
+import { bookingProblems, coachingProblems, dateProblems, initialProblems } from './contract.ts';
 
 const SITE = 'https://elfe.cc';
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
+const BOOKING = 'https://edinburghleisure.gladstonego.cloud/api'; // src/booking.ts
 const COACHING = 'https://edinburghleisure.coursepro.co.uk/api/booking/all-classes'; // src/coaching.ts
 const RCP = 3272; // Royal Commonwealth Pool: open every day but Christmas
 const UA = { 'user-agent': 'elfe.cc smoke check (unofficial timetable viewer)' };
@@ -69,6 +70,17 @@ const checks: Record<string, () => Promise<string[]>> = {
   },
   'upstream /timetable/date': async () => dateProblems(await json(`${API}/date?post_id=${RCP}&date=${today}`)),
   'upstream /timetable/initial': async () => initialProblems(await json(`${API}/initial?post_id=${RCP}&load_by_venue=false`)),
+  'booking site spaces': async () => {
+    const { slots } = (await json(`${API}/date?post_id=${RCP}&date=${today}`)) as { slots: Record<string, unknown>[] };
+    const ids = [...new Set(slots.filter((s) => s.data_source === 'gladstone' && String(s.capacity) !== '-1').map((s) => String(s.activity_id)))];
+    if (!ids.length) return []; // Christmas Day
+    const headers = { ...UA, 'x-use-sso': '1', accept: 'application/json' };
+    const anon = await fetch(`${BOOKING}/samlauthentication/anonymous`, { headers, signal: AbortSignal.timeout(20_000) });
+    const cookie = anon.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const res = await fetch(`${BOOKING}/availability/V2/sessions?webBookableOnly=true&activityIds=${ids.map(encodeURIComponent).join(',')}&dateFrom=${today}T00:00:00.000Z&dateTo=${today}T23:59:59.999Z`,
+      { headers: { ...headers, cookie }, signal: AbortSignal.timeout(20_000) });
+    return res.ok ? bookingProblems(await res.json(), ids) : [`HTTP ${res.status}`];
+  },
   'upstream coaching /all-classes': async () => {
     await new Promise((r) => setTimeout(r, 3000)); // their firewalls throttle quick requests
     return coachingProblems(await json(COACHING));

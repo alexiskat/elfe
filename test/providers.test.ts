@@ -273,7 +273,7 @@ describe('fetch plan with other providers', () => {
     expect(names('what=all&venue=alien-rock')).toEqual(['Alien Rock']);
   });
   it('leaves room for them in the subrequest budget', () => {
-    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(1); // (48 - 12) / 24: 12 = every provider's cost (5 + 6) + 1 daily read; 24 = 20 + AquaDash's 4
+    expect(serverDayCount(v('what=all&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(1); // (50 - 13) / 26: 13 = every provider's cost (5 + 6) + 1 daily read + the booking site's cookie; 26 = 22 + AquaDash's 4
     expect(serverDayCount(v('what=snow&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(7);
   });
 });

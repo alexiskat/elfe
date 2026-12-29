@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { coachingProblems, dateProblems, initialProblems, KNOWN_SPORTS } from '../scripts/contract';
+import { bookingProblems, coachingProblems, dateProblems, initialProblems, KNOWN_SPORTS } from '../scripts/contract';
 import { SPORTS } from '../src/coaching';
 import coaching from './fixtures/coaching.json';
 import date from './fixtures/date-rcp.json';
@@ -90,4 +90,11 @@ it('coaching: an empty class list (a break between terms) is not a problem', () 
 
 it("the live check's sport list matches SPORTS", () => {
   expect(KNOWN_SPORTS).toEqual(SPORTS.map((s) => s.group).filter((g) => g !== 'Snowsports')); // Snowsports is Midlothian's, not Course Pro's
+});
+
+it('booking site: spaces for at least half the activities asked for', () => {
+  const act = (id: string, inCentre: unknown) => ({ id, locations: [{ slots: [{ startTime: '2026-12-29T11:00:00Z', availability: { inCentre } }] }] });
+  expect(bookingProblems([act('A', 0), act('B', 3)], ['A', 'B', 'C'])).toEqual([]);
+  expect(bookingProblems([act('A', null), act('X', 3)], ['A', 'B'])).toEqual(['spaces for only 0 of 2 activities']);
+  expect(bookingProblems({ error: 'x' }, ['A'])).toEqual(['body: not a list']);
 });

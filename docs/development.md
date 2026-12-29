@@ -7,6 +7,7 @@ What the app is for: [README](../README.md).
 ```text
 browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure's public timetable API
                  │  renders HTML on the server       /wp-json/el/v1/timetable/{date,initial}
+                 │  ──► their booking site (GladstoneGo): live spaces
                  │  caches each day's sessions ~10 min (Cache API)
                  │  ──► other providers (src/providers): Midlothian Snowsports, The Climbing Hangar, Alien Rock, Eden Rock
                  ├─ static files: public/ (app.css, app.js, fonts)
@@ -22,6 +23,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 |---|---|
 | `src/worker.ts` | Routes: pages, `/_data/day/{date}`, `/_data/daily` (daily data ages), `/_frag/...` fragments, `/cal/...` calendar files, sitemap |
 | `src/data.ts` | Fetches the upstream timetable per venue and day |
+| `src/booking.ts` | Live spaces for Edinburgh Leisure's sessions, from their booking site (GladstoneGo), as the timetable's own counts can be out of date |
 | `src/cache.ts` | Cache and refresh: one cache entry per key, fresh for N minutes, last good copy after a failure, and every rule about failures. Every timetable and lesson list uses it |
 | `src/slack.ts` | Posts an alert to Slack #elfe when a daily refresh fails or a provider answers 403, at most hourly per provider (secret `SLACK_WEBHOOK_URL`, [ci.md](ci.md)) |
 | `src/normalise.ts` | Turns their raw slots into sessions: times, spaces, Book and Details links |

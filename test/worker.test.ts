@@ -82,7 +82,7 @@ it('a venue page fetches only that venue', async () => {
   f.mockClear();
   const res = await get('/tomorrow?venue=royal-commonwealth-pool');
   expect(res.status).toBe(200);
-  const [el, roller] = [false, true].map((r) => f.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('roller.app') === r));
+  const [el, roller] = [false, true].map((r) => f.mock.calls.map((c) => String(c[0])).filter((u) => !u.includes('gladstonego') && u.includes('roller.app') === r));
   expect(el).toHaveLength(1);
   expect(el[0]).toContain('post_id=3272');
   expect(roller).toHaveLength(1); // AquaDash is at this venue
@@ -255,9 +255,9 @@ it('GET /venues/{slug} renders that venue for the week: one call for today, one 
   expect(res.status).toBe(200);
   expect(res.headers.get('cache-control')).toBe('public, max-age=60');
   expect(await res.text()).toMatch(/<h1[^>]*>What&#39;s on this week at Royal Commonwealth Pool<\/h1>/);
-  const el = f.mock.calls.filter((c) => !String(c[0]).includes('roller.app'));
+  const el = f.mock.calls.filter((c) => !/roller\.app|gladstonego/.test(String(c[0])));
   expect(el.map((c) => String(c[0]).replace(/.*\/timetable\/(\w+).*/, '$1')).sort()).toEqual(['date', 'initial']);
-  expect(f.mock.calls.length).toBe(9); // and AquaDash's, one a day
+  expect(f.mock.calls.length).toBe(10); // and AquaDash's, one a day, and the booking site's cookie (none here, so spaces aren't asked for)
   expect(el.every((c) => String(c[0]).includes('post_id=3272'))).toBe(true);
   expect((await get('/venues/royal-commonwealth-pool/swim')).status).toBe(200);
 });
@@ -286,7 +286,7 @@ it('impossible dates are 404s, not upstream calls (late in the month the string 
     expect((await get(`/_frag/day/${d}`)).status, d).toBe(404);
   }
   expect((await get('/_data/day/2027-01-02')).status).toBe(200);
-  expect(fetch).toHaveBeenCalledTimes(17);
+  expect(vi.mocked(fetch).mock.calls.filter((c) => !String(c[0]).includes('gladstonego'))).toHaveLength(17);
 });
 
 describe('http', () => {

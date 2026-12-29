@@ -18,11 +18,13 @@ beforeEach(() => {
     match: async (k: string) => { calls++; return store.get(String(k))?.clone(); },
     put: async (k: string, r: Response) => { calls++; store.set(String(k), r.clone()); },
   } });
+  // Every timetable answer has a bookable session, so the live spaces are asked for too (src/booking.ts).
+  const slots = [{ id: '1', title: 'Swim', venuePostId: '3272', activity_id: 'A1', capacity: '9', availability: '5', data_source: 'gladstone', start_time: '2026-12-16 13:00:00', end_time: '2026-12-16 14:00:00', category: [{ slug: 'pool' }] }];
   // Every answer sets a cookie and Oriam's activity list has a class, so the ski slope and Oriam each take their
   // longest path (cookie, then their data), as they do live.
   vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => {
     calls++;
-    const body = String(u).includes('/search/activities/') ? [{ id: 'CL1', name: 'Yoga', description: '' }] : { date: '2026-12-16', slots: [] };
+    const body = String(u).includes('/search/activities/') ? [{ id: 'CL1', name: 'Yoga', description: '' }] : { date: '2026-12-16', slots, table: [{ date: '2026-12-16', slots }] };
     return new Response(JSON.stringify(body), { headers: { 'set-cookie': 'a=b; path=/' } });
   }));
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -62,7 +64,7 @@ it.each([
 });
 
 it('one day with every activity stays under the limit, with some sources failing', async () => {
-  expect(await cold('/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf')).toBeLessThanOrEqual(47);
+  expect(await cold('/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf')).toBeLessThanOrEqual(LIMIT);
 });
 
 it.each(['/weekend/swim', '/venues/royal-commonwealth-pool', '/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf', `/?${ALL_DAYS}&what=swim,golf`, '/lessons'])(
