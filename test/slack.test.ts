@@ -142,6 +142,17 @@ describe('Slack alerts', () => {
       expect(posts[0]).toContain('twice running');
     });
 
+    it('counts two failures running of a venue\'s week too', async () => {
+      const real = globalThis.fetch;
+      const slots = Array.from({ length: 5 }, (_, i) => ({ id: String(i), title: 'Gym', venuePostId: '3272', activity_id: `A${i}`, capacity: '9', availability: '5', data_source: 'gladstone', start_time: '2026-12-16 13:00:00', end_time: '2026-12-16 14:00:00', category: [] }));
+      vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => (u.includes('/initial') ? Response.json({ table: [{ date: '2026-12-16', slots }] }) : real(u, i))));
+      sessions = () => new Response('', { status: 503 });
+      await get('/_data/venue/3272', undefined, 'GB');
+      expect(posts).toEqual([]);
+      at('12:02'); await get('/_data/venue/3272', undefined, 'GB');
+      expect(posts).toHaveLength(1);
+    });
+
     it('stays quiet when all is well, or when it lists none of just a few sessions', async () => {
       await visit();
       serve(4); sessions = () => Response.json([]);

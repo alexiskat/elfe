@@ -68,11 +68,11 @@ it('one day with every activity stays under the limit, with some sources failing
 });
 
 it.each(['/weekend/swim', '/venues/royal-commonwealth-pool', '/_frag/day/2026-12-20?what=swim,gym,fitness,team,climb,snow,golf', `/?${ALL_DAYS}&what=swim,golf`, '/lessons'])(
-  'blocked at any point (403), %s stays within the budget, Slack alerts included', async (path) => {
+  'failing at any point (403, or 400 for the booking site\'s own alert), %s stays within the budget, Slack alerts included', async (path) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const real = globalThis.fetch;
     const DB = { prepare: () => ({ bind: () => ({ all: async () => { calls++; return { results: [] }; }, run: async () => { calls++; return { meta: { changes: 1 } }; } }) }) };
-    for (const from of [0, 1, 5, 10, 16, 17, 20, 30, 33]) {
+    for (const status of [403, 400]) for (const from of [0, 1, 5, 10, 16, 17, 20, 30, 33]) {
       const store = new Map<string, Response>();
       vi.stubGlobal('caches', { default: { match: async (k: string) => { calls++; return store.get(k)?.clone(); }, put: async (k: string, r: Response) => { calls++; store.set(k, r.clone()); } } });
       let asked = 0;
@@ -81,12 +81,12 @@ it.each(['/weekend/swim', '/venues/royal-commonwealth-pool', '/_frag/day/2026-12
         const n = asked++;
         await new Promise((r) => setTimeout(r)); // answers take a moment, so several are under way at the first 403
         const res = await real(u, i);
-        return n >= from ? new Response('', { status: 403 }) : res;
+        return n >= from ? new Response('', { status }) : res;
       }));
       calls = 0;
       await worker.fetch(new Request('https://elfe.cc' + path), { DB, SLACK_WEBHOOK_URL: 'https://hooks.slack.test/x' } as unknown as Env, ctx);
       while (jobs.length) await Promise.all(jobs.splice(0));
-      expect(calls, `blocked after ${from}`).toBeLessThanOrEqual(LIMIT);
+      expect(calls, `${status} after ${from}`).toBeLessThanOrEqual(LIMIT);
     }
     warn.mockRestore();
   });
