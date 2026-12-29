@@ -1,10 +1,9 @@
 // Live check of elfe.cc and of the upstream API fields we depend on. Exit 1 with a report on any problem.
 // Run: node scripts/smoke.ts   (CI: .github/workflows/smoke.yml, and after each deploy)
-import { bookingProblems, coachingProblems, dateProblems, initialProblems } from './contract.ts';
+import { coachingProblems, dateProblems, initialProblems } from './contract.ts';
 
 const SITE = 'https://elfe.cc';
 const API = 'https://www.edinburghleisure.co.uk/wp-json/el/v1/timetable';
-const BOOKING = 'https://edinburghleisure.gladstonego.cloud/api'; // src/booking.ts
 const COACHING = 'https://edinburghleisure.coursepro.co.uk/api/booking/all-classes'; // src/coaching.ts
 const RCP = 3272; // Royal Commonwealth Pool: open every day but Christmas
 const UA = { 'user-agent': 'elfe.cc smoke check (unofficial timetable viewer)' };
@@ -47,6 +46,15 @@ export function dailyProblems(ages: unknown, now: Date): string[] {
   });
 }
 
+/** /_data/day: the booking site gave its spaces within the hour (src/booking.ts), so a short block isn't a fault. No bookable sessions: nothing to check. */
+export function spacesProblems(day: unknown, now: Date): string[] {
+  const d = (day ?? {}) as { slots?: { act?: string }[]; spacesAt?: string };
+  if (!Array.isArray(d.slots)) return ['no sessions list'];
+  if (!d.slots.some((s) => s.act)) return [];
+  if (!d.spacesAt) return ['the booking site has given no spaces for today'];
+  return now.getTime() - Date.parse(d.spacesAt) < 3_600_000 ? [] : [`last real spaces from ${d.spacesAt}, over an hour ago`];
+}
+
 const checks: Record<string, () => Promise<string[]>> = {
   'elfe.cc home': async () => {
     const res = await get(`${SITE}/`);
@@ -70,16 +78,15 @@ const checks: Record<string, () => Promise<string[]>> = {
   },
   'upstream /timetable/date': async () => dateProblems(await json(`${API}/date?post_id=${RCP}&date=${today}`)),
   'upstream /timetable/initial': async () => initialProblems(await json(`${API}/initial?post_id=${RCP}&load_by_venue=false`)),
-  'booking site spaces': async () => {
-    const { slots } = (await json(`${API}/date?post_id=${RCP}&date=${today}`)) as { slots: Record<string, unknown>[] };
-    const ids = [...new Set(slots.filter((s) => s.data_source === 'gladstone' && String(s.capacity) !== '-1').map((s) => String(s.activity_id)))];
-    if (!ids.length) return []; // Christmas Day
-    const headers = { ...UA, 'x-use-sso': '1', accept: 'application/json' };
-    const anon = await fetch(`${BOOKING}/samlauthentication/anonymous`, { headers, signal: AbortSignal.timeout(20_000) });
-    const cookie = anon.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-    const res = await fetch(`${BOOKING}/availability/V2/sessions?webBookableOnly=true&activityIds=${ids.map(encodeURIComponent).join(',')}&dateFrom=${today}T00:00:00.000Z&dateTo=${today}T23:59:59.999Z`,
-      { headers: { ...headers, cookie }, signal: AbortSignal.timeout(20_000) });
-    return res.ok ? bookingProblems(await res.json(), ids) : [`HTTP ${res.status}`];
+  // Asks elfe, not the booking site: that can refuse GitHub's machines while it answers elfe.
+  'elfe.cc has real spaces': async () => {
+    const look = async () => spacesProblems(await json(`${SITE}/_data/day/${today}`), new Date());
+    let problems = await look();
+    for (const s of problems.length ? [65, 10] : []) { // elfe asks again after a minute, once a visit prompts it: this visit, then see
+      await new Promise((r) => setTimeout(r, s * 1000));
+      problems = await look();
+    }
+    return problems;
   },
   'upstream coaching /all-classes': async () => {
     await new Promise((r) => setTimeout(r, 3000)); // their firewalls throttle quick requests

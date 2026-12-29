@@ -412,7 +412,7 @@ ${source('Lesson term dates', "Typed in each term from Edinburgh Leisure's term 
 <h2>Spaces and booking</h2>
 <ul>
 <li>Spaces are a snapshot. Popular sessions fill in minutes, so the venue's own booking page always has the final word.</li>
-<li>“Check with venue” means the venue doesn't publish how many spaces are left.</li>
+<li>“Check with venue” means the venue doesn't publish how many spaces are left, or its booking site didn't tell us.</li>
 <li>You can't book on elfe. <em>Book</em> takes you to the venue's own site.</li>
 <li>elfe is independent and isn't connected to any of these venues.</li>
 </ul>

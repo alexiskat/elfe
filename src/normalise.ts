@@ -2,6 +2,8 @@ import type { RawSlot, Slot } from './types';
 import { venueById } from './venues';
 
 const BOOK = 'https://edinburghleisure.gladstonego.cloud/book/calendar/';
+/** Their booking page for one session; `start` is ISO UTC. */
+export const bookUrl = (act: string, start: string) => `${BOOK}${act}?activityDate=${start.replace('.000Z', 'Z')}`;
 const DETAILS = 'https://www.edinburghleisure.co.uk/?p=';
 // Class post ids whose page 404s upstream; these link to the venue page instead.
 // The weekly link check (scripts/links.ts) opens a "links" issue when a new one needs adding.
@@ -115,6 +117,7 @@ export function normaliseSlot(raw: RawSlot): Slot | null {
     start: toIso(String(raw.start_time)),
     end: toIso(String(raw.end_time)),
     spaces,
+    ...(source === 'gladstone' && !dropIn && /^[A-Za-z0-9]+$/.test(String(raw.activity_id ?? '')) ? { act: String(raw.activity_id) } : {}),
     capacity: dropIn || closed ? null : Number(raw.capacity) || null,
     cats,
     book,

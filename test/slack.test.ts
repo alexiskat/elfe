@@ -56,6 +56,20 @@ describe('Slack alert on a 403', () => {
     expect(posts).toHaveLength(5);
   });
 
+  it('says what elfe shows meanwhile: for spaces, not "the last good copy"', async () => {
+    await get('/today/gym');
+    expect(posts[0]).toContain('shows the last good copy');
+    const slots = [{ id: '1', title: 'Gym', venuePostId: '3272', activity_id: 'A1', capacity: '9', availability: '5', data_source: 'gladstone', start_time: '2026-12-16 13:00:00', end_time: '2026-12-16 14:00:00', category: [] }];
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => (u.includes('/timetable/') ? Response.json({ slots }) : real(u, i))));
+    posts.length = 0;
+    await get('/today/gym');
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toContain('(spaces, GladstoneGo) answered 403');
+    expect(posts[0]).toContain('Check with venue');
+    expect(posts[0]).not.toContain('last good copy');
+  });
+
   it('covers the daily refresh too', async () => {
     await worker.scheduled!({ cron: '0 5 * * *' } as ScheduledController, { DB, SLACK_WEBHOOK_URL: HOOK } as never, ctx);
     while (jobs.length) await Promise.all(jobs.splice(0));
