@@ -18,7 +18,7 @@ export interface Policy<T> {
 export interface Cached<T> { value: T | null; fetchedAt: string; stale: boolean }
 // failedAt: the last load failed, wholly (stale) or partly. loadingAt: a visitor's request is loading a new copy.
 interface Entry<T> { value: T | null; fetchedAt: string; failedAt?: string; stale?: true; loadingAt?: string }
-const LOADING_MS = 20_000; // longer than any load: one that died is started again after this
+export const LOADING_MS = 20_000; // longer than any load: one that died is started again after this
 export const LOOKS_MS = [2000, 4000, 7000, 13_000, LOADING_MS]; // after a load began, when the visitors waiting for it look again: one cache read each
 export const MAX_WAIT_MS = 13_000; // and how long one visitor waits at most
 

@@ -16,6 +16,7 @@ function makeDeps(reply: Reply, venueIds = [3272, 3253, 3254]) {
   let calls = 0, inFlight = 0, maxInFlight = 0;
   const cache = new FakeCache();
   const fetch = (async (input: RequestInfo, init?: RequestInit) => {
+    if (String(input).includes('gladstonego.cloud')) return new Response('[]', { headers: { 'set-cookie': 'Jwt=x' } }); // live spaces: test/booking.test.ts
     calls++; inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
     try { return await reply(String(input), init?.signal ?? undefined); } finally { inFlight--; }
   }) as typeof globalThis.fetch;

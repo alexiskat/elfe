@@ -46,6 +46,18 @@ export function initialProblems(body: unknown): string[] {
   return uniq([...out, ...slotsProblems(slots)]);
 }
 
+/**
+ * GladstoneGo GET /api/availability/V2/sessions → [{ id, locations: [{ slots: [{ startTime, availability: { inCentre } }] }] }],
+ * used by src/booking.ts. `ids`: the activities asked for, all on today's timetable. If this breaks, elfe quietly shows the feed's older counts.
+ */
+export function bookingProblems(body: unknown, ids: string[]): string[] {
+  if (!Array.isArray(body)) return ['body: not a list'];
+  const ok = (a: unknown) => isObj(a) && ids.includes(String(a.id)) && Array.isArray(a.locations) && a.locations.some((l) => isObj(l) && Array.isArray(l.slots)
+    && l.slots.some((s) => isObj(s) && !Number.isNaN(Date.parse(String(s.startTime))) && isObj(s.availability) && typeof s.availability.inCentre === 'number'));
+  const n = body.filter(ok).length;
+  return n * 2 >= ids.length ? [] : [`spaces for only ${n} of ${ids.length} activities`];
+}
+
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const minutes = (x: unknown) => isNum(x) && x >= 0 && x <= 24 * 60;
 

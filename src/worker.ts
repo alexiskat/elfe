@@ -26,7 +26,7 @@ export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: ()
     venueIds: MAIN_VENUES.map((v) => v.postId), // golf courses are fetched as their own day, only when golf is picked
     db: env?.DB,
     waitUntil: ctx && ((p) => { jobs.push(p); ctx.waitUntil(p); }),
-    blocked, spent,
+    blocked, spent, booking: {},
     alerts: async () => { await Promise.allSettled(jobs); if (env) await alertBlocked(env, blocked, 50 - spent.n); },
   };
 };

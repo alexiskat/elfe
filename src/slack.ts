@@ -15,6 +15,7 @@ export async function slack(url: string | undefined, text: string, f: typeof fet
 // Who answers at each host we fetch from, for the alert below. A host missing here is named by its address.
 const HOSTS: Record<string, string> = {
   'www.edinburghleisure.co.uk': 'Edinburgh Leisure (timetable)',
+  'edinburghleisure.gladstonego.cloud': 'Edinburgh Leisure (spaces, GladstoneGo)',
   'edinburghleisure.coursepro.co.uk': 'Edinburgh Leisure (lessons, Course Pro)',
   'api.roller.app': 'AquaDash (Roller)',
   'midlothian.legendonlineservices.co.uk': 'Midlothian Snowsports Centre (Legend)',

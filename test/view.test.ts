@@ -134,11 +134,11 @@ describe('free-plan budget (50 upstream calls per request)', () => {
   });
   it('server-renders as many days as fit; the browser loads the rest', () => {
     // Calls = fetches + cache reads/writes (they share the quota). test/budget.test.ts checks real requests.
-    expect(serverDayCount(view('/'))).toBe(2);                                  // 19 + AquaDash's 3 a day
-    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 19 + golf's 8 + 3 = 30 a day
-    expect(serverDayCount(view('/', 'what=golf&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(2); // 6 would fit; 2 keeps CPU down
-    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // 7 for any number of days, + AquaDash's 3 a day
-    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 28 calls
+    expect(serverDayCount(view('/'))).toBe(1);                                  // 22 + AquaDash's 4 a day, + the booking site's cookie: two would be 53
+    expect(serverDayCount(view('/', 'what=swim,golf'))).toBe(1);                // 22 + golf's 11 + 4 = 37 a day
+    expect(serverDayCount(view('/', 'what=golf&days=mon,tue,wed,thu,fri,sat,sun'))).toBe(2); // 4 would fit; 2 keeps CPU down
+    expect(serverDayCount(view('/', 'venue=royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // 12 for any number of days, + AquaDash's 4 a day
+    expect(serverDayCount(view('/venues/royal-commonwealth-pool'))).toBeGreaterThanOrEqual(7); // venue page: the whole week in one request, 40 calls
   });
 });
 

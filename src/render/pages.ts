@@ -376,7 +376,7 @@ export function sourcesPage(): string {
 <h2>Checked when you look</h2>
 <p>These come straight from the venue when someone opens elfe. We keep a copy for a few minutes so we don't overload their websites.</p>
 <ul class="sources">
-${source('Pools, gyms, fitness classes and golf', "Edinburgh Leisure's online timetable: the same one their own website shows.", 'At most 15 minutes old, spaces included.')}
+${source('Pools, gyms, fitness classes and golf', "Edinburgh Leisure's online timetable, the same one their own website shows, with the spaces from their booking site.", 'At most 15 minutes old, spaces included.')}
 ${source('Lessons and coaching', "Edinburgh Leisure's booking system for lessons (swimming, gymnastics, tennis and more).", 'At most 10 minutes old.')}
 ${source('AquaDash at the Royal Commonwealth Pool', "Edinburgh Leisure's online booking page for AquaDash, as it isn't in their timetable.", 'At most 15 minutes old, spaces included.')}
 ${source('Hillend ski slope sessions', "Midlothian Council's booking system for the Midlothian Snowsports Centre: the coaster, tubing and coaching.", 'At most 15 minutes old, spaces included.')}
