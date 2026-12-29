@@ -178,5 +178,65 @@
   "lng": -3.208722,
   "url": "https://www.dominioncinema.co.uk/",
   "provider": "Dominion Cinema"
+ },
+ {
+  "postId": 900016,
+  "code": "LYC",
+  "name": "Royal Lyceum Theatre",
+  "slug": "royal-lyceum-theatre",
+  "address": "30b Grindlay Street",
+  "postcode": "EH3 9AX",
+  "lat": 55.946546,
+  "lng": -3.204927,
+  "url": "https://lyceum.org.uk/",
+  "provider": "Royal Lyceum Theatre"
+ },
+ {
+  "postId": 900017,
+  "code": "CHT",
+  "name": "Church Hill Theatre",
+  "slug": "church-hill-theatre",
+  "address": "33 Morningside Road",
+  "postcode": "EH10 4DR",
+  "lat": 55.932445,
+  "lng": -3.209819,
+  "url": "https://cultureedinburgh.com/our-venues/church-hill-theatre",
+  "provider": "Church Hill Theatre"
+ },
+ {
+  "postId": 900018,
+  "code": "BDL",
+  "name": "Bedlam Theatre",
+  "slug": "bedlam-theatre",
+  "address": "11B Bristo Place",
+  "postcode": "EH1 1EZ",
+  "lat": 55.946324,
+  "lng": -3.190721,
+  "url": "https://bedlamtheatre.co.uk/",
+  "provider": "Bedlam Theatre"
+ },
+ {
+  "postId": 900019,
+  "code": "RXY",
+  "name": "Assembly Roxy",
+  "slug": "assembly-roxy",
+  "address": "2 Roxburgh Place",
+  "postcode": "EH8 9SU",
+  "lat": 55.947273,
+  "lng": -3.184566,
+  "url": "https://assemblyroxy.com/",
+  "provider": "Assembly Roxy"
+ },
+ {
+  "postId": 900020,
+  "code": "SCP",
+  "name": "Scotsman Picturehouse",
+  "slug": "scotsman-picturehouse",
+  "address": "20 North Bridge",
+  "postcode": "EH1 1TR",
+  "lat": 55.951054,
+  "lng": -3.188557,
+  "url": "https://www.scotsmanpicturehouse.co.uk/",
+  "provider": "Scotsman Picturehouse"
  }
 ]

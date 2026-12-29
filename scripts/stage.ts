@@ -1,7 +1,8 @@
 // Daily: this week's theatre performances and film showings, one D1 `daily` row per provider (src/providers/stage.ts).
 // Run: node scripts/stage.ts stage.sql   (CI: .github/workflows/stage.yml, which then loads the file into D1)
-// Requests are 3 s apart per site (~6 min in all). A site that fails gets no row, so its last good copy stays.
-// Reads only pages their robots.txt allows: never the cinemas' /graphql or /checkout, nor Spektrix (Disallow: /).
+// Requests are 3 s apart per site (~7 min in all). A site that fails gets no row, so its last good copy stays.
+// Reads only pages their robots.txt allows: never the cinemas' /graphql or /checkout, nor Spektrix or Assembly Roxy's
+// data server (assemblyroxy.pazaz.studio), which both disallow everything.
 // Facts only: no descriptions, images or names of cast and staff.
 import type { Show, Showing } from '../src/providers/stage';
 
@@ -31,7 +32,7 @@ export function minutes(s: string): number | undefined {
   return n > 0 && n < 600 ? n : undefined;
 }
 /** "STRICTLY 14+ Do not admit…" → "14+". */
-export const ageOf = (s: string): string | undefined => s.match(/\b\d{1,2}\+/)?.[0] ?? (/\ball ages\b/i.test(s) ? 'All ages' : undefined);
+export const ageOf = (s: string): string | undefined => s.match(/\b\d{1,2}\s?\+/)?.[0].replace(/\s/, '') ?? (/\ball ages\b/i.test(s) ? 'All ages' : undefined);
 /** Every £ amount in a text → "£15", or "£15–£40". */
 export function prices(s: string): string | undefined {
   const ps = [...s.matchAll(/£\s?(\d+(?:\.\d\d)?)/g)].map((m) => +m[1]).sort((a, b) => a - b);
@@ -127,6 +128,107 @@ export function parseTraverse(html: string, url: string, range: Range): Show | n
   return times.length ? { title, venue: 'traverse-theatre', details: url, ...(kids ? { kids: true as const } : {}), ...(age ? { age } : {}), ...(length ? { length } : {}), times } : null;
 }
 
+// ---- Royal Lyceum: the What's On page lists events with their first and last date; each event's page has its times.
+export const parseLyceumList = (html: string) => html.split('c-media--event').slice(1).flatMap((card) => {
+  const url = card.match(/href="(https:\/\/lyceum\.org\.uk\/events\/[a-z0-9-]+)"/)?.[1], title = text(card.match(/c-media__title[^>]*>([\s\S]*?)<\/h3>/)?.[1] ?? '');
+  const ds = [...card.matchAll(/datetime="(\d{4}-\d\d-\d\d)/g)].map((d) => d[1]);
+  // "Secret Seats" is a cheaper ticket for a show already listed; courses aren't performances
+  return url && ds.length && !/secret seats|\bcourses?\b|workshop/i.test(title) ? [{ url, from: ds[0], to: ds.at(-1)! }] : [];
+});
+
+export function parseLyceum(html: string, url: string, range: Range): Show {
+  const title = text(html.match(/c-page-header__title[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '');
+  const facts = new Map([...html.matchAll(/c-meta__key">([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => [text(m[1]).toLowerCase(), text(m[2])]));
+  const rows = html.split('<event-manager').filter((r) => r.includes('c-instance__date"'));
+  if (!title || !rows.length) throw new Error(`${url}: no title or performances, did the page change?`);
+  const length = minutes(facts.get('running time') ?? ''), age = ageOf(facts.get('age') ?? '');
+  const times = rows.flatMap((r): Showing[] => {
+    const date = datedFrom(text(r.match(/c-instance__date">([\s\S]*?)<span/)?.[1] ?? ''), range[0]);
+    const at = clock(text(r.match(/c-instance__datetime">([\s\S]*?)<\/span>/)?.[1] ?? '')), id = r.match(/lyceum\.org\.uk\/book\/instance\/(\d+)/)?.[1];
+    if (!date || !at || !id || !inRange(date, range)) return [];
+    const said = text(r.match(/availabilityOverride&#039; : &#039;([\s\S]*?)&#039;/)?.[1] ?? ''); // mostly "syncValue": asks Spektrix, which we don't
+    return [{ id, start: `${date} ${at}`, ...(length ? { mins: length } : {}), book: `https://lyceum.org.uk/book/instance/${id}`, ...(/sold out/i.test(said) ? { badge: 'Sold out' as const } : /limited|last few|few left/i.test(said) ? { badge: 'Few left' as const } : {}) }];
+  });
+  return { title, venue: 'royal-lyceum-theatre', details: url, ...(age ? { age } : {}), ...(length ? { length } : {}), times };
+}
+
+// ---- Church Hill Theatre (Culture Edinburgh): the venue's page holds its whole programme, times in UTC, in its page data.
+export function parseChurchHill(html: string, range: Range): Show[] {
+  const data = html.replaceAll('\\"', '"');
+  const cards = new Map([...html.matchAll(/<a[^>]*href="\/events\/([a-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/g)].filter((m) => m[2].includes('Church Hill Theatre')).map((m) => [m[1], m[2]]));
+  const found = [...cards].flatMap(([slug, card]) => {
+    const end = data.search(new RegExp(`"slug":"${slug}","type":\\[`)), from = data.lastIndexOf('"performances":[', end);
+    const own = end < 0 || from < 0 ? '' : data.slice(from, end);
+    return !own || /"slug":"[^"]+","type":\[/.test(own) ? [] : [{ slug, card, own, type: data.slice(end).match(/"type":\["([a-z -]+)"/)?.[1] }];
+  });
+  if (!found.length) throw new Error('Church Hill Theatre: no events found, did the page change?');
+  return found.flatMap(({ slug, card, own, type }): Show[] => {
+    const details = `https://cultureedinburgh.com/events/${slug}`;
+    const times = own.split('"firstInstanceDateTime":"').slice(1).flatMap((r): Showing[] => {
+      const start = Date.parse(r.slice(0, r.indexOf('"'))), id = r.match(/"id":"([0-9a-f]{12,})"/)?.[1];
+      if (Number.isNaN(start) || !id) return [];
+      const local = london.format(start), book = r.match(/"bookingUrl":"(https:\/\/[^"\\\s]+)"/)?.[1] ?? details;
+      return inRange(local, range) && local.slice(11) >= '07:00' // 04:00 is their placeholder for "time to come"
+        ? [{ id, start: local, book, ...(/"soldOut":true/.test(r) ? { badge: 'Sold out' as const } : {}) }] : [];
+    });
+    const title = text(card.match(/<h3[^>]*>([\s\S]*?)<\/h3>/)?.[1] ?? ''), genre = type?.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    return title && times.length ? [{ title, venue: 'church-hill-theatre', details, ...(/famil|child/i.test(type ?? '') ? { kids: true as const } : {}), ...(genre && genre !== 'Theatre' ? { genre } : {}), times }] : [];
+  });
+}
+
+// ---- Bedlam: its ticket shop (pretix) lists events; one with several dates has a calendar page per week.
+const BEDLAM = 'https://tickets.bedlamtheatre.co.uk/';
+/** "2027-01-20T19:30:00+00:00" and the end's clock time → start and length. */
+const pretixTime = (s: string): Pick<Showing, 'start' | 'mins'> | undefined => {
+  const at = Date.parse(s.match(/data-time="([^"]+)"/)?.[1] ?? '');
+  if (Number.isNaN(at)) return undefined;
+  const start = london.format(at), end = [...s.matchAll(/<time datetime="(\d\d):(\d\d)"/g)][1];
+  const mins = end && (+end[1] * 60 + +end[2] - +start.slice(11, 13) * 60 - +start.slice(14) + 1440) % 1440;
+  return { start, ...(mins ? { mins } : {}) };
+};
+export const parseBedlamList = (html: string) => html.split('<article').slice(1).flatMap((a) => {
+  const m = a.match(/href="(https:\/\/tickets\.bedlamtheatre\.co\.uk\/([a-z0-9-]+)\/)"[^>]*>([\s\S]*?)<\/a>/i), ds = [...a.matchAll(/datetime="(\d{4}-\d\d-\d\d)"/g)].map((d) => d[1]);
+  return m && ds.length ? [{ url: m[1], slug: m[2], title: text(m[3]), from: ds[0], to: ds.at(-1)!, once: pretixTime(a), soldOut: /sold out/i.test(text(a)) }] : [];
+});
+export function parseBedlamWeek(html: string, url: string, range: Range): Showing[] {
+  if (!html.includes('data-date="')) throw new Error(`${url}: no calendar, did the page change?`);
+  return [...html.matchAll(/<a class="event ([^"]*)"\s+href="([^"]+)"([\s\S]*?)<\/a>/g)].flatMap(([, state, book, body]): Showing[] => {
+    const t = pretixTime(body), id = book.startsWith(BEDLAM) ? book.match(/\/(\d+)\/$/)?.[1] : undefined;
+    return t && id && inRange(t.start, range) ? [{ id, ...t, book, ...(/soldout/.test(state) ? { badge: 'Sold out' as const } : {}) }] : [];
+  });
+}
+/** "2027-01-20" → "2027-W03", its ISO week. */
+export function isoWeek(date: string): string {
+  const d = new Date(date), day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day + 3); // that week's Thursday decides the year
+  return `${d.getUTCFullYear()}-W${String(Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 604_800_000) + 1).padStart(2, '0')}`;
+}
+const daysFrom = (from: string, to: string) => Array.from({ length: Math.max(0, (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1) }, (_, i) => new Date(Date.parse(from) + i * 86_400_000).toISOString().slice(0, 10));
+
+// ---- Assembly Roxy: no page lists everything, so follow the links from show to show; a show's booking page has its times.
+type Dict = Record<string, unknown>;
+/** Every object in a Nuxt page's data, its fields filled in one level deep. */
+export function nuxtObjects(html: string): Dict[] {
+  const m = html.match(/<script[^>]*__NUXT_DATA__[^>]*>([\s\S]*?)<\/script>/);
+  if (!m) throw new Error('Assembly Roxy: no page data, did the site change?');
+  const all: unknown[] = JSON.parse(m[1]); // a flat list: a field's value is its position in it
+  return all.filter((o): o is Dict => !!o && typeof o === 'object' && !Array.isArray(o)).map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? all[v] : v])));
+}
+export const roxyShows = (objects: Dict[]) => objects.filter((o) => typeof o.slug === 'string' && /^[a-z0-9-]+$/.test(o.slug) && typeof o.name === 'string' && 'first_performance_date' in o);
+export function parseRoxy(html: string, show: Dict, range: Range): Show | null {
+  const objects = nuxtObjects(html), raw = objects.find((o) => o.id === show.red61_event_id && 'ageSuitabilityTitle' in o);
+  if (raw && !/roxy/i.test(String(raw.venue))) return null; // Assembly runs other venues in August
+  const details = `https://assemblyroxy.com/whats-on/${show.slug}`, price = +String(show.price_from) > 0 ? `from ${prices(`£${show.price_from}`)}` : undefined;
+  const seen = new Map(objects.filter((o) => typeof o.datetime === 'string' && o.eventid === show.red61_event_id && o.isCancelled !== true).map((o) => [String(o.id), o]));
+  if (!seen.size) throw new Error(`${details}: no performances, did the page change?`);
+  const times = [...seen].flatMap(([id, o]): Showing[] => {
+    const start = String(o.datetime).slice(0, 16), mins = +String(o.duration);
+    return inRange(start, range) ? [{ id: id.replace(/\D+/g, '-'), start, ...(mins > 0 && mins < 600 ? { mins } : {}), book: `${details}/performances`, ...(price ? { price } : {}), ...(raw?.subvenue ? { room: text(String(raw.subvenue)) } : {}), ...(o.is_sold_out === true ? { badge: 'Sold out' as const } : {}) }] : [];
+  });
+  const age = ageOf(String(raw?.ageSuitabilityTitle ?? '')), length = times[0]?.mins, genre = text(String(show.event_type ?? '')).replace(/^theatre$/i, '');
+  return times.length ? { title: text(String(show.name)), venue: 'assembly-roxy', details, ...(/famil|child/i.test(genre) ? { kids: true as const } : {}), ...(age ? { age } : {}), ...(genre ? { genre } : {}), ...(length ? { length } : {}), times } : null;
+}
+
 type Get = (url: string) => Promise<string | null>; // null: 404, the page is gone
 const must = async (get: Get, url: string) => { const s = await get(url); if (s === null) throw new Error(`${url}: not found, did it move?`); return s; };
 
@@ -141,6 +243,7 @@ const films = (origin: string, venue: string) => async (get: Get, range: Range):
 export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[]>> = {
   filmhouse: films('https://www.filmhouse.org.uk', 'filmhouse'),
   dominion: films('https://www.dominioncinema.co.uk', 'dominion-cinema'),
+  scotsman: films('https://www.scotsmanpicturehouse.co.uk', 'scotsman-picturehouse'),
   capital: async (get, range) => {
     const items: CapitalItem[] = JSON.parse(await must(get, 'https://www.capitaltheatres.com/wp-content/uploads/whats-on.json'));
     const events = items.filter((i) => i.type === 'event');
@@ -159,6 +262,44 @@ export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[]>> 
       if (!list.length) throw new Error(`Traverse: no events on page ${n}, did it change?`);
       for (const e of list.filter((x) => x.from <= range[1] && x.to >= range[0])) { const page = await get(e.url); const s = page && parseTraverse(page, e.url, range); if (s) out.push(s); }
       if (list.at(-1)!.from > range[1] || !html.includes(`/whats-on/page-${n + 1}"`)) break;
+    }
+    return out;
+  },
+  lyceum: async (get, range) => {
+    const list = parseLyceumList(await must(get, 'https://lyceum.org.uk/whats-on')), out: Show[] = [];
+    if (!list.length) throw new Error('Lyceum: no events listed, did the page change?');
+    for (const url of new Set(list.filter((e) => e.from <= range[1] && e.to >= range[0]).map((e) => e.url))) {
+      const page = await get(url), s = page && parseLyceum(page, url, range);
+      if (s && s.times.length) out.push(s);
+    }
+    return out;
+  },
+  churchHill: async (get, range) => parseChurchHill(await must(get, 'https://cultureedinburgh.com/our-venues/church-hill-theatre'), range),
+  bedlam: async (get, range) => {
+    const home = await must(get, BEDLAM), out: Show[] = [];
+    if (!/Upcoming events/i.test(home)) throw new Error('Bedlam: no list of events, did the page change?'); // the list may be empty: students' holidays
+    for (const e of parseBedlamList(home).filter((x) => x.from <= range[1] && x.to >= range[0])) {
+      const times: Showing[] = [];
+      if (e.once) times.push({ id: e.slug, ...e.once, book: e.url, ...(e.soldOut ? { badge: 'Sold out' as const } : {}) });
+      else for (const w of new Set(daysFrom(e.from > range[0] ? e.from : range[0], e.to < range[1] ? e.to : range[1]).map(isoWeek))) times.push(...parseBedlamWeek(await must(get, `${e.url}?date=${w}`), e.url, range));
+      if (times.length) out.push({ title: e.title, venue: 'bedlam-theatre', details: e.url, times });
+    }
+    return out;
+  },
+  roxy: async (get, range) => {
+    const R = 'https://assemblyroxy.com', shows = new Map(roxyShows(nuxtObjects(await must(get, `${R}/`))).map((s) => [s.slug as string, s])), out: Show[] = [];
+    if (!shows.size) throw new Error('Assembly Roxy: no shows on the home page, did it change?');
+    let left = 40; // shortcut: at most 40 show pages; they had 12 in December 2026. Raise it if the log says it ran out
+    for (const slug of shows.keys()) { // grows as it goes: a Map's loop also visits what's added on the way
+      if (!left--) { console.log('note roxy: more than 40 shows, the rest were not read'); break; }
+      const page = await get(`${R}/whats-on/${slug}`);
+      for (const s of page ? roxyShows(nuxtObjects(page)) : []) if (!shows.has(s.slug as string)) shows.set(s.slug as string, s);
+    }
+    const day = (x: unknown) => String(x ?? '').slice(0, 10);
+    for (const s of shows.values()) {
+      if (!s.first_performance_date || day(s.first_performance_date) > range[1] || day(s.last_performance_date) < range[0]) continue; // no date: sold by someone else
+      const page = await get(`${R}/whats-on/${s.slug}/performances`), show = page && parseRoxy(page, s, range);
+      if (show) out.push(show);
     }
     return out;
   },

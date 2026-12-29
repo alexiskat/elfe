@@ -21,8 +21,8 @@ export const venueBySlug = (slug: string): Venue | undefined => bySlug.get(slug)
 const AREAS: [string, string[]][] = [
   ['Leith & North', ['alien-rock', 'alien-bloc', 'goldenacre', 'leith-victoria-swim-centre', 'ainslie-park-leisure-centre', 'glenogle-swim-centre', 'trinity-academy-sports-campus', 'silverknowes-golf-course']],
   ['Portobello & East', ['climbing-hangar-edinburgh', 'portobello-swim-centre', 'meadowbank-sports-centre', 'craigentinny-golf-course', 'portobello-golf-course', 'tumbles-at-portobello']],
-  ['City Centre', ['filmhouse', 'traverse-theatre', 'kings-theatre', 'festival-theatre', 'studio-theatre']],
-  ['South', ['dominion-cinema', 'royal-commonwealth-pool', 'warrender-swim-centre', 'meadows-tennis', 'gracemount-leisure-centre', 'braid-hills-golf-course', 'wee-braids-golf-course']],
+  ['City Centre', ['filmhouse', 'traverse-theatre', 'kings-theatre', 'festival-theatre', 'studio-theatre', 'royal-lyceum-theatre', 'bedlam-theatre', 'assembly-roxy', 'scotsman-picturehouse']],
+  ['South', ['dominion-cinema', 'church-hill-theatre', 'royal-commonwealth-pool', 'warrender-swim-centre', 'meadows-tennis', 'gracemount-leisure-centre', 'braid-hills-golf-course', 'wee-braids-golf-course']],
   ['West & South West', ['world-of-football-corn-exchange', 'tynecastle-park', 'dalry-swim-centre', 'drumbrae-leisure-centre', 'carrick-knowe-golf-course', 'craiglockhart-leisure-tennis-centre', 'wester-hailes-high-school', 'currie-community-high-school']],
   ['Outskirts', ['edinburgh-international-climbing-arena', 'eden-rock-edinburgh', 'midlothian-snowsports-centre', 'oriam', 'kirkliston-leisure-centre', 'queensferry-high-school']],
 ];
