@@ -347,7 +347,7 @@ export function aboutPage(): string {
 <li>No cookies and no accounts. Your light or dark choice and any filters you save are remembered on your device only.</li>
 <li><em>Near me</em> works out distances on your phone. Your location never leaves it.</li>
 <li>Anonymous click counts: a daily total per button (say, how many people tapped Book on Aqua Fit). Nothing about who tapped it.</li>
-<li>Page views come from Cloudflare Web Analytics, which uses no cookies and doesn't track individuals.</li>
+<li>Page views come from Cloudflare Web Analytics and Simple Analytics, which use no cookies and don't track individuals.</li>
 </ul>
 <h2>Who runs it</h2>
 <p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, Oriam, The Climbing Hangar, Alien Rock, Eden Rock or the clubs, theatres and cinemas it lists.</p>
