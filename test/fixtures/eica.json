@@ -1,0 +1,85 @@
+[
+ {
+  "id": "908511",
+  "name": "Climbing Taster Session",
+  "sessions": [
+   {
+    "date": "2027-01-08",
+    "startTime": "10:00",
+    "endTime": "11:00",
+    "capacityRemaining": 1
+   },
+   {
+    "date": "2027-01-08",
+    "startTime": "12:00",
+    "endTime": "13:00",
+    "capacityRemaining": 1
+   },
+   {
+    "date": "2027-01-08",
+    "startTime": "14:00",
+    "endTime": "15:00",
+    "capacityRemaining": 1
+   },
+   {
+    "date": "2027-01-08",
+    "startTime": "16:00",
+    "endTime": "17:00",
+    "capacityRemaining": 1
+   }
+  ]
+ },
+ {
+  "id": "911422",
+  "name": "Climbing Start Up Session",
+  "sessions": [
+   {
+    "date": "2027-01-08",
+    "startTime": "10:00",
+    "endTime": "12:00",
+    "capacityRemaining": 4
+   },
+   {
+    "date": "2027-01-08",
+    "startTime": "18:30",
+    "endTime": "20:30",
+    "capacityRemaining": 0
+   }
+  ]
+ },
+ {
+  "id": "914111",
+  "name": "Cragsters",
+  "sessions": []
+ },
+ {
+  "id": "988286",
+  "name": "Bouldering Start Up Session",
+  "sessions": [
+   {
+    "date": "2027-01-08",
+    "startTime": "14:00",
+    "endTime": "15:00",
+    "capacityRemaining": 6
+   },
+   {
+    "date": "2027-01-08",
+    "startTime": "16:30",
+    "endTime": "17:30",
+    "capacityRemaining": 6
+   }
+  ]
+ },
+ {
+  "id": "1363295",
+  "name": "Climbing Rock Tots",
+  "sessions": [
+   {
+    "date": "2027-01-08",
+    "startTime": "10:30",
+    "endTime": "11:15",
+    "capacityRemaining": 5
+   }
+  ]
+ }
+]
