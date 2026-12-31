@@ -56,10 +56,21 @@ a { color: var(--color-primary); }
 .brand::after { content: "."; color: var(--color-primary); }
 .tagline { grid-area: tagline; margin: 0; color: var(--color-muted-foreground); font-size: 0.875rem; }
 /* New Year greeting (layout.ts): its own line at the header's end; in the header's middle on computers (70em, below) */
-.new-year { --gold: #E9B949; grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 1.125rem; font-weight: 700; }
+.new-year { --gold: #E9B949; grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 10px calc(-1 * var(--space-md)) 0; padding: 0 var(--space-md); overflow-x: clip; font-size: 1.125rem; font-weight: 700; } /* to the screen's edges, so sparks are cut there and never widen the page */
 :root[data-theme="light"] .new-year { --gold: #8A5A00; } /* ≥4.5:1 on the page */
 .new-year b { color: var(--gold); }
 .new-year__burst { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; }
+/* Fireworks: over in 5 s (endless motion would need a pause button), and none for visitors who ask for less motion */
+.new-year__sky { --out: 1; position: relative; display: inline-flex; }
+.new-year__sky:first-child { --out: -1; }
+.new-year__sparks { position: absolute; z-index: -1; inset: -15px; width: 52px; height: 52px; opacity: 0; pointer-events: none; fill: none; stroke: var(--gold); stroke-width: 1.7; stroke-linecap: round; translate: calc(var(--out) * var(--x, 0px)) var(--y, 0px); }
+.new-year__sparks:nth-of-type(3) { --x: 46px; --y: -10px; --wait: .5s; stroke: var(--color-fitness); }
+.new-year__sparks:nth-of-type(4) { --x: 84px; --y: 6px; --wait: .8s; stroke: var(--color-swim); }
+@media (prefers-reduced-motion: no-preference) {
+  .new-year__sparks { animation: new-year-burst 2s ease-out var(--wait, 0s) 2; }
+  .new-year__sky:last-child .new-year__sparks { animation-delay: calc(var(--wait, 0s) + .2s); }
+}
+@keyframes new-year-burst { 0% { transform: scale(.05); opacity: 1; } 45% { transform: scale(.95); opacity: 1; } 75%, 100% { transform: scale(1) translateY(3px); opacity: 0; } }
 .status { grid-area: status; display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 0.8125rem; color: var(--color-muted-foreground); }
 .status::before { content: ""; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--color-ok); }
 .theme-toggle {
@@ -386,7 +397,7 @@ a { color: var(--color-primary); }
   .day > h2 { margin-top: var(--space-md); }
   /* in the header's empty middle, between the logo and the switcher */
   .site-header { position: relative; }
-  .new-year { position: absolute; top: 22px; left: 140px; right: 540px; justify-content: center; height: var(--tap); margin: 0; font-size: 1.375rem; }
+  .new-year { position: absolute; top: 22px; left: 140px; right: 540px; justify-content: center; height: var(--tap); margin: 0; padding: 0; overflow: visible; font-size: 1.375rem; }
 }
 
 /* Bus routes on their own line under a row's venue and room: the first 5, then +N. Route numbers in the mono face, like times. */

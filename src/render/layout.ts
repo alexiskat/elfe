@@ -24,7 +24,9 @@ const SAVED_BOOT = raw(`<script>${SAVED_BOOT_JS}</script>`);
 
 // One-off greeting: gone from 7 Jan 2027, London date. Delete it then, with .new-year in app.css and test/new-year.test.ts.
 const BURST = '<svg class="new-year__burst" viewBox="-12 -12 24 24" aria-hidden="true" focusable="false"><path d="M0-5V-11M0 5V11M-5 0H-11M5 0H11M3.5-3.5 7.6-7.6M-3.5 3.5-7.6 7.6M3.5 3.5 7.6 7.6M-3.5-3.5-7.6-7.6"/></svg>';
-const NEW_YEAR = raw(`<p class="new-year">${BURST}<span>Happy New Year <b>2027</b></span>${BURST}</p>`);
+// Three bursts a side, each two rings of dots (zero-length dashes with round caps); app.css times and places them.
+const SPARKS = '<svg class="new-year__sparks" viewBox="-12 -12 24 24" aria-hidden="true" focusable="false"><circle r="10" pathLength="12" stroke-dasharray="0 1"/><circle r="5.5" pathLength="8" stroke-dasharray="0 1"/></svg>'.repeat(3);
+const NEW_YEAR = raw(`<p class="new-year"><span class="new-year__sky">${BURST}${SPARKS}</span><span>Happy New Year <b>2027</b></span><span class="new-year__sky">${BURST}${SPARKS}</span></p>`);
 
 export function layout(p: LayoutProps): string {
   const cur = (b: boolean) => (b ? raw(' aria-current="page"') : '');
