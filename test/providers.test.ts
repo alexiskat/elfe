@@ -10,6 +10,7 @@ import { sourcesPage } from '../src/render/pages';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
 import { classIds, normaliseOriam, ORIAM_BOOK, oriamSlots } from '../src/providers/oriam';
 import { AQUADASH, AQUADASH_BOOK, normaliseAquadash } from '../src/providers/aquadash';
+import { EICA_BOOK, eicaSlots, parseEica } from '../src/providers/eica';
 import { TEAMS, teamSlots } from '../src/providers/teams';
 import { openRow } from '../src/render/open';
 import { venueBySlug, venues } from '../src/venues';
@@ -20,6 +21,7 @@ import courses from './fixtures/snow-courses.json';
 import oriamSessions from './fixtures/oriam-sessions.json';
 import oriamActivities from './fixtures/oriam-activities.json';
 import aquadash from './fixtures/aquadash.json';
+import eica from './fixtures/eica.json';
 
 // The Hangar's page, cut down to the shape parseHangar reads: an event-type filter and seven day tabs, Monday first.
 const ev = (kind: string, title: string, time: string, about = 'A session.') =>
@@ -263,7 +265,7 @@ describe('fetch plan with other providers', () => {
   const names = (q: string) => fetchPlan(v(q)).providers.map((p) => p.name);
   it('asks other providers only for their activities or venues', () => {
     expect(fetchPlan(v('what=climb')).main).toBe(true); // EICA Ratho is Edinburgh Leisure's
-    expect(names('what=climb')).toEqual(['The Climbing Hangar', 'Alien Rock', 'Eden Rock']);
+    expect(names('what=climb')).toEqual(['The Climbing Hangar', 'Alien Rock', 'EICA Ratho climbing', 'Eden Rock']);
     expect(fetchPlan(v('what=snow'))).toMatchObject({ main: false, ids: [] });
     expect(names('what=snow')).toEqual(['Midlothian Council']);
     expect(names('what=fitness')).toEqual(['Oriam']);
@@ -496,6 +498,46 @@ describe('AquaDash (Roller)', () => {
   });
 });
 
+describe('EICA Ratho climbing (Roller)', () => {
+  const day = '2027-01-08', monday = '2027-01-11';
+  it('lists the Start Up courses and Rock Tots, not the tasters, as "Check with venue" with a Book link for that day', () => {
+    const slots = eicaSlots(parseEica(eica)!, day);
+    expect(slots.map((s) => s.title)).toEqual(['Climbing Start Up', 'Climbing Start Up', 'Bouldering Start Up', 'Bouldering Start Up', 'Climbing Rock Tots']);
+    expect(slots[0]).toMatchObject({ id: 'eica-911422-202701081000', tag: 'Adults only', spaces: null, ask: true, cal: true, cats: ['climbing'], start: '2027-01-08T10:00:00.000Z', end: '2027-01-08T12:00:00.000Z', book: `${EICA_BOOK}/911422?date=${day}` });
+    expect(slots[4].cats).toContain('kids-family');
+    expect(eicaSlots(parseEica(eica)!, '2027-01-09')).toEqual([]);
+  });
+  it('skips junk sessions, and treats an answer without our products as a failure', () => {
+    const one = (s: object) => parseEica([{ id: '911422', sessions: [{ date: day, startTime: '10:00', endTime: '12:00', ...s }] }]);
+    expect(one({})).toHaveLength(1);
+    expect([...one({ date: '2027-02-31' })!, ...one({ startTime: '25:00' })!, ...one({ endTime: '09:00' })!, ...one({ date: null })!]).toEqual([]);
+    for (const raw of [null, {}, [], [null], [{ id: '908041', sessions: [] }]]) expect(parseEica(raw)).toBeNull();
+  });
+  it('adds the social night on Mondays at 7pm, with no end time', () => {
+    expect(eicaSlots([], monday)).toMatchObject([{ title: 'Bouldering Social Night', start: '2027-01-11T19:00:00.000Z', end: '' }]);
+    expect(eicaSlots([], '2027-01-12')).toEqual([]);
+  });
+  it('lists nothing on a day the walls are shut, though Roller still offers courses', () => {
+    const on = (date: string) => eicaSlots([{ product: '911422', date, start: '10:00', end: '12:00' }], date);
+    expect(on('2027-01-01')).toEqual([]); // hours.ts
+    expect(on('2027-01-03')).toHaveLength(1);
+  });
+  it('asks for 9 days in one cron run, and keeps the last good copy if any day fails', async () => {
+    const { db, rows } = fakeDb();
+    let up = true;
+    const fetch = vi.fn(async (u: RequestInfo | URL) => (up || !String(u).endsWith('2027-01-10') ? Response.json(eica) : new Response('', { status: 503 })));
+    const deps: Deps = { fetch: fetch as unknown as typeof globalThis.fetch, cache: memCache(), now: () => new Date('2027-01-08T05:00:00Z'), venueIds: [], db };
+    expect(await refreshDaily(deps, ['eica'])).toEqual({ eica: 'ok' });
+    expect(fetch).toHaveBeenCalledTimes(9);
+    const good = rows.eica.body;
+    up = false;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await refreshDaily(deps, ['eica'])).toEqual({ eica: 'failed' });
+    warn.mockRestore();
+    expect(rows.eica.body).toBe(good);
+  });
+});
+
 describe('snowSlots', () => {
   it('costs a cookie GET and one POST cold, nothing but a cache read warm, and keeps the last good copy on failure', async () => {
     let calls = 0, up = true;
@@ -518,7 +560,7 @@ describe('snowSlots', () => {
 });
 
 it('runs every daily source from exactly one of the crons wrangler.jsonc schedules', () => {
-  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual(['alien', 'hangar', 'snowCourses']);
+  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual(['alien', 'eica', 'hangar', 'snowCourses']);
   // getBuiltinModule, not `import 'node:fs'`: tests are type-checked with Workers types only (as in scripts/eden.ts)
   const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
   const crons = fs.readFileSync('wrangler.jsonc', 'utf8').match(/"crons":\s*\[([^\]]*)\]/)![1];
@@ -534,16 +576,17 @@ describe('daily refresh and reads', () => {
       const url = String(u);
       if (url.includes('theclimbinghangar')) return new Response(HANGAR);
       if (url.includes('bookwhen')) return new Response(url.includes('/e/') ? EVENT : AGENDA);
+      if (url.includes('roller.app')) return Response.json(eica);
       if (!init?.method) return new Response('', { headers: { 'set-cookie': 'a=b' } });
       return coursesUp ? new Response(JSON.stringify(courses)) : new Response('', { status: 500 });
     }) as unknown as typeof globalThis.fetch;
     const deps: Deps = { fetch, cache: memCache(), now: () => now, venueIds: [], db };
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok' });
+    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok', eica: 'ok' });
     expect(JSON.parse(rows.alien.body)).toEqual([]); // the agenda's events are all after the next 8 days
     expect(JSON.parse(rows.hangar.body)).toHaveLength(4);
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     coursesUp = false;
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok' });
+    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok', eica: 'ok' });
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     expect((await otherLessons(deps)).map((l) => l.id)).toEqual([-19206, -18779, -18938]);
   });
@@ -569,6 +612,7 @@ describe('daily refresh and reads', () => {
     const { db, reads } = fakeDb({
       hangar: { fetched_at: '2026-12-20T05:00:00.000Z', body: JSON.stringify(week) },
       alien: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
+      eica: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
       ...Object.fromEntries(['capital', 'traverse', 'filmhouse', 'dominion', 'lyceum', 'churchHill', 'bedlam', 'scotsman'].map((r) => [r, { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' }])),
     });
     const fetch = vi.fn(async () => new Response('down', { status: 503 })) as unknown as typeof globalThis.fetch;
@@ -608,7 +652,7 @@ describe('the cron, through the Worker', () => {
     await run({ DB: fakeDb().db, SLACK_WEBHOOK_URL: 'https://hooks.slack.test/x' });
     vi.unstubAllGlobals();
     expect(posts).toHaveLength(1);
-    expect(posts[0]).toContain('failed: hangar, alien');
+    expect(posts[0]).toContain('failed: hangar, alien, eica');
   });
 
   it('reports when each source was last stored at /_data/daily', async () => {
@@ -618,7 +662,7 @@ describe('the cron, through the Worker', () => {
     const DB = { prepare: () => ({ all: async () => ({ results: Object.entries(rows).map(([name, r]) => ({ name, fetched_at: r.fetched_at })) }) }) };
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
     const res = await worker.fetch(new Request('https://elfe.cc/_data/daily'), { DB } as never, ctx);
-    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, snowCourses: null, capital: null, traverse: null, filmhouse: null, dominion: null, lyceum: null, churchHill: null, bedlam: null, scotsman: null }); // every row the cron or the GitHub job writes
+    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, eica: null, snowCourses: null, capital: null, traverse: null, filmhouse: null, dominion: null, lyceum: null, churchHill: null, bedlam: null, scotsman: null }); // every row the cron or the GitHub job writes
     expect((await worker.fetch(new Request('https://elfe.cc/_data/daily'), {} as never, ctx)).status).toBe(503);
     vi.unstubAllGlobals();
   });
@@ -646,7 +690,7 @@ describe('the Climb page, end to end', () => {
 describe('provider registry', () => {
   it('gives every other-provider venue exactly one registered provider, and only real venues', () => {
     const other = venues.filter((v) => v.provider).map((v) => v.slug).sort();
-    const claimed = PROVIDERS.flatMap((p) => p.venues).filter((s) => s !== 'royal-commonwealth-pool'); // Edinburgh Leisure's: AquaDash adds to it
+    const claimed = PROVIDERS.flatMap((p) => p.venues).filter((s) => !['royal-commonwealth-pool', 'edinburgh-international-climbing-arena'].includes(s)); // Edinburgh Leisure's: AquaDash and EICA Ratho climbing add to them
     expect([...claimed].sort()).toEqual(other); // each once, none missing, none made up
   });
 
@@ -684,7 +728,7 @@ describe('provider registry', () => {
       if (!p.daily || !('refresh' in p.daily)) continue; // a GitHub job writes the theatres' and cinemas' rows
       let n = 0;
       writes.n = 0;
-      const fetch = vi.fn(async (u: RequestInfo | URL) => { n++; const url = String(u); return new Response(url.includes('theclimbinghangar') ? HANGAR : url.includes('/e/') ? EVENT : AGENDA); }) as unknown as typeof globalThis.fetch;
+      const fetch = vi.fn(async (u: RequestInfo | URL) => { n++; const url = String(u); return new Response(url.includes('roller.app') ? JSON.stringify(eica) : url.includes('theclimbinghangar') ? HANGAR : url.includes('/e/') ? EVENT : AGENDA); }) as unknown as typeof globalThis.fetch;
       const deps: Deps = { fetch, cache: memCache(), now: () => new Date('2027-01-25T05:00:00Z'), venueIds: [], db: counted };
       expect(await refreshDaily(deps, [p.daily.row]), p.name).toEqual({ [p.daily.row]: 'ok' });
       expect(n + writes.n, p.name).toBeLessThanOrEqual(p.daily.cost);

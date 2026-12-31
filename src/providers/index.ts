@@ -3,7 +3,7 @@
 // - live spaces, cached 10 minutes and refreshed when someone looks (live.ts): the ski slope's timetable (snow.ts),
 //   Oriam's classes (oriam.ts), AquaDash at the Royal Commonwealth Pool (aquadash.ts)
 // - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
-//   Alien Rock's events (bookwhen.ts)
+//   Alien Rock's events (bookwhen.ts), climbing sessions at EICA Ratho (eica.ts)
 // - a page per show, more than the Worker may fetch: a daily GitHub job writes the row (stage.ts): theatres and cinemas
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
 // - opening hours only, hand-kept: hours.ts
@@ -17,6 +17,7 @@ import { venueBySlug } from '../venues';
 import { AQUADASH } from './aquadash';
 import { ALIEN } from './bookwhen';
 import { EDEN } from './eden';
+import { EICA } from './eica';
 import { HANGAR } from './hangar';
 import { HOURS, hoursOn } from './hours';
 import { ORIAM } from './oriam';
@@ -26,7 +27,7 @@ import { STAGE } from './stage';
 import { TEAM_SPORTS } from './teams';
 
 /** Every registered provider, in the order their out-of-date venues are listed. */
-export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EDEN, TEAM_SPORTS, ...STAGE];
+export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EICA, EDEN, TEAM_SPORTS, ...STAGE];
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read
