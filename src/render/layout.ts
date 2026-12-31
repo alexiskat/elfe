@@ -1,7 +1,6 @@
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
 import { londonDate } from '../time';
-import { isChristmas, XMAS_BAUBLE, XMAS_CSS, XMAS_HEADER, XMAS_SNOW, XMAS_SNOWMAN } from './xmas';
 
 export const SITE = 'https://elfe.cc';
 
@@ -23,9 +22,11 @@ const SA_BADGE = raw(`<a class="sa-credit" href="https://www.simpleanalytics.com
 </a>`);
 const SAVED_BOOT = raw(`<script>${SAVED_BOOT_JS}</script>`);
 
+// One-off greeting: gone from 7 Jan 2027, London date. Delete it then, with .new-year in app.css and test/new-year.test.ts.
+const BURST = '<svg class="new-year__burst" viewBox="-12 -12 24 24" aria-hidden="true" focusable="false"><path d="M0-5V-11M0 5V11M-5 0H-11M5 0H11M3.5-3.5 7.6-7.6M-3.5 3.5-7.6 7.6M3.5 3.5 7.6 7.6M-3.5-3.5-7.6-7.6"/></svg>';
+const NEW_YEAR = raw(`<p class="new-year">${BURST}<span>Happy New Year <b>2027</b></span>${BURST}</p>`);
+
 export function layout(p: LayoutProps): string {
-  const xmas = isChristmas(londonDate(new Date()));
-  const x = (r: Raw) => (xmas ? r : '');
   const cur = (b: boolean) => (b ? raw(' aria-current="page"') : '');
   const timetable = !['/lessons', '/venues', '/about', '/sources', '/404'].includes(p.path);
   return '<!doctype html>' + html`<html lang="en-GB" data-theme="dark">
@@ -54,20 +55,18 @@ ${SAVED_BOOT}
 <link rel="preload" href="/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
-${x(XMAS_CSS)}
 ${p.jsonLd.map(ldScript)}
 </head>
 <body>
-${x(XMAS_SNOW)}
 <div class="skyline" aria-hidden="true"></div>
 <div class="wrap">
 <header class="site-header">
-  <a class="brand" href="/">elfe${x(XMAS_BAUBLE)}</a>
+  <a class="brand" href="/">elfe</a>
   ${p.status !== undefined ? html`<p class="status" data-status>${p.status}</p>` : ''}
   <nav class="switcher" aria-label="Sections"><a href="/"${cur(timetable)}>Timetable</a><a href="/lessons"${cur(p.path === '/lessons')}>Lessons &amp; coaching</a></nav>
   <button class="theme-toggle" type="button" aria-label="Switch to light theme" hidden>${raw(icons.sun)}${raw(icons.moon)}</button>
   <p class="tagline">Edinburgh's timetables, minus the suffering.</p>
-  ${x(XMAS_HEADER)}
+  ${londonDate(new Date()) <= '2027-01-06' ? NEW_YEAR : ''}
 </header>
 <main id="main">
 ${p.body}
@@ -75,7 +74,6 @@ ${p.body}
 <footer class="site-footer">
   <p>${p.path === '/lessons' ? "Classes and spaces come from Edinburgh Leisure's and Midlothian Council's booking systems." : "Times and spaces come from each venue's own timetable or booking system."} Book on their site. elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls, clubs, theatres and cinemas it lists. <a href="/venues">Venues</a> · <a href="/sources">Data sources</a> · <a href="/about">About</a></p>
   ${SA_BADGE}
-  ${x(XMAS_SNOWMAN)}
 </footer>
 </div>
 <script type="module" src="/app.js"></script>

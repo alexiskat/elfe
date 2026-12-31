@@ -33,7 +33,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 | `src/venues-other.json` | Other providers' venues, hand-kept (ids from 900001) |
 | `src/coaching.ts` | Fetches and caches coaching classes from Course Pro and turns them into lessons (sport, age group, day, time, spaces); drops teacher data |
 | `src/view.ts`, `src/filter.ts` | Parse the URL into filters; which sessions match |
-| `src/render/` | HTML: layout, pages, results list, Christmas layer |
+| `src/render/` | HTML: layout, pages, results list |
 | `src/venues.json` | Venue list, rebuilt weekly by `scripts/venues.ts` |
 | `public/` | CSS, browser JS, fonts, icons |
 | `scripts/` | Smoke check, link check, venue rebuild, upstream contract |

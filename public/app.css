@@ -55,6 +55,11 @@ a { color: var(--color-primary); }
 .brand { grid-area: brand; justify-self: start; display: inline-flex; align-items: center; min-height: var(--tap); font-family: var(--font-mono); font-weight: 800; font-size: 1.75rem; color: var(--color-foreground); text-decoration: none; letter-spacing: -0.01em; }
 .brand::after { content: "."; color: var(--color-primary); }
 .tagline { grid-area: tagline; margin: 0; color: var(--color-muted-foreground); font-size: 0.875rem; }
+/* New Year greeting (layout.ts): its own line at the header's end; in the header's middle on computers (70em, below) */
+.new-year { --gold: #E9B949; grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 1.125rem; font-weight: 700; }
+:root[data-theme="light"] .new-year { --gold: #8A5A00; } /* ≥4.5:1 on the page */
+.new-year b { color: var(--gold); }
+.new-year__burst { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; }
 .status { grid-area: status; display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 0.8125rem; color: var(--color-muted-foreground); }
 .status::before { content: ""; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--color-ok); }
 .theme-toggle {
@@ -165,7 +170,7 @@ a { color: var(--color-primary); }
   .dropdown__panel { left: 0; right: 0; width: auto; min-width: 0; max-width: none; }
 }
 @media (min-width: 48em) {
-  /* status under the switcher, so the header's middle stays free for the December sleigh */
+  /* status under the switcher, so the header's middle stays free for the New Year greeting */
   .site-header { grid-template-columns: 1fr auto auto; grid-template-areas: "brand nav toggle" "tagline status status"; }
   .status { justify-self: end; }
   .switcher { margin-top: 0; }
@@ -379,7 +384,9 @@ a { color: var(--color-primary); }
   .btn-book, .btn-outline { min-height: 36px; padding: 0 14px; font-size: 0.875rem; }
   .btn-cal { width: 36px; height: 36px; }
   .day > h2 { margin-top: var(--space-md); }
-  .site-header:has(.xmas-sleigh) { padding-bottom: 36px; } /* December: room for the sleigh (xmas.css), so it never covers text */
+  /* in the header's empty middle, between the logo and the switcher */
+  .site-header { position: relative; }
+  .new-year { position: absolute; top: 22px; left: 140px; right: 540px; justify-content: center; height: var(--tap); margin: 0; font-size: 1.375rem; }
 }
 
 /* Bus routes on their own line under a row's venue and room: the first 5, then +N. Route numbers in the mono face, like times. */
