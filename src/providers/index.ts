@@ -6,7 +6,7 @@
 //   Alien Rock's events (bookwhen.ts), climbing sessions at EICA Ratho (eica.ts), Craiglockhart's golf simulator
 //   and pickleball courses (craiglockhart.ts)
 // - a page per show, more than the Worker may fetch: a daily GitHub job writes the row (stage.ts, museums.ts): theatres,
-//   cinemas and the national museums
+//   cinemas and museums
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
 // - opening hours only, hand-kept: hours.ts
 // - weekly sessions published only as a web page, hand-kept: teams.ts, softplay.ts
@@ -33,7 +33,7 @@ import { STAGE } from './stage';
 import { TEAM_SPORTS } from './teams';
 
 /** Every registered provider, in the order their out-of-date venues are listed. */
-export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EICA, CRAIGLOCKHART, EDEN, TEAM_SPORTS, SOFT_PLAY, ...STAGE, MUSEUMS];
+export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EICA, CRAIGLOCKHART, EDEN, TEAM_SPORTS, SOFT_PLAY, ...STAGE, ...MUSEUMS];
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read

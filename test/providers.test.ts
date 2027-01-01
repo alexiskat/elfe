@@ -677,7 +677,7 @@ describe('daily refresh and reads', () => {
       alien: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
       eica: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
       craiglockhart: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
-      ...Object.fromEntries(['capital', 'traverse', 'filmhouse', 'dominion', 'lyceum', 'churchHill', 'bedlam', 'scotsman', 'nms'].map((r) => [r, { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' }])),
+      ...Object.fromEntries(['capital', 'traverse', 'filmhouse', 'dominion', 'lyceum', 'churchHill', 'bedlam', 'scotsman', 'nms', 'nls', 'council', 'dynamicEarth', 'dovecot', 'fruitmarket'].map((r) => [r, { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' }])),
     });
     const fetch = vi.fn(async () => new Response('down', { status: 503 })) as unknown as typeof globalThis.fetch;
     const at = (iso: string): Deps => ({ fetch, cache: memCache(), now: () => new Date(iso), venueIds: [], db });
@@ -726,7 +726,7 @@ describe('the cron, through the Worker', () => {
     const DB = { prepare: () => ({ all: async () => ({ results: Object.entries(rows).map(([name, r]) => ({ name, fetched_at: r.fetched_at })) }) }) };
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
     const res = await worker.fetch(new Request('https://elfe.cc/_data/daily'), { DB } as never, ctx);
-    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, eica: null, craiglockhart: null, snowCourses: null, capital: null, traverse: null, filmhouse: null, dominion: null, lyceum: null, churchHill: null, bedlam: null, scotsman: null, nms: null }); // every row the cron or the GitHub job writes
+    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, eica: null, craiglockhart: null, snowCourses: null, capital: null, traverse: null, filmhouse: null, dominion: null, lyceum: null, churchHill: null, bedlam: null, scotsman: null, nms: null, nls: null, council: null, dynamicEarth: null, dovecot: null, fruitmarket: null }); // every row the cron or the GitHub job writes
     expect((await worker.fetch(new Request('https://elfe.cc/_data/daily'), {} as never, ctx)).status).toBe(503);
     vi.unstubAllGlobals();
   });

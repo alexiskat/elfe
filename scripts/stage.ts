@@ -208,6 +208,7 @@ const daysFrom = (from: string, to: string) => Array.from({ length: Math.max(0, 
 
 // ---- National Museums Scotland: each event page lists its dates as schema.org data; the page header has the museum, the
 // hours and the price. (Its listing page needs its search service's key: not used.)
+export const FAMILY = /\b(age[sd]? [1-9]\b|child(ren)?|toddlers?|bab(y|ies)|famil(y|ies)|little ones?|grown-ups?)/i; // in a description: it's for children too
 const NMS = 'https://www.nms.ac.uk';
 const MUSEUM: Record<string, string> = { 'National Museum of Scotland': 'national-museum-of-scotland', 'National War Museum': 'national-war-museum', 'National Museums Collection Centre': 'national-museums-collection-centre' };
 const nmsHead = (html: string, part: string) => text(html.match(new RegExp(`c-page-header__${part}[\\s"][^>]*>([\\s\\S]*?)</(?:p|h1)>`))?.[1] ?? '');
@@ -234,7 +235,7 @@ export function parseNmsEvent(html: string, url: string, range: Range): Show | n
     if (!inRange(local, range)) return [];
     return [{ id: `${url.split('/').pop()}-${local.replace(/\D/g, '')}`, start: local, ...(mins > 0 ? { mins } : {}), ...(book ? { book } : {}), ...(/drop[- ]in/i.test(cost) ? { dropIn: true as const } : {}), ...(price ? { price } : {}) }];
   });
-  return times.length ? { title, venue, details, ...(/\b(children|famil(y|ies)|little ones?|grown-ups|toddlers|babies)\b/i.test(about) ? { kids: true as const } : {}), times } : null;
+  return times.length ? { title, venue, details, ...(FAMILY.test(about) ? { kids: true as const } : {}), times } : null;
 }
 /** An exhibition page → null when it's not on in range, or its dates can't be read. */
 export function parseNmsExhibition(html: string, url: string, range: Range): Exhibition | null {
@@ -243,6 +244,131 @@ export function parseNmsExhibition(html: string, url: string, range: Range): Exh
   if (!venue || ds.length !== 2 || !year) return null;
   const [from, until] = ds.map((m) => `${m[3] ?? year}-${String(MONTHS.indexOf(m[2].toLowerCase()) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`);
   return from <= range[1] && until >= range[0] ? { title, venue, from, until, details, ...(price ? { price } : {}), ...(book ? { book } : {}) } : null;
+}
+
+// ---- The other museums: each lists its events on a page or two in date order, some with the times on the event's own page.
+/** "8 January 2027" or "16 Jan 27" → "2027-01-08". */
+const longDate = (s: string) => {
+  const m = s.match(/(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{4}|\d\d)\b/i), mon = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1;
+  return m && mon >= 0 ? `${m[3].length === 2 ? '20' : ''}${m[3]}-${String(mon + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}` : undefined;
+};
+const during = (e: Exhibition, range: Range) => e.from <= range[1] && e.until >= range[0];
+const slug = (url: string) => new URL(url).pathname.split('/').filter(Boolean).pop()!;
+const ld = (html: string) => [...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)].flatMap((m) => { try { return nodes(JSON.parse(m[1].replace(/[\u0000-\u001f]/g, ' '))); } catch { return []; } });
+/** One session from "10:30AM" and "12pm"; null if its start can't be read or is out of range. */
+function session(url: string, date: string, from: string, to: string | undefined, range: Range, rest: Omit<Showing, 'id' | 'start' | 'mins'>): Showing | null {
+  const start = clock(from), end = to && clock(to), at = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
+  if (!start || !inRange(date, range)) return null;
+  const mins = end ? at(end) - at(start) : 0;
+  return { id: `${slug(url)}-${(date + start).replace(/\D/g, '')}`, start: `${date} ${start}`, ...(mins > 0 ? { mins } : {}), ...rest };
+}
+
+// National Library of Scotland: dates and times are in its listing; the event's page adds where (some are online), price and booking.
+const NLS = 'https://www.nls.uk';
+export function parseNlsList(html: string) {
+  return html.split('<div class="card ').slice(1).flatMap((c) => {
+    const a = c.match(/card__link" href="(\/whats-on\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/), [type, when] = [...c.matchAll(/card__meta">([\s\S]*?)<\/div>/g)].map((m) => text(m[1]));
+    return a && when ? [{ url: NLS + text(a[1]), title: text(a[2]), type, when, full: /fully booked/i.test(c) }] : [];
+  });
+}
+export function parseNlsPage(html: string) {
+  const facts = new Map([...html.matchAll(/meta-label">([\s\S]*?)<\/div>\s*<div class="page-header__meta-value">([\s\S]*?)<\/div>/g)].map((m) => [text(m[1]), text(m[2])]));
+  const cost = facts.get('Price') ?? '', price = /^free\b/i.test(cost) ? 'Free' : prices(cost), book = html.match(/href="(https:\/\/www\.eventbrite\.co\.uk\/e\/[^"]+)"/)?.[1];
+  return { here: /Edinburgh/.test(facts.get('Location') ?? ''), kids: /page-header__meta-link"[^>]*>\s*Families/.test(html), ...(price ? { price } : {}), ...(book ? { book: text(book) } : {}) };
+}
+
+// The council's museums: the listing carries every performance as page data, among its concert halls' events.
+const COUNCIL: Record<string, string> = { 'City Art Centre': 'city-art-centre', 'Museum of Edinburgh': 'museum-of-edinburgh', 'Lauriston Castle and Gardens': 'lauriston-castle' };
+/** The JSON object around position `i` of `s`. */
+function objectAt(s: string, i: number): any {
+  let depth = 0, from = i, quoted = false;
+  while (--from >= 0) { if (s[from] === '}') depth++; else if (s[from] === '{' && !depth--) break; }
+  depth = 0;
+  for (let j = Math.max(from, 0); j < s.length; j++) {
+    if (quoted) { if (s[j] === '\\') j++; else if (s[j] === '"') quoted = false; }
+    else if (s[j] === '"') quoted = true;
+    else if (s[j] === '{') depth++;
+    else if (s[j] === '}' && !--depth) { try { return JSON.parse(s.slice(from, j + 1)); } catch { return null; } }
+  }
+  return null;
+}
+export function parseCouncil(html: string, range: Range): Museums & { last: string | undefined; cards: number } {
+  const data = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map((m) => JSON.parse(m[1]) as string).join('');
+  const items = new Map<string, any>();
+  for (const m of data.matchAll(/"performances":\[/g)) { const o = objectAt(data, m.index); if (o?.slug && !items.has(o.slug)) items.set(o.slug, o); }
+  const cards = [...html.matchAll(/href="\/events\/([^"]+)"(?:(?!href=)[\s\S])*?<p class="font-medium text-base">([\s\S]*?)<\/p><h3[^>]*>[\s\S]*?<\/h3><p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => ({ slug: m[1], date: longDate(text(m[2])), venue: COUNCIL[text(m[3])] }));
+  const out: Museums = { events: [], exhibitions: [] };
+  for (const { slug: id, venue } of cards) {
+    const o = items.get(id);
+    if (!venue || !o) continue;
+    const title = text(String(o.title)), details = `https://cultureedinburgh.com/events/${id}`, runs: { a: string; b: string; full: boolean }[] = o.performances.flatMap((p: any) => {
+      const a = Date.parse(p.firstInstanceDateTime), b = Date.parse(p.lastInstanceDateTime);
+      return Number.isNaN(a) ? [] : [{ a: london.format(a), b: london.format(Number.isNaN(b) ? a : b), full: !!p.soldOut }];
+    });
+    const cost = JSON.stringify(o.detailedPrice ?? ''), gbp = prices(cost), price = o.free ? 'Free' : gbp && (/from £/i.test(cost) ? `From ${gbp}` : gbp);
+    const from = runs.map((r) => r.a).sort()[0]?.slice(0, 10), until = runs.map((r) => r.b).sort().at(-1)?.slice(0, 10);
+    if (!from || !until) continue;
+    if (o.type?.includes('artAndExhibitions') && !o.type.includes('toursAndWorkshops') && !/\b(tour|talk|workshop)\b/i.test(title) && from !== until) {
+      const e: Exhibition = { title, venue, from, until, details, ...(price ? { price } : {}) };
+      if (during(e, range)) out.exhibitions.push(e);
+      continue;
+    }
+    const times = runs.filter((r) => inRange(r.a, range)).map((r): Showing => ({ id: `${id}-${r.a.replace(/\D/g, '')}`, start: r.a, ...(price ? { price } : {}), ...(r.full ? { badge: 'Sold out' as const } : {}) }));
+    if (times.length) out.events.push({ title, venue, details, ...(FAMILY.test(`${title} ${o.description ?? ''}`) ? { kids: true as const } : {}), times });
+  }
+  return { ...out, last: cards.at(-1)?.date, cards: cards.length };
+}
+
+// Dynamic Earth: dated cards, then each event's page for its times ("10am-11am", or "10am, 11.30am, 1.30pm or 3pm").
+export function parseDynamicList(html: string, range: Range): { url: string; title: string }[] {
+  return [...html.matchAll(/<a href="(https:\/\/dynamicearth\.org\.uk\/event\/[^"]+)"(?:(?!<\/a>)[\s\S])*?post_title_text">([^<]*)(?:(?!<\/a>)[\s\S])*?first_sub_title">([^<]*)/g)].flatMap((m) => {
+    const [from, until = from] = m[3].replace(/(\d)(?:st|nd|rd|th)\b/g, '$1').split(' - ').map((d) => datedFrom(d, range[0]));
+    if (!from || (from > range[1] && until! >= from)) return []; // "On now": its permanent galleries
+    const t = text(m[2]);
+    return [{ url: m[1], title: t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s:(-])([a-z])/g, (x, a, b) => a + b.toUpperCase()).replace(/(?<=[a-z!?] )(Of|The|And)\b/g, (w) => w.toLowerCase()) : t }];
+  });
+}
+export function parseDynamicPage(html: string, url: string, title: string, range: Range): Show | null {
+  const page = text(html), offer = ld(html).map((n) => n.offers).find((o) => o?.url);
+  const price = +offer?.price > 0 ? prices(`£${offer.price}`) : undefined, book = offer?.url?.startsWith('https://') ? text(offer.url) : undefined;
+  const clockRe = String.raw`\d{1,2}(?:[.:]\d\d)?\s?[ap]m`;
+  const m = page.match(new RegExp(String.raw`\b(?:([A-Z][a-z]+) (\d{1,2})(?:st|nd|rd|th)|(\d{1,2})(?:st|nd|rd|th) ([A-Z][a-z]+)),? (\d{4})[\s|,]*(${clockRe}(?:(?:\s*[-–,&]\s*|\s+(?:to|or|and)\s+)${clockRe})*)`));
+  const date = m && longDate(`${m[2] ?? m[3]} ${m[1] ?? m[4]} ${m[5]}`);
+  if (!date) return null;
+  const ts = m[6].match(new RegExp(clockRe, 'g'))!, span = ts.length === 2 && /[-–]|\bto\b/.test(m[6]);
+  const times = (span ? [ts] : ts.map((t) => [t])).flatMap(([a, b]) => session(url, date, a, b, range, { ...(book ? { book } : {}), ...(price ? { price } : {}) }) ?? []);
+  return times.length ? { title, venue: 'dynamic-earth', details: url, ...(FAMILY.test(page.slice(m.index).slice(0, 1500)) ? { kids: true as const } : {}), times } : null;
+}
+
+// Dovecot Studios: the listing has dates and prices, each event's page its time. Tours on "selected Tuesdays" name no dates: left out.
+const DOVECOT = 'https://dovecotstudios.com';
+export function parseDovecotList(html: string) {
+  return html.split('<div class="grid-item-wrap ').slice(1).filter((c) => !/^[^"]*past/.test(c)).flatMap((c) => {
+    const a = c.match(/<h3[^>]*><a href="(\/whats-on\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/), when = text(c.match(/grid-label dates"[^>]*>([^<]*)/)?.[1] ?? ''), cost = text(c.match(/grid-price[^>]*>([^<]*)/)?.[1] ?? '');
+    const [from, until = from] = when.split(' to ').map(longDate), price = /^free\b(?! with)/i.test(cost) ? 'Free' : prices(cost);
+    if (!a || !from || !until || (cost && !/free|paid|£/i.test(cost))) return []; // another gallery's name instead of a price: it's not here
+    const title = text(a[2]), full = /^sold out\b/i.test(title);
+    return [{ url: DOVECOT + a[1], title: title.replace(/^sold out[\s:|-]*/i, ''), full, exhibition: /data-category="Exhibition"/.test(c), from, until, ...(price ? { price } : {}) }];
+  });
+}
+export function parseDovecotPage(html: string, e: ReturnType<typeof parseDovecotList>[number], range: Range): Show | null {
+  const when = text(html.match(/<p class="date">([\s\S]*?)<\/p>/)?.[1].replace(/&ndash;/g, '–') ?? '').match(/^(\d{1,2}:\d\d)(?:\s*[-–]\s*(\d{1,2}:\d\d))?/);
+  const book = html.match(/href="(https:\/\/shop\.dovecotstudios\.com\/products\/[^"?]+)/)?.[1];
+  const time = when && session(e.url, e.from, when[1], when[2], range, { ...(e.full ? { badge: 'Sold out' as const } : book ? { book } : {}), ...(e.price ? { price: e.price } : {}) });
+  return time ? { title: e.title, venue: 'dovecot-studios', details: e.url, times: [time] } : null;
+}
+
+/** Fruitmarket: its listing's schema.org data. Anything over a day long is an exhibition. */
+export function parseFruitmarket(html: string, range: Range): Museums {
+  const out: Museums = { events: [], exhibitions: [] };
+  for (const n of ld(html).filter((x) => x['@type'] === 'Event' && String(x.url).startsWith('https://www.fruitmarket.co.uk/event/'))) {
+    const a = Date.parse(n.startDate), b = Date.parse(n.endDate), title = text(text(String(n.name))), about = text(text(String(n.description ?? ''))), details = String(n.url), venue = 'fruitmarket';
+    if (Number.isNaN(a) || Number.isNaN(b)) continue;
+    const from = london.format(a), until = london.format(b), dropIn = /\bfree, no booking required/i.test(about);
+    if (b - a >= 86_399_000) { const e = { title, venue, from: from.slice(0, 10), until: until.slice(0, 10), details }; if (during(e, range)) out.exhibitions.push(e); }
+    else if (inRange(from, range)) out.events.push({ title, venue, details, ...(FAMILY.test(about) ? { kids: true as const } : {}), times: [{ id: `${slug(details)}-${from.replace(/\D/g, '')}`, start: from, ...(b > a ? { mins: (b - a) / 60_000 } : {}), ...(dropIn ? { dropIn: true as const, price: 'Free' } : {}) }] });
+  }
+  return out;
 }
 
 type Get = (url: string) => Promise<string | null>; // null: 404, the page is gone
@@ -310,6 +436,61 @@ export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[] | 
     for (const u of shows) { const page = await get(u), e = page && parseNmsExhibition(page, u, range); if (e) out.exhibitions.push(e); }
     if (!events.length || !out.exhibitions.length) throw new Error(`National Museums: ${events.length} event pages and ${out.exhibitions.length} exhibitions on, did the site change?`);
     return out;
+  },
+  nls: async (get, range) => {
+    const out: Museums = { events: [], exhibitions: [] };
+    for (let p = 1; p <= 10; p++) {
+      const list = parseNlsList(await must(get, `${NLS}/whats-on/${p > 1 ? `?sid=&p=${p}` : ''}`));
+      if (!list.length) { if (p === 1) throw new Error('National Library: no events listed, did the page change?'); break; }
+      for (const { url, title, type, when, full } of list) {
+        const [from, until] = when.split(' to ').map(longDate), t = when.match(/, (\S+) to (\S+)$/), show = /^(Exhibition|Display)$/.test(type);
+        if (!from || (show ? !until || from > range[1] || until < range[0] : !t || !inRange(from, range))) continue; // "Permanent", or another week
+        const page = await get(url);
+        if (!page) continue;
+        const { here, kids, price, book } = parseNlsPage(page), venue = 'national-library-of-scotland';
+        if (!here) continue;
+        if (show) { out.exhibitions.push({ title, venue, from, until: until!, details: url, ...(price ? { price } : {}), ...(book ? { book } : {}) }); continue; }
+        const time = session(url, from, t![1], t![2], range, { ...(price ? { price } : {}), ...(full ? { badge: 'Sold out' as const } : book ? { book } : {}) });
+        if (time) out.events.push({ title, venue, details: url, ...(kids ? { kids: true as const } : {}), times: [time] });
+      }
+      const last = list.at(-1)!, next = longDate(last.when);
+      if (next && next > range[1]) break;
+    }
+    return out;
+  },
+  council: async (get, range) => {
+    const out: Museums = { events: [], exhibitions: [] }, seen = new Set<string>();
+    for (let p = 1; p <= 6; p++) {
+      const page = parseCouncil(await must(get, `https://cultureedinburgh.com/whats-on${p > 1 ? `?page=${p}` : ''}`), range);
+      if (!page.cards) { if (p === 1) throw new Error('Council museums: no events listed, did the page change?'); break; }
+      const fresh = (x: { details: string }) => !seen.has(x.details) && !!seen.add(x.details);
+      out.events.push(...page.events.filter(fresh)); out.exhibitions.push(...page.exhibitions.filter(fresh));
+      if (page.last && page.last > range[1]) break;
+    }
+    if (!out.exhibitions.length) throw new Error('Council museums: no exhibitions on, did the page change?'); // the City Art Centre always has one
+    return out;
+  },
+  dynamicEarth: async (get, range) => {
+    const page = await must(get, 'https://dynamicearth.org.uk/whats-on/'), out: Museums = { events: [], exhibitions: [] };
+    if (!page.includes('first_sub_title')) throw new Error('Dynamic Earth: no events listed, did the page change?');
+    for (const { url, title } of parseDynamicList(page, range)) { const html = await get(url), e = html && parseDynamicPage(html, url, title, range); if (e) out.events.push(e); }
+    return out;
+  },
+  dovecot: async (get, range) => {
+    const list = parseDovecotList(await must(get, `${DOVECOT}/whats-on`)), out: Museums = { events: [], exhibitions: [] };
+    if (!list.length) throw new Error('Dovecot: no events listed, did the page change?');
+    for (const e of list) {
+      if (e.exhibition) { const x = { title: e.title, venue: 'dovecot-studios', from: e.from, until: e.until, details: e.url, ...(e.price ? { price: e.price } : {}) }; if (during(x, range)) out.exhibitions.push(x); continue; }
+      if (e.from !== e.until || !inRange(e.from, range)) continue;
+      const html = await get(e.url), s = html && parseDovecotPage(html, e, range);
+      if (s) out.events.push(s);
+    }
+    return out;
+  },
+  fruitmarket: async (get, range) => {
+    const html = await must(get, 'https://www.fruitmarket.co.uk/whats-on/');
+    if (!ld(html).some((n) => n['@type'] === 'Event')) throw new Error('Fruitmarket: no events listed, did the page change?');
+    return parseFruitmarket(html, range);
   },
 };
 
