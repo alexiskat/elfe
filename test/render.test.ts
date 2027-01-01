@@ -141,11 +141,11 @@ describe('filters', () => {
     expect(home).toMatch(/<input type="checkbox" name="days" value="sun" data-weekend><span>Sun 20<\/span>/);
     expect(home).toContain('<a class="chip chip--shortcut" href="/?days=sat,sun" data-weekend-link>Weekend</a>');
   });
-  it('activity pills: Swim/Fitness/Gym any-of, Kids narrows, All clears', () => {
+  it('activity pills: Swim/Fitness/Gym any-of, Kids narrows, no All', () => {
     expect(home).toMatch(/<input type="checkbox" name="what" value="swim" checked>/);
     expect(home).toMatch(/<input type="checkbox" name="what" value="gym">/);
     expect(home).toMatch(/<input type="checkbox" name="who" value="kids">/);
-    expect(home).toContain('href="/?what=all" data-all');
+    expect(home).not.toContain('data-all'); // it listed too much; /today still shows everything
   });
   it('time and venue dropdowns say what is picked', () => {
     expect(home).toContain('<span data-time-label>Any time</span>');
