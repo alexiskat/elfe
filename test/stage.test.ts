@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseCouncil, parseDynamicList, parseDynamicPage, parseFruitmarket, parseNmsEvent, parseNmsExhibition, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
+import { FAMILY, ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseCouncil, parseDynamicList, parseDynamicPage, parseFruitmarket, parseNmsEvent, parseNmsExhibition, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
 import type { Museums } from '../src/providers/museums';
 import { onlyFor, PROVIDERS, providersFor } from '../src/providers';
 import { duration, stageSlots, type Show } from '../src/providers/stage';
@@ -223,6 +223,10 @@ describe('National Museums Scotland', () => {
 });
 
 describe('the other museums', () => {
+  it('knows a family event by its description, not any age', () => {
+    for (const s of ['FOR AGES 4-6: JOIN', 'aged 6-12', 'your little one', 'family fun', 'for children']) expect(FAMILY.test(s), s).toBe(true);
+    for (const s of ['for 18-30 year olds', 'aged 18 and over', 'a guided tour']) expect(FAMILY.test(s), s).toBe(false);
+  });
   const R: [string, string] = ['2027-01-20', '2027-01-28'];
   const json = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
   const nlsCard = (slug: string, type: string, when: string, status = '') => `<div class="card card--blue "><a class="card__link" href="/whats-on/${slug}">${slug}</a><div class="card__status">${status}</div><div class="card__meta">${type}</div><div class="card__meta">${when}</div></div>`;
@@ -259,7 +263,7 @@ describe('the other museums', () => {
   it('Dynamic Earth: dated cards, then one time, a span or several starts', () => {
     const card = (slug: string, title: string, when: string) => `<a href="https://dynamicearth.org.uk/event/${slug}/" style="x"><span class="post_title_text">${title}</span><p class="post_sub_title first_sub_title">${when}</p></a>`;
     expect(parseDynamicList(card('galleries', 'GALLERIES', 'On Now') + card('d', 'DINO’S: WHATEVER THE WEATHER', 'Sat 23rd January') + card('e', 'Later', 'Fri 5th February'), R)).toEqual([{ url: 'https://dynamicearth.org.uk/event/d/', title: 'Dino’s: Whatever the Weather' }]);
-    const times = (s: string) => parseDynamicPage(`<h1>x</h1><p>${s}</p><p>for children</p>${json({ '@type': 'Event', offers: { price: '6', url: 'https://b.test/?a=1&#038;b=2' } })}`, 'https://dynamicearth.org.uk/event/d/', 'D', R)?.times.map((t) => [t.start.slice(11), t.mins, t.price, t.book]);
+    const times = (s: string) => parseDynamicPage(`<h1>x</h1><p>${s}</p><p>for your child</p>${json({ '@type': 'Event', offers: { price: '6', url: 'https://b.test/?a=1&#038;b=2' } })}`, 'https://dynamicearth.org.uk/event/d/', 'D', R)?.times.map((t) => [t.start.slice(11), t.mins, t.price, t.book]);
     const rest = ['£6', 'https://b.test/?a=1&b=2'];
     expect(times('Friday, January 22nd, 2027 10am-11am')).toEqual([['10:00', 60, ...rest]]);
     expect(times('Burns | Saturday 23rd January 2027 | 7pm – 9pm')).toEqual([['19:00', 120, ...rest]]);

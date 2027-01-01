@@ -208,7 +208,7 @@ const daysFrom = (from: string, to: string) => Array.from({ length: Math.max(0, 
 
 // ---- National Museums Scotland: each event page lists its dates as schema.org data; the page header has the museum, the
 // hours and the price. (Its listing page needs its search service's key: not used.)
-const FAMILY = /\b(children|famil(y|ies)|little ones?|grown-ups|toddlers|babies)\b/i; // in a description: it's for children too
+export const FAMILY = /\b(age[sd]? [1-9]\b|child(ren)?|toddlers?|bab(y|ies)|famil(y|ies)|little ones?|grown-ups?)/i; // in a description: it's for children too
 const NMS = 'https://www.nms.ac.uk';
 const MUSEUM: Record<string, string> = { 'National Museum of Scotland': 'national-museum-of-scotland', 'National War Museum': 'national-war-museum', 'National Museums Collection Centre': 'national-museums-collection-centre' };
 const nmsHead = (html: string, part: string) => text(html.match(new RegExp(`c-page-header__${part}[\\s"][^>]*>([\\s\\S]*?)</(?:p|h1)>`))?.[1] ?? '');
@@ -296,7 +296,7 @@ export function parseCouncil(html: string, range: Range): Museums & { last: stri
   const data = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map((m) => JSON.parse(m[1]) as string).join('');
   const items = new Map<string, any>();
   for (const m of data.matchAll(/"performances":\[/g)) { const o = objectAt(data, m.index); if (o?.slug && !items.has(o.slug)) items.set(o.slug, o); }
-  const cards = [...html.matchAll(/href="\/events\/([^"]+)"(?:(?!href=)[\s\S])*?<p class="font-medium text-base">([\s\S]*?)<\/p><h3[^>]*>[\s\S]*?<\/h3><p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => ({ slug: m[1], date: longDate(m[2].replace(/<[^>]*>/g, '')), venue: COUNCIL[text(m[3])] }));
+  const cards = [...html.matchAll(/href="\/events\/([^"]+)"(?:(?!href=)[\s\S])*?<p class="font-medium text-base">([\s\S]*?)<\/p><h3[^>]*>[\s\S]*?<\/h3><p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => ({ slug: m[1], date: longDate(text(m[2])), venue: COUNCIL[text(m[3])] }));
   const out: Museums = { events: [], exhibitions: [] };
   for (const { slug: id, venue } of cards) {
     const o = items.get(id);
@@ -329,7 +329,7 @@ export function parseDynamicList(html: string, range: Range): { url: string; tit
   });
 }
 export function parseDynamicPage(html: string, url: string, title: string, range: Range): Show | null {
-  const page = text(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')), offer = ld(html).map((n) => n.offers).find((o) => o?.url);
+  const page = text(html), offer = ld(html).map((n) => n.offers).find((o) => o?.url);
   const price = +offer?.price > 0 ? prices(`£${offer.price}`) : undefined, book = offer?.url?.startsWith('https://') ? text(offer.url) : undefined;
   const clockRe = String.raw`\d{1,2}(?:[.:]\d\d)?\s?[ap]m`;
   const m = page.match(new RegExp(String.raw`\b(?:([A-Z][a-z]+) (\d{1,2})(?:st|nd|rd|th)|(\d{1,2})(?:st|nd|rd|th) ([A-Z][a-z]+)),? (\d{4})[\s|,]*(${clockRe}(?:(?:\s*[-–,&]\s*|\s+(?:to|or|and)\s+)${clockRe})*)`));
@@ -337,7 +337,7 @@ export function parseDynamicPage(html: string, url: string, title: string, range
   if (!date) return null;
   const ts = m[6].match(new RegExp(clockRe, 'g'))!, span = ts.length === 2 && /[-–]|\bto\b/.test(m[6]);
   const times = (span ? [ts] : ts.map((t) => [t])).flatMap(([a, b]) => session(url, date, a, b, range, { ...(book ? { book } : {}), ...(price ? { price } : {}) }) ?? []);
-  return times.length ? { title, venue: 'dynamic-earth', details: url, ...(FAMILY.test(page) ? { kids: true as const } : {}), times } : null;
+  return times.length ? { title, venue: 'dynamic-earth', details: url, ...(FAMILY.test(page.slice(m.index).slice(0, 1500)) ? { kids: true as const } : {}), times } : null;
 }
 
 // Dovecot Studios: the listing has dates and prices, each event's page its time. Tours on "selected Tuesdays" name no dates: left out.
