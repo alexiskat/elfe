@@ -180,8 +180,8 @@ describe('stageSlots', () => {
     expect(names(['film'])).toEqual(['Filmhouse', 'Dominion Cinema', 'Scotsman Picturehouse']);
     expect(names(['theatre'])).toEqual(['Capital Theatres', 'Traverse Theatre', 'Royal Lyceum Theatre', 'Church Hill Theatre', 'Bedlam Theatre']);
     expect(names([])).not.toContain('Filmhouse');
-    expect(names([])).toHaveLength(PROVIDERS.length - 8);
-    expect(['filmhouse', 'kings-theatre', 'braid-hills-golf-course', 'oriam', 'warrender-swim-centre'].map((s) => onlyFor(venueBySlug(s)!))).toEqual(['film', 'theatre', 'golf', undefined, undefined]);
+    expect(names([])).toHaveLength(PROVIDERS.length - 9); // and not the golf simulator
+    expect(['filmhouse', 'kings-theatre', 'braid-hills-golf-course', 'oriam', 'craiglockhart-leisure-tennis-centre', 'tumbles-at-portobello'].map((s) => onlyFor(venueBySlug(s)!))).toEqual(['film', 'theatre', 'golf', undefined, undefined, undefined]);
   });
 });
 

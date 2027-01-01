@@ -301,7 +301,7 @@ describe('venue page', () => {
     expect(facts).toContain('<dt>Area</dt><dd>South</dd>');
     expect(facts).toMatch(/<dt>Wed 16 Dec<\/dt><dd>\d+ swims, (\d+ \w[\w ]*, )*(and )?.*between \d\d:\d\d and \d\d:\d\d<\/dd>/);
     expect(facts).toContain(`<dt>Buses</dt><dd>${BUS['royal-commonwealth-pool'].slice(0, -1).join(', ')} and ${BUS['royal-commonwealth-pool'].at(-1)}</dd>`);
-    expect(facts).not.toContain('usual hours'); // Edinburgh Leisure publishes none we copy
+    expect(facts).toContain('<dt>Clambers soft play</dt><dd>Mon 09:00–17:00, Tue 09:00–15:30, Wed 10:00–17:00, Thu–Sun 09:00–17:00 <small>(usual hours, checked');
     const hangar = page('/venues/climbing-hangar-edinburgh', '', []);
     expect(hangar).toContain('<dt>Open</dt><dd>Mon–Tue 10:00–22:00, Wed 06:30–22:00, Thu 10:00–22:00, Fri 06:30–21:00, Sat–Sun 09:00–19:00 <small>(usual hours, checked');
     expect(hangar).not.toMatch(/<dt>(This week|Wed 16 Dec)<\/dt>/); // no sessions, no line
@@ -340,10 +340,10 @@ describe('venues index', () => {
   const p = venuesIndexPage();
   it('links every venue, leisure and golf in their own groups, with address and postcode', () => {
     expect(count(p, 'href="/venues/')).toBe(venues.length);
-    expect(venues.length).toBe(42); // 23 Edinburgh Leisure + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds + 7 theatres + 3 cinemas
+    expect(venues.length).toBe(43); // 24 Edinburgh Leisure (Tumbles is hand-kept) + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds + 7 theatres + 3 cinemas
     expect(p).toMatch(/<h2[^>]*>Climbing, skiing and other sports<\/h2>[\s\S]*Alien Rock[\s\S]*Oriam[\s\S]*Goldenacre[\s\S]*Theatres and cinemas<\/h2>[\s\S]*Festival Theatre[\s\S]*Dominion/);
     expect(p).toMatch(/<h1[^>]*>Venues<\/h1>/);
-    expect(p).toMatch(/<h2[^>]*>[^<]*<\/h2>[\s\S]*Royal Commonwealth Pool[\s\S]*<h2[^>]*>Golf courses<\/h2>[\s\S]*Braid Hills Golf Course/);
+    expect(p).toMatch(/<h2[^>]*>[^<]*<\/h2>[\s\S]*Royal Commonwealth Pool[\s\S]*Tumbles At Portobello[\s\S]*Climbing, skiing[\s\S]*<h2[^>]*>Golf courses<\/h2>[\s\S]*Braid Hills Golf Course/);
     expect(p).toContain('Dalkeith Road, EH16 5BB');
     expect(p).toContain('<link rel="canonical" href="https://elfe.cc/venues">');
   });

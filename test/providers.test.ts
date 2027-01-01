@@ -10,8 +10,10 @@ import { sourcesPage } from '../src/render/pages';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
 import { classIds, normaliseOriam, ORIAM_BOOK, oriamSlots } from '../src/providers/oriam';
 import { AQUADASH, AQUADASH_BOOK, normaliseAquadash } from '../src/providers/aquadash';
+import { parseCraiglockhart, pickleballLessons, simulatorSlots } from '../src/providers/craiglockhart';
 import { EICA_BOOK, eicaSlots, parseEica } from '../src/providers/eica';
 import { TEAMS, teamSlots } from '../src/providers/teams';
+import { softPlaySlots } from '../src/providers/softplay';
 import { openRow } from '../src/render/open';
 import { venueBySlug, venues } from '../src/venues';
 import { realLocal } from '../src/normalise';
@@ -21,6 +23,7 @@ import courses from './fixtures/snow-courses.json';
 import oriamSessions from './fixtures/oriam-sessions.json';
 import oriamActivities from './fixtures/oriam-activities.json';
 import aquadash from './fixtures/aquadash.json';
+import craiglockhart from './fixtures/craiglockhart.json';
 import eica from './fixtures/eica.json';
 
 // The Hangar's page, cut down to the shape parseHangar reads: an event-type filter and seven day tabs, Monday first.
@@ -254,8 +257,53 @@ describe('the open row', () => {
   it('shows nothing for other activities, kids, or other venues', () => {
     expect(openRow('2026-12-22', v('what=swim'), now)).toBe('');
     expect(openRow('2026-12-22', v('what=climb&who=kids'), now)).toBe('');
+    expect(openRow('2026-12-22', v('what=gym&venue=royal-commonwealth-pool'), now)).toBe('');
     expect(openRow('2026-12-22', v('what=climb&venue=royal-commonwealth-pool'), now)).toBe('');
     expect(String(openRow('2026-12-22', v('what=all&venue=alien-bloc'), now))).toContain('Alien Bloc');
+  });
+});
+
+it('lists soft play hours under All and Kids, and shuts Clambers early on Tuesdays for the ASN session', () => {
+  const now = new Date('2027-01-04T09:00:00Z');
+  const row = (date: string, q: string) => String(openRow(date, parseView('/', new URLSearchParams(q), now)!, now));
+  const kids = row('2027-01-05', 'what=all&who=kids');
+  for (const n of ['Clambers', 'Tumbles', 'Scrambles']) { expect(kids).toContain(`${n} soft play`); expect(row('2027-01-05', 'what=all')).toContain(`${n} soft play`); }
+  expect(kids).not.toContain('Alien Rock');
+  expect(kids).toContain('09:00–15:30');
+  expect(row('2027-01-02', 'what=all&who=kids&venue=tumbles-at-portobello')).toContain('Closed');
+});
+
+it('lists ASN Soft Play on Tuesdays only, with no Book button to offer', () => {
+  expect(softPlaySlots('2027-01-05')).toMatchObject([{ title: 'ASN Soft Play', start: '2027-01-05T16:00:00.000Z', end: '2027-01-05T17:00:00.000Z', cats: ['kids-family'] }]);
+  expect(softPlaySlots('2027-01-05')[0].book).toBeUndefined();
+  expect(softPlaySlots('2027-07-06')[0].start).toBe('2027-07-06T15:00:00.000Z'); // summer time
+  expect(softPlaySlots('2027-01-06')).toEqual([]);
+});
+
+describe('Craiglockhart extras (Roller)', () => {
+  const sessions = parseCraiglockhart(craiglockhart)!; // the simulator on Mon 4 Jan, the courses on Mon 4 and Wed 6 Jan
+  it('lists the simulator hours that are free, under Golf', () => {
+    const all = craiglockhart.find((p) => p.id === '1092905')!.sessions;
+    const slots = simulatorSlots(sessions, '2027-01-04');
+    expect(slots).toHaveLength(all.filter((s) => s.capacityRemaining! > 0).length);
+    expect(slots.length).toBeLessThan(all.length); // 13:00 was booked
+    expect(slots[0]).toMatchObject({ title: 'Golf Simulator', start: '2027-01-04T09:00:00.000Z', spaces: null, ask: true, cats: ['golf'] });
+    expect(simulatorSlots(sessions, '2027-01-05')).toEqual([]);
+  });
+  it('lists each pickleball course once per weekday and time, full or not, until its last known session', () => {
+    const lessons = pickleballLessons(sessions, '2027-01-01');
+    expect(lessons.filter((l) => l.name === 'New to Pickleball').map((l) => [l.day, l.start, l.note])).toEqual([
+      [1, '11:00', '4-week course, next session Mon 4 Jan'], [1, '19:00', '4-week course, next session Mon 4 Jan'],
+      [3, '11:00', '4-week course, next session Wed 6 Jan'], [3, '19:00', '4-week course, next session Wed 6 Jan'],
+    ]);
+    expect(new Set(lessons.map((l) => l.id)).size).toBe(lessons.length);
+    expect(lessons.every((l) => l.sport === 'pickleball' && l.age === 'adult' && l.spaces === null)).toBe(true);
+    expect(pickleballLessons(sessions, '2027-01-05').every((l) => l.day === 3)).toBe(true);
+  });
+  it('treats an answer without any of its products as a failure, and skips malformed sessions', () => {
+    expect(parseCraiglockhart([{ id: '1', sessions: [] }])).toBeNull();
+    expect(parseCraiglockhart('no')).toBeNull();
+    expect(parseCraiglockhart([{ id: '1092905', sessions: [{ date: 'x', startTime: '09:00', endTime: '10:00' }, null] }])).toEqual([]);
   });
 });
 
@@ -575,7 +623,7 @@ describe('snowSlots', () => {
 });
 
 it('runs every daily source from exactly one of the crons wrangler.jsonc schedules', () => {
-  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual(['alien', 'eica', 'hangar', 'snowCourses']);
+  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual(['alien', 'craiglockhart', 'eica', 'hangar', 'snowCourses']);
   // getBuiltinModule, not `import 'node:fs'`: tests are type-checked with Workers types only (as in scripts/eden.ts)
   const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
   const crons = fs.readFileSync('wrangler.jsonc', 'utf8').match(/"crons":\s*\[([^\]]*)\]/)![1];
@@ -591,19 +639,19 @@ describe('daily refresh and reads', () => {
       const url = String(u);
       if (url.includes('theclimbinghangar')) return new Response(HANGAR);
       if (url.includes('bookwhen')) return new Response(url.includes('/e/') ? EVENT : AGENDA);
-      if (url.includes('roller.app')) return Response.json(eica);
+      if (url.includes('roller.app')) return Response.json([...eica, ...craiglockhart]);
       if (!init?.method) return new Response('', { headers: { 'set-cookie': 'a=b' } });
       return coursesUp ? new Response(JSON.stringify(courses)) : new Response('', { status: 500 });
     }) as unknown as typeof globalThis.fetch;
     const deps: Deps = { fetch, cache: memCache(), now: () => now, venueIds: [], db };
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok', eica: 'ok' });
+    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok', eica: 'ok', craiglockhart: 'ok' });
     expect(JSON.parse(rows.alien.body)).toEqual([]); // the agenda's events are all after the next 8 days
     expect(JSON.parse(rows.hangar.body)).toHaveLength(4);
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     coursesUp = false;
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok', eica: 'ok' });
+    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok', eica: 'ok', craiglockhart: 'ok' });
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
-    expect((await otherLessons(deps)).map((l) => l.id)).toEqual([-19206, -18779, -18938]);
+    expect((await otherLessons(deps)).filter((l) => l.sport === 'snowsports').map((l) => l.id)).toEqual([-19206, -18779, -18938]);
   });
 
   it('reads the event pages of Alien Rock events in the next 8 days, and keeps the last copy if one is unreadable', async () => {
@@ -628,6 +676,7 @@ describe('daily refresh and reads', () => {
       hangar: { fetched_at: '2026-12-20T05:00:00.000Z', body: JSON.stringify(week) },
       alien: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
       eica: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
+      craiglockhart: { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' },
       ...Object.fromEntries(['capital', 'traverse', 'filmhouse', 'dominion', 'lyceum', 'churchHill', 'bedlam', 'scotsman'].map((r) => [r, { fetched_at: '2026-12-22T05:00:00.000Z', body: '[]' }])),
     });
     const fetch = vi.fn(async () => new Response('down', { status: 503 })) as unknown as typeof globalThis.fetch;
@@ -677,7 +726,7 @@ describe('the cron, through the Worker', () => {
     const DB = { prepare: () => ({ all: async () => ({ results: Object.entries(rows).map(([name, r]) => ({ name, fetched_at: r.fetched_at })) }) }) };
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
     const res = await worker.fetch(new Request('https://elfe.cc/_data/daily'), { DB } as never, ctx);
-    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, eica: null, snowCourses: null, capital: null, traverse: null, filmhouse: null, dominion: null, lyceum: null, churchHill: null, bedlam: null, scotsman: null }); // every row the cron or the GitHub job writes
+    expect(await res.json()).toEqual({ hangar: '2026-12-20T05:00:00.000Z', alien: null, eica: null, craiglockhart: null, snowCourses: null, capital: null, traverse: null, filmhouse: null, dominion: null, lyceum: null, churchHill: null, bedlam: null, scotsman: null }); // every row the cron or the GitHub job writes
     expect((await worker.fetch(new Request('https://elfe.cc/_data/daily'), {} as never, ctx)).status).toBe(503);
     vi.unstubAllGlobals();
   });
@@ -705,7 +754,7 @@ describe('the Climb page, end to end', () => {
 describe('provider registry', () => {
   it('gives every other-provider venue exactly one registered provider, and only real venues', () => {
     const other = venues.filter((v) => v.provider).map((v) => v.slug).sort();
-    const claimed = PROVIDERS.flatMap((p) => p.venues).filter((s) => !['royal-commonwealth-pool', 'edinburgh-international-climbing-arena'].includes(s)); // Edinburgh Leisure's: AquaDash and EICA Ratho climbing add to them
+    const claimed = PROVIDERS.flatMap((p) => p.venues).filter((s) => !['royal-commonwealth-pool', 'edinburgh-international-climbing-arena', 'craiglockhart-leisure-tennis-centre'].includes(s)); // Edinburgh Leisure's: AquaDash, ASN Soft Play, EICA Ratho climbing and the golf simulator add to them
     expect([...claimed].sort()).toEqual(other); // each once, none missing, none made up
   });
 
@@ -743,7 +792,7 @@ describe('provider registry', () => {
       if (!p.daily || !('refresh' in p.daily)) continue; // a GitHub job writes the theatres' and cinemas' rows
       let n = 0;
       writes.n = 0;
-      const fetch = vi.fn(async (u: RequestInfo | URL) => { n++; const url = String(u); return new Response(url.includes('roller.app') ? JSON.stringify(eica) : url.includes('theclimbinghangar') ? HANGAR : url.includes('/e/') ? EVENT : AGENDA); }) as unknown as typeof globalThis.fetch;
+      const fetch = vi.fn(async (u: RequestInfo | URL) => { n++; const url = String(u); return new Response(url.includes('roller.app') ? JSON.stringify([...eica, ...craiglockhart]) : url.includes('theclimbinghangar') ? HANGAR : url.includes('/e/') ? EVENT : AGENDA); }) as unknown as typeof globalThis.fetch;
       const deps: Deps = { fetch, cache: memCache(), now: () => new Date('2027-01-25T05:00:00Z'), venueIds: [], db: counted };
       expect(await refreshDaily(deps, [p.daily.row]), p.name).toEqual({ [p.daily.row]: 'ok' });
       expect(n + writes.n, p.name).toBeLessThanOrEqual(p.daily.cost);

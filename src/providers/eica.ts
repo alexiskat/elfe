@@ -1,23 +1,18 @@
 // Climbing sessions at EICA Ratho. Edinburgh Leisure runs them but leaves them out of its timetable: they're sold on
 // Roller, like AquaDash (aquadash.ts), and two weekly sessions are only on web pages. Read by the daily cron, as
 // one more live source wouldn't fit the page budget; so spaces are up to a day old and never shown.
-import type { Deps } from '../data';
-import { londonLocalToUtcIso, realLocal } from '../normalise';
-import { addDays, londonDate } from '../time';
+import { londonLocalToUtcIso } from '../normalise';
 import type { Slot } from '../types';
-import { askJson, failed } from '../upstream';
 import { venueBySlug } from '../venues';
 import { HOURS, hoursOn } from './hours';
 import type { Provider } from './provider';
+import { parseRoller, rollerCost, rollerDays, rollerShop, type RollerSession } from './roller';
 
 const VENUE = 'edinburgh-international-climbing-arena';
 const COURSES = 'instructorledsessions', CLIP = 'activities'; // their two booking pages
-const api = (page: string, date: string) => `https://api.roller.app/api/checkout/${page}/product-availability?date=${date}`;
-const shop = (page: string) => `https://ecom.roller.app/eicaratho/${page}/en`;
+const shop = (page: string) => rollerShop('eicaratho', page);
 export const EICA_BOOK = `${shop(COURSES)}/product`;
 const SITE = 'https://www.edinburghleisure.co.uk';
-const DAYS = 9;    // the week shown, plus the day or two before a failed run is called out of date
-const RETRIES = 3; // in one run: a single failed request would lose the whole refresh
 
 // Their product ids, by hand: a new product doesn't show until it's added. Not here: NICAS Clip courses, which give no dates.
 const PRODUCTS: Record<string, { title: string; tag?: string; kids?: true; page?: string; details: string }> = {
@@ -40,25 +35,11 @@ export const WEEKLY = [
   { id: 'quiet', title: 'Quiet Climbing', day: 5, start: '10:00', end: '12:00', url: `${SITE}/activities/quiet-climbing/`, checked: '2027-01-01' },
 ];
 
-export interface EicaSession { product: string; date: string; start: string; end: string }
-
-const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
-const list = (v: unknown) => (Array.isArray(v) ? v : []).map(obj);
-
-/** Their day → the sessions we list, or null when none of our products is in it (they list them even on days without one). Untrusted: a malformed session is skipped. */
-export function parseEica(raw: unknown): EicaSession[] | null {
-  const ours = list(raw).filter((p) => Object.hasOwn(PRODUCTS, String(p.id)) || Object.hasOwn(INSTRUCTOR, String(p.id)));
-  if (!ours.length) return null;
-  return ours.flatMap((p) => list(p.sessions).flatMap((s) => {
-    const product = String(p.id), date = String(s.date), start = String(s.startTime), end = String(s.endTime);
-    const booked = Object.hasOwn(INSTRUCTOR, product) && typeof s.capacityRemaining === 'number' && s.capacityRemaining <= 0;
-    return !booked && realLocal(`${date} ${start}`) && realLocal(`${date} ${end}`) && end > start ? [{ product, date, start, end }] : [];
-  }));
-}
+export const parseEica = (raw: unknown) => parseRoller(raw, [...Object.keys(PRODUCTS), ...Object.keys(INSTRUCTOR)], Object.keys(INSTRUCTOR));
 
 /** One date's sessions, the weekly ones included; none when the walls are shut, as Roller still offers courses on 1 January. */
-export function eicaSlots(sessions: EicaSession[], date: string): Slot[] {
-  if (!hoursOn(HOURS.find((h) => h.slug === VENUE)!, date).length) return [];
+export function eicaSlots(sessions: RollerSession[], date: string): Slot[] {
+  if (!hoursOn(HOURS.find((h) => h.slug === VENUE && h.what === 'climb')!, date).length) return [];
   const v = venueBySlug(VENUE)!;
   const digits = (s: string) => s.replace(/\D/g, '');
   const at = (time: string) => londonLocalToUtcIso(`${date} ${time}:00`);
@@ -89,25 +70,8 @@ export function eicaSlots(sessions: EicaSession[], date: string): Slot[] {
   return out;
 }
 
-/** Their next days, a request a day to each booking page. null when one still fails after the retries. */
-async function fetchEica(deps: Deps): Promise<EicaSession[] | null> {
-  const today = londonDate(deps.now());
-  const out: EicaSession[] = [];
-  const queue = [COURSES, CLIP].flatMap((page) => Array.from({ length: DAYS }, (_, i) => ({ page, url: api(page, addDays(today, i)) })));
-  let retries = RETRIES;
-  for (const q of queue) { // a failed one joins the end, so it's asked again after the others, not at once
-    const headers = { accept: 'application/json', 'x-api-key': 'eicaratho', 'x-checkout-slug': q.page };
-    const raw = await askJson(deps, q.url, { init: { headers }, timeoutMs: 10_000 }); // nobody is waiting for this one
-    const day = raw === null ? null : parseEica(raw) ?? failed('none of our products', q.url);
-    if (day) out.push(...day);
-    else if (retries-- > 0) queue.push(q);
-    else return null;
-  }
-  return out;
-}
-
-export const EICA: Provider<EicaSession[]> = {
+export const EICA: Provider<RollerSession[]> = {
   name: 'EICA Ratho climbing', venues: [VENUE], activities: ['climb'], method: 'daily', cost: 0,
-  daily: { row: 'eica', cron: '45 5 * * *', cost: 2 * DAYS + RETRIES + 1, refresh: fetchEica }, // its own run: ~450 KB of JSON takes much of a run's 10 ms of CPU
+  daily: { row: 'eica', cron: '45 5 * * *', cost: rollerCost(2), refresh: (deps) => rollerDays(deps, 'eicaratho', [COURSES, CLIP], parseEica) }, // its own run: ~450 KB of JSON takes much of a run's 10 ms of CPU
   sessions: async (dates, _deps, sessions) => ({ slots: dates.flatMap((d) => eicaSlots(sessions ?? [], d)), stale: false }),
 };

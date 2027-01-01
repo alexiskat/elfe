@@ -54,6 +54,8 @@ export const SPORTS: { group: string; slug: string; label: string; about: string
   { group: 'Dance', slug: 'dance', label: 'Dance', about: `${COACHING}dance/` },
   { group: 'Judo', slug: 'judo', label: 'Judo', about: `${COACHING}martial-arts/` },
   { group: 'Netball', slug: 'netball', label: 'Netball', about: `${COACHING}netball/` },
+  // Edinburgh Leisure's, but sold on Roller, not Course Pro (src/providers/craiglockhart.ts).
+  { group: 'Pickleball', slug: 'pickleball', label: 'Pickleball', about: 'https://www.edinburghleisure.co.uk/activities/pickleball/' },
   // Not Edinburgh Leisure's: Midlothian Council's ski and snowboard courses at Hillend (src/providers/snow.ts).
   { group: 'Snowsports', slug: 'snowsports', label: 'Snowsports', about: 'https://www.midlothian.gov.uk/info/200281/snowsports_centre' },
 ];

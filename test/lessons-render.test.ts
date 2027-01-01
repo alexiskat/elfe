@@ -49,7 +49,7 @@ describe('lessons page', () => {
   });
   it('the form works without JS and carries every filter', () => {
     expect(p).toContain('<form class="filters" action="/lessons" method="get" data-filters data-frag="/_frag/lessons"');
-    expect(count(p, 'name="sport"')).toBe(14);
+    expect(count(p, 'name="sport"')).toBe(15);
     expect(p).toMatch(/<input type="checkbox" name="sport" value="swimming" checked><span><svg class="icon"/);
     expect(count(p, 'name="days"')).toBe(7);
     for (const n of ['age', 'level', 'venue', 'from', 'to', 'spaces']) expect(p).toContain(`name="${n}"`);
@@ -97,7 +97,7 @@ describe('several sports', () => {
     expect(one).not.toContain(' disabled>');
     const three = page('sport=swimming,tennis,judo,dance');
     expect(count(three, 'name="sport" value="judo" disabled')).toBe(1); // capped at 3, in the chips' order
-    expect(count(three, ' disabled>')).toBe(11);
+    expect(count(three, ' disabled>')).toBe(12);
     expect(three).toContain('<p class="hint" id="sport-limit" data-sport-limit>Up to 3 sports at once.');
     expect(three).toContain('Swimming, Tennis &amp; Dance classes on Thursdays</h1>');
   });

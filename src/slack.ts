@@ -17,7 +17,7 @@ const HOSTS: Record<string, string> = {
   'www.edinburghleisure.co.uk': 'Edinburgh Leisure (timetable)',
   'edinburghleisure.gladstonego.cloud': 'Edinburgh Leisure (spaces, GladstoneGo)',
   'edinburghleisure.coursepro.co.uk': 'Edinburgh Leisure (lessons, Course Pro)',
-  'api.roller.app': 'AquaDash and EICA Ratho climbing (Roller)',
+  'api.roller.app': 'AquaDash, EICA Ratho climbing and Craiglockhart extras (Roller)',
   'midlothian.legendonlineservices.co.uk': 'Midlothian Snowsports Centre (Legend)',
   'oriam.gladstonego.cloud': 'Oriam (GladstoneGo)',
   'www.theclimbinghangar.com': 'The Climbing Hangar',
