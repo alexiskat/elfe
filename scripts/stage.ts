@@ -237,12 +237,16 @@ export function parseNmsEvent(html: string, url: string, range: Range): Show | n
   });
   return times.length ? { title, venue, details, ...(FAMILY.test(about) ? { kids: true as const } : {}), times } : null;
 }
+/** "6 February - 14 March 2027" → both dates; the first takes the last's year if it has none. Empty if it isn't two dates. */
+function spanDates(s: string): string[] {
+  const ds = [...s.matchAll(/(\d{1,2})\s+([a-z]{3})[a-z]*(?:\s+(\d{4}))?/gi)], year = ds.at(-1)?.[3];
+  return ds.length === 2 && year ? ds.map((m) => `${m[3] ?? year}-${String(MONTHS.indexOf(m[2].toLowerCase()) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`) : [];
+}
 /** An exhibition page → null when it's not on in range, or its dates can't be read. */
 export function parseNmsExhibition(html: string, url: string, range: Range): Exhibition | null {
   const { title, venue, when, details, price, book } = nmsPage(html, url);
-  const ds = [...when.matchAll(/(\d{1,2})\s+([a-z]{3})[a-z]*(?:\s+(\d{4}))?/gi)], year = ds.at(-1)?.[3];
-  if (!venue || ds.length !== 2 || !year) return null;
-  const [from, until] = ds.map((m) => `${m[3] ?? year}-${String(MONTHS.indexOf(m[2].toLowerCase()) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`);
+  const [from, until] = spanDates(when);
+  if (!venue || !from || !until) return null;
   return from <= range[1] && until >= range[0] ? { title, venue, from, until, details, ...(price ? { price } : {}), ...(book ? { book } : {}) } : null;
 }
 
@@ -371,6 +375,16 @@ export function parseFruitmarket(html: string, range: Range): Museums {
   return out;
 }
 
+/** Royal Scottish Academy: its What's on page has every exhibition's dates. "Also on view" is a list of links to other organisations' shows. */
+export function parseRsa(html: string, range: Range): { cards: number; exhibitions: Exhibition[] } {
+  const cards = [...html.matchAll(/<a href="(\/exhibitions\/\d+-[^"]+)"(?:(?!<\/a>)[\s\S])*?data-fieldname="title">([^<]*)((?:(?!<\/a>)[\s\S])*?)class="date">([^<]*)/g)];
+  return { cards: cards.length, exhibitions: cards.flatMap((m) => {
+    const subtitle = text(m[3].match(/data-fieldname="subtitle">([^<]*)/)?.[1] ?? ''), [from, until] = spanDates(text(m[4]));
+    const e = { title: [text(m[2]), subtitle].filter(Boolean).join(': '), venue: 'royal-scottish-academy', from, until, details: `https://www.royalscottishacademy.org${m[1]}` };
+    return from && until && !/^also on view/i.test(e.title) && during(e, range) ? [e] : [];
+  }) };
+}
+
 type Get = (url: string) => Promise<string | null>; // null: 404, the page is gone
 const must = async (get: Get, url: string) => { const s = await get(url); if (s === null) throw new Error(`${url}: not found, did it move?`); return s; };
 
@@ -486,6 +500,11 @@ export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[] | 
       if (s) out.events.push(s);
     }
     return out;
+  },
+  rsa: async (get, range) => {
+    const { cards, exhibitions } = parseRsa(await must(get, 'https://www.royalscottishacademy.org/whats-on/'), range);
+    if (!cards) throw new Error('Royal Scottish Academy: no exhibitions listed, did the page change?'); // none on between two is fine
+    return { events: [], exhibitions };
   },
   fruitmarket: async (get, range) => {
     const html = await must(get, 'https://www.fruitmarket.co.uk/whats-on/');

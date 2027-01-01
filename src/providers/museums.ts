@@ -20,4 +20,5 @@ export const MUSEUMS: Provider<Museums>[] = [
   museum('Dynamic Earth', 'dynamicEarth', ['dynamic-earth']),
   museum('Dovecot Studios', 'dovecot', ['dovecot-studios']),
   museum('Fruitmarket', 'fruitmarket', ['fruitmarket']),
+  museum('Royal Scottish Academy', 'rsa', ['royal-scottish-academy']), // exhibitions only
 ];
