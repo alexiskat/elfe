@@ -16,7 +16,7 @@ browser ──► Cloudflare Worker (src/worker.ts) ──► Edinburgh Leisure'
 
 - Data is fetched only when someone is looking, so what you see is at most about 15 minutes old: after 10 minutes the old copy is still shown for up to 5 more while a new one is fetched.
 - No cookies, no accounts and no personal data: click counts are one daily total per button.
-- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable, Oriam's classes and AquaDash (Roller) are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable Alien Rock's events (Bookwhen) and EICA Ratho's climbing sessions (Roller) are fetched by daily crons (05:00 and 05:30 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`, and team sports that only publish a weekly slot on a web page in `src/providers/teams.ts`; theatres and cinemas need a page per show, so a daily GitHub job (`scripts/stage.ts`) writes them into D1. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
+- Other providers each pick how their data stays fresh ([ADR 0001](adr/0001-data-freshness-per-provider.md)): the Hillend ski slope's timetable, Oriam's classes and AquaDash (Roller) are cached 10 minutes like Edinburgh Leisure's; its ski courses, The Climbing Hangar's weekly timetable Alien Rock's events (Bookwhen) and EICA Ratho's climbing sessions (Roller) are fetched by daily crons (05:00, 05:30 and 05:45 UTC) into D1; Eden Rock's classes are a weekly snapshot in the repo (`scripts/eden.ts`, like `venues.json`); climbing walls that only publish opening hours are hand-kept in `src/providers/hours.ts`, and team sports that only publish a weekly slot on a web page in `src/providers/teams.ts`; theatres and cinemas need a page per show, so a daily GitHub job (`scripts/stage.ts`) writes them into D1. Words used for all this: [GLOSSARY.md](../GLOSSARY.md).
 - Lessons & coaching (`/lessons`) come from a different system, their Course Pro booking site: one public request (`/api/booking/all-classes`) lists every termly class with its weekday, time and spaces, cached 5 minutes. If it fails, the last good copy (up to a day old) is shown as stale.
 
 | Path | Role |
@@ -50,7 +50,7 @@ npm run db:local   # create the local click-count database
 npm run dev        # wrangler dev, on http://localhost:8787
 ```
 
-The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, EICA Ratho climbing, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` (Hangar, Alien Rock, EICA Ratho) and `/__scheduled?cron=30+5+*+*+*` (ski courses) once. Theatres and cinemas: `node scripts/stage.ts /tmp/stage.sql` (~6 min), then `npx wrangler d1 execute elfe --local --file /tmp/stage.sql`.
+The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, EICA Ratho climbing, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` (Hangar, Alien Rock), `/__scheduled?cron=30+5+*+*+*` (ski courses) and `/__scheduled?cron=45+5+*+*+*` (EICA Ratho) once. Theatres and cinemas: `node scripts/stage.ts /tmp/stage.sql` (~6 min), then `npx wrangler d1 execute elfe --local --file /tmp/stage.sql`.
 
 ```sh
 npm test           # vitest

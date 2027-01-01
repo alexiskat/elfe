@@ -10,7 +10,7 @@ export type Method = 'live' | 'daily' | 'snapshot' | 'hand-kept';
 /** A provider whose data the daily cron fetches into D1. */
 export interface DailyRefresh<D> {
   row: string;                                     // its row in the `daily` table
-  cron: '0 5 * * *' | '30 5 * * *';                // which run (wrangler.jsonc): each must fit 50 subrequests
+  cron: '0 5 * * *' | '30 5 * * *' | '45 5 * * *';                // which run (wrangler.jsonc): each must fit 50 subrequests
   cost: number;                                    // worst-case subrequests of one refresh: fetches + 1 database write
   refresh(deps: Deps): Promise<D | null>;          // null on any failure: the last good copy stays
 }
