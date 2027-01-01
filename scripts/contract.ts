@@ -52,7 +52,8 @@ const minutes = (x: unknown) => isNum(x) && x >= 0 && x <= 24 * 60;
 function classProblems(c: unknown, centres: Obj, groups: Obj): string[] {
   if (!isObj(c)) return ['class: not an object'];
   const out: string[] = [];
-  for (const k of ['id', 'ce', 'cg', 'sz', 'av']) if (!isNum(c[k])) out.push(`class.${k}: missing or not a number`);
+  for (const k of ['id', 'ce', 'cg', 'sz']) if (!isNum(c[k])) out.push(`class.${k}: missing or not a number`);
+  if (c.av != null && !isNum(c.av)) out.push('class.av: not a number');
   if (typeof c.name !== 'string' || !c.name.trim()) out.push('class.name: missing');
   if (!(Number.isInteger(c.d) && (c.d as number) >= 0 && (c.d as number) <= 6)) out.push('class.d: not a weekday 0-6');
   for (const k of ['s', 'e']) if (!minutes(c[k])) out.push(`class.${k}: not minutes after midnight`);
@@ -77,5 +78,8 @@ export function coachingProblems(body: unknown): string[] {
   const centres = isObj(body.centres) ? body.centres : {}, groups = isObj(body.courseGroups) ? body.courseGroups : {};
   const used = uniq(body.classes.flatMap((c) => (isObj(c) && typeof groups[String(c.cg)] === 'string' ? [String(groups[String(c.cg)]).trim()] : [])));
   const fresh = used.filter((g) => !KNOWN_SPORTS.includes(g)).map((g) => `new sport "${g}": it's hidden on /lessons until it's added to SPORTS in src/coaching.ts (and KNOWN_SPORTS here)`);
+  // A few classes have no spaces number, and /lessons then says it's unknown. More than 1% means the field is gone.
+  const blank = body.classes.filter((c) => isObj(c) && c.av == null).length;
+  if (blank > body.classes.length / 100) out.push(`class.av: missing in ${blank} of ${body.classes.length} classes`);
   return uniq([...out, ...fresh, ...body.classes.flatMap((c) => classProblems(c, centres, groups))]);
 }

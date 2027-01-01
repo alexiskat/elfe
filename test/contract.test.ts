@@ -66,9 +66,20 @@ it('flags renamed or reshaped coaching class fields, once per field', () => {
   const c = clone(coaching) as any;
   for (const k of c.classes) { delete k.av; k.d = 7; k.s = '15:30'; k.l = 1; k.lt = '55.9'; }
   expect(coachingProblems(c)).toEqual([
-    'class.av: missing or not a number', 'class.d: not a weekday 0-6', 'class.s: not minutes after midnight',
+    `class.av: missing in ${c.classes.length} of ${c.classes.length} classes`, 'class.d: not a weekday 0-6', 'class.s: not minutes after midnight',
     'class.l: not a list of node ids', 'class.lt: not a number or null',
   ]);
+});
+
+it('accepts up to 1% of coaching classes without a spaces number, but never one that is not a number', () => {
+  const classes = Array.from({ length: 200 }, () => ({ ...(coaching as any).classes[0] }));
+  const check = () => coachingProblems({ ...(coaching as object), classes });
+  classes[0].av = null; delete classes[1].av;
+  expect(check()).toEqual([]);
+  classes[2].av = null;
+  expect(check()).toEqual(['class.av: missing in 3 of 200 classes']);
+  classes[2].av = '5';
+  expect(check()).toEqual(['class.av: not a number']);
 });
 
 it('flags coaching classes whose centre or sport is not in the lookup tables', () => {
