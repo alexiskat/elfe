@@ -264,7 +264,7 @@ describe('page shell', () => {
   });
   it('search box with an icon, and the low-key disclaimer', () => {
     expect(page()).toMatch(/<div class="quickfilter" hidden>[\s\S]*<svg[\s\S]*<input id="qf" type="search"/);
-    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls, clubs, theatres and cinemas it lists.");
+    expect(page()).toContain("elfe isn't affiliated with Edinburgh Leisure, Midlothian Council, Oriam or the climbing walls, clubs, theatres, cinemas and museums it lists.");
   });
 });
 
@@ -340,8 +340,8 @@ describe('venues index', () => {
   const p = venuesIndexPage();
   it('links every venue, leisure and golf in their own groups, with address and postcode', () => {
     expect(count(p, 'href="/venues/')).toBe(venues.length);
-    expect(venues.length).toBe(43); // 24 Edinburgh Leisure (Tumbles is hand-kept) + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds + 7 theatres + 3 cinemas
-    expect(p).toMatch(/<h2[^>]*>Climbing, skiing and other sports<\/h2>[\s\S]*Alien Rock[\s\S]*Oriam[\s\S]*Goldenacre[\s\S]*Theatres and cinemas<\/h2>[\s\S]*Festival Theatre[\s\S]*Dominion/);
+    expect(venues.length).toBe(46); // 24 Edinburgh Leisure (Tumbles is hand-kept) + 5 climbing walls and the ski slope + Oriam + 3 team-sport grounds + 7 theatres + 3 cinemas + 3 museums
+    expect(p).toMatch(/<h2[^>]*>Climbing, skiing and other sports<\/h2>[\s\S]*Alien Rock[\s\S]*Oriam[\s\S]*Goldenacre[\s\S]*Theatres, cinemas and museums<\/h2>[\s\S]*Festival Theatre[\s\S]*Dominion/);
     expect(p).toMatch(/<h1[^>]*>Venues<\/h1>/);
     expect(p).toMatch(/<h2[^>]*>[^<]*<\/h2>[\s\S]*Royal Commonwealth Pool[\s\S]*Tumbles At Portobello[\s\S]*Climbing, skiing[\s\S]*<h2[^>]*>Golf courses<\/h2>[\s\S]*Braid Hills Golf Course/);
     expect(p).toContain('Dalkeith Road, EH16 5BB');

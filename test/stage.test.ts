@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
+import { ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseNmsEvent, parseNmsExhibition, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
+import type { Museums } from '../src/providers/museums';
 import { onlyFor, PROVIDERS, providersFor } from '../src/providers';
 import { duration, stageSlots, type Show } from '../src/providers/stage';
 import { venueBySlug } from '../src/venues';
@@ -123,7 +124,7 @@ describe('Bedlam', () => {
   const week = `<details data-date="2027-01-04"><a class="event soldout" href="${B}ledger/7/">${time('2027-01-04T19:30:00+00:00', '19:30', '21:15')}</a><a class="event available" href="https://evil.example/ledger/8/">${time('2027-01-04T19:30:00+00:00', '19:30', '21:15')}</a></details>`;
   it('opens a calendar page per week of a run, takes a single date from the list, and leaves later shows alone', async () => {
     const asked: string[] = [];
-    const shows = await SITES.bedlam(async (u) => { asked.push(u.slice(B.length)); return u === B ? home : u.endsWith('W01') ? week : '<details data-date="x"></details>'; }, RANGE);
+    const shows = <Show[]>await SITES.bedlam(async (u) => { asked.push(u.slice(B.length)); return u === B ? home : u.endsWith('W01') ? week : '<details data-date="x"></details>'; }, RANGE);
     expect(asked).toEqual(['', 'ledger/?date=2026-W53', 'ledger/?date=2027-W01']);
     expect(shows.map((s) => [s.title, s.times])).toEqual([
       ['Ledger', [{ id: '7', start: '2027-01-04 19:30', mins: 105, book: `${B}ledger/7/`, badge: 'Sold out' }]],
@@ -180,14 +181,54 @@ describe('stageSlots', () => {
     expect(names(['film'])).toEqual(['Filmhouse', 'Dominion Cinema', 'Scotsman Picturehouse']);
     expect(names(['theatre'])).toEqual(['Capital Theatres', 'Traverse Theatre', 'Royal Lyceum Theatre', 'Church Hill Theatre', 'Bedlam Theatre']);
     expect(names([])).not.toContain('Filmhouse');
-    expect(names([])).toHaveLength(PROVIDERS.length - 9); // and not the golf simulator
+    expect(names([])).toHaveLength(PROVIDERS.length - 10); // and not the golf simulator or the museums
     expect(['filmhouse', 'kings-theatre', 'braid-hills-golf-course', 'oriam', 'craiglockhart-leisure-tennis-centre', 'tumbles-at-portobello'].map((s) => onlyFor(venueBySlug(s)!))).toEqual(['film', 'theatre', 'golf', undefined, undefined, undefined]);
+  });
+});
+
+const ld = (...starts: string[]) => starts.map((s) => `<script type="application/ld+json">{"@type": "Event", "startDate": "${s}", "description": "For children\nand families"}</script>`).join('');
+const nmsHtml = (title: string, when: string, venue: string, price: string, rest = '') => `<h1 class="c-page-header__title "> ${title} </h1><p class="c-page-header__datetime "><span><svg></svg></span><span>${when}</span></p><p class="c-page-header__location"><span>${venue}</span></p><p class="c-page-header__pricing">${price}</p>${rest}`;
+const SCOTLAND = 'National Museum of Scotland', N = 'https://www.nms.ac.uk';
+describe('National Museums Scotland', () => {
+  const R: [string, string] = ['2026-12-28', '2027-01-05'];
+  const event = (when: string, venue: string, price: string, ...starts: string[]) => parseNmsEvent(nmsHtml('Find &amp; Out', when, venue, price, ld(...starts)), `${N}/events/find-out`, R);
+  it('reads an event page: its dates in range, the end from its hours, price, drop-in and who it is for', () => {
+    expect(event('Fridays 13:30 – 16:00', SCOTLAND, 'Free, drop-in', '2027-01-01T13:30:00+00:00', '2027-01-08T13:30:00+00:00')).toEqual({
+      title: 'Find & Out', venue: 'national-museum-of-scotland', details: `${N}/events/find-out`, kids: true,
+      times: [{ id: 'find-out-202701011330', start: '2027-01-01 13:30', mins: 150, dropIn: true, price: 'Free' }],
+    });
+    const two = event('10:30 - 12:00 or 13:00 - 14:30', 'National Museums Collection Centre', '£10 (Members £9)', '2027-01-04T13:00:00+00:00')!;
+    expect(two.times[0]).toMatchObject({ mins: 90, price: '£10' });
+    expect(event('Mondays', SCOTLAND, 'Tickets from £4', '2027-01-04T10:00:00+00:00')!.times[0]).toEqual({ id: 'find-out-202701041000', start: '2027-01-04 10:00', price: 'From £4' }); // no end given
+  });
+  it('leaves out museums too far away, members-only events, and events with no dates', () => {
+    expect(event('10:00 - 12:00', 'National Museum of Flight', 'Free', '2027-01-04T10:00:00+00:00')).toBeNull();
+    expect(event('18:00 - 21:00', SCOTLAND, '£8 per Member', '2027-01-04T18:00:00+00:00')).toBeNull();
+    expect(event('Mon 28 – Thu 31 Dec', SCOTLAND, 'Free')).toBeNull();
+  });
+  it('reads an exhibition page, with or without a year on its first date', () => {
+    const show = (when: string) => parseNmsExhibition(nmsHtml('Warriors', when, SCOTLAND, 'Free admission'), 'u', R);
+    expect(show('Saturday 27 June 2026 &ndash; Sunday 16 May 2027')).toEqual({ title: 'Warriors', venue: 'national-museum-of-scotland', from: '2026-06-27', until: '2027-05-16', details: 'u', price: 'Free' });
+    expect(show('1 Jan - 16 May 2027')).toMatchObject({ from: '2027-01-01' });
+    expect(show('Sat 12 Jun 2027 - Sun 14 Nov 2027')).toBeNull(); // not yet
+    expect(show('Until further notice')).toBeNull();
+  });
+  it('fails, keeping the last good row, when the site no longer lists events or exhibitions', async () => {
+    const warriors = nmsHtml('Warriors', '27 Jun 2026 - 16 May 2027', SCOTLAND, 'Free');
+    const site = (...urls: string[]) => SITES.nms(async (u) => (u.endsWith('.xml') ? urls.map((x) => `<loc>${N}/${x}</loc>`).join('') : u.includes('/events/') ? null : warriors), R);
+    expect(await site('events/gone', 'exhibitions/w')).toMatchObject({ events: [], exhibitions: [{ title: 'Warriors' }] });
+    await expect(site('exhibitions/w')).rejects.toThrow('did the site change');
+    await expect(site('events/gone')).rejects.toThrow('did the site change');
   });
 });
 
 describe('on the site', () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
-  const rows: Record<string, Show[]> = { filmhouse: [film], dominion: [], capital: [pinocchio], traverse: [{ ...carr, times: [{ ...carr.times[0], start: '2027-01-02 19:30' }] }] };
+  const museums: Museums = {
+    events: [{ title: 'Sprogmanay', venue: 'national-museum-of-scotland', details: 'https://x.test/s', kids: true, times: [{ id: 'sprog-1', start: '2026-12-28 12:00', mins: 300, dropIn: true, price: 'Free' }] }],
+    exhibitions: [{ title: 'Warriors', venue: 'national-museum-of-scotland', from: '2026-06-27', until: '2026-12-29', details: 'https://x.test/w' }],
+  };
+  const rows: Record<string, unknown> = { nms: museums, filmhouse: [film], dominion: [], capital: [pinocchio], traverse: [{ ...carr, times: [{ ...carr.times[0], start: '2027-01-02 19:30' }] }] };
   const get = async (path: string) => {
     const { default: worker } = await import('../src/worker');
     vi.stubGlobal('caches', { default: { match: async () => undefined, put: async () => {} } });
@@ -219,6 +260,23 @@ describe('on the site', () => {
     expect(venue).toMatch(/datetime="2027-01-02T19:30:00\.000Z">19:30<\/time><\/div>/);
     expect(venue).toContain('1 performance, between 19:30 and 19:30');
     expect(venue).toContain('PerformingArtsTheater');
+  });
+  it('shows museum events as sessions and exhibitions as "On now", each under its own button', async () => {
+    const events = (await get('/today/event')).body;
+    expect(events).toMatch(/Sprogmanay[\s\S]*Drop in/);
+    expect(events).not.toContain('Warriors');
+    const shows = (await get('/today/exhibition')).body;
+    expect(shows).toMatch(/On now[\s\S]*Warriors[\s\S]*until 29 Dec 2026/);
+    expect(shows).not.toContain('Sprogmanay');
+    expect(shows).not.toContain('data-count'); // not "0 sessions"
+    expect((await get('/?days=wed&what=exhibition')).body).not.toContain('Warriors'); // over by then
+    const museum = (await get('/venues/national-museum-of-scotland')).body; // opens on both
+    expect(museum).toMatch(/Warriors[\s\S]*Sprogmanay/);
+    expect(museum).toContain('"@type":"Museum"');
+  });
+  it('shows family museum events under Kids, and no museum under All', async () => {
+    expect((await get('/today/kids')).body).toContain('Sprogmanay');
+    expect((await get('/today')).body).not.toMatch(/Sprogmanay|Warriors/);
   });
   it('adds one to a calendar, and leaves them all out of "All"', async () => {
     const ics = await get('/cal/2026-12-28/900014/s1.ics');

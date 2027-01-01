@@ -5,7 +5,8 @@
 // - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
 //   Alien Rock's events (bookwhen.ts), climbing sessions at EICA Ratho (eica.ts), Craiglockhart's golf simulator
 //   and pickleball courses (craiglockhart.ts)
-// - a page per show, more than the Worker may fetch: a daily GitHub job writes the row (stage.ts): theatres and cinemas
+// - a page per show, more than the Worker may fetch: a daily GitHub job writes the row (stage.ts, museums.ts): theatres,
+//   cinemas and the national museums
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
 // - opening hours only, hand-kept: hours.ts
 // - weekly sessions published only as a web page, hand-kept: teams.ts, softplay.ts
@@ -22,6 +23,7 @@ import { EDEN } from './eden';
 import { EICA } from './eica';
 import { HANGAR } from './hangar';
 import { HOURS, hoursOn } from './hours';
+import { MUSEUMS, type Exhibition } from './museums';
 import { ORIAM } from './oriam';
 import type { DailyRefresh, Provider } from './provider';
 import type { RollerSession } from './roller';
@@ -31,7 +33,7 @@ import { STAGE } from './stage';
 import { TEAM_SPORTS } from './teams';
 
 /** Every registered provider, in the order their out-of-date venues are listed. */
-export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EICA, CRAIGLOCKHART, EDEN, TEAM_SPORTS, SOFT_PLAY, ...STAGE];
+export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EICA, CRAIGLOCKHART, EDEN, TEAM_SPORTS, SOFT_PLAY, ...STAGE, MUSEUMS];
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read
@@ -96,9 +98,9 @@ export async function dailyAges(db: D1Database): Promise<Record<string, string |
 
 const inAll = (w: What) => !NOT_IN_ALL.has(CHIP_CATS[w]);
 
-/** The providers a view needs: those serving one of its Activities (none picked: any that "All" includes) at one of its venues (any, if none). */
-export const providersFor = (what: What[], venues: Venue[]): Provider[] =>
-  PROVIDERS.filter((p) => (what.length ? p.activities.some((a) => what.includes(a)) : !p.activities.length || p.activities.some(inAll)) && (!venues.length || venues.some((v) => p.venues.includes(v.slug))));
+/** The providers a view needs: those serving one of its Activities (none picked: any that "All" includes, and with `kids` those with family sessions) at one of its venues (any, if none). */
+export const providersFor = (what: What[], venues: Venue[], kids = false): Provider[] =>
+  PROVIDERS.filter((p) => (what.length ? p.activities.some((a) => what.includes(a)) : !p.activities.length || p.activities.some(inAll) || (kids && p.kids)) && (!venues.length || venues.some((v) => p.venues.includes(v.slug))));
 
 /** Worst-case subrequests a page load spends on these providers: their own, plus one shared read if any is daily. */
 export const providersCost = (ps: Provider[]) => ps.reduce((n, p) => n + p.cost, 0) + (ps.some((p) => p.daily) ? DAILY_READ : 0);
@@ -109,14 +111,16 @@ export const providersDayCost = (ps: Provider[]) => ps.reduce((n, p) => n + (p.d
 /** The registered providers of a venue: its own, or those adding sessions to an Edinburgh Leisure venue. */
 export const providersOf = (v: Venue) => PROVIDERS.filter((p) => p.venues.includes(v.slug));
 
-/** The one Activity a venue is for, when "All" leaves it out: golf courses, theatres, cinemas. */
+/** The one Activity a venue is for, when "All" leaves it out: golf courses, theatres, cinemas, museums (events; exhibitions too: activitiesAt). */
 export const onlyFor = (v: Venue): What | undefined => (v.golf ? 'golf' : v.provider && providersOf(v).every((p) => p.activities.every((a) => !inAll(a))) ? providersOf(v)[0]?.activities[0] : undefined);
+/** Every Activity such a venue has: what its own page opens on. */
+export const activitiesAt = (v: Venue): What[] => { const only = onlyFor(v); return !only ? [] : v.golf ? [only] : [...new Set(providersOf(v).flatMap((p) => p.activities))]; };
 
 /**
  * These providers' sessions for each date, and the venues whose data may be out of date: a provider's own say,
  * or its daily row over 48 h old. Their daily rows come in one database read.
  */
-export async function providerDays(dates: string[], deps: Deps, providers: Provider[] = PROVIDERS): Promise<Map<string, { slots: Slot[]; staleVenues: number[]; staleProviders: string[]; date: string; fetchedAt: string }>> {
+export async function providerDays(dates: string[], deps: Deps, providers: Provider[] = PROVIDERS): Promise<Map<string, { slots: Slot[]; exhibitions: Exhibition[]; staleVenues: number[]; staleProviders: string[]; date: string; fetchedAt: string }>> {
   const rows = await readDaily(deps.db, providers.flatMap((p) => (p.daily ? [p.daily.row] : [])));
   const now = deps.now().getTime();
   const results = await Promise.all(providers.map(async (p) => {
@@ -125,7 +129,7 @@ export async function providerDays(dates: string[], deps: Deps, providers: Provi
     const old = !!p.daily && !!deps.db && (!row || now - Date.parse(row.fetchedAt) > STALE_MS);
     const vs = r.stale || old ? p.venues.map((s) => venueBySlug(s)!) : [];
     // at an Edinburgh Leisure venue only the provider is out of date, not the venue
-    return { slots: r.slots, fetchedAt: r.fetchedAt ?? row?.fetchedAt ?? '', staleVenues: vs.filter((v) => v.provider).map((v) => v.postId), staleProviders: vs.some((v) => !v.provider) ? [p.name] : [] };
+    return { slots: r.slots, exhibitions: r.exhibitions ?? [], fetchedAt: r.fetchedAt ?? row?.fetchedAt ?? '', staleVenues: vs.filter((v) => v.provider).map((v) => v.postId), staleProviders: vs.some((v) => !v.provider) ? [p.name] : [] };
   }));
   const staleVenues = results.flatMap((r) => r.staleVenues), staleProviders = results.flatMap((r) => r.staleProviders);
   const fetchedAt = results.map((r) => r.fetchedAt).filter(Boolean).sort()[0] ?? ''; // the oldest
@@ -135,7 +139,8 @@ export async function providerDays(dates: string[], deps: Deps, providers: Provi
   return new Map(dates.map((date) => {
     const closed = shut(date);
     const slots = results.flatMap((r) => r.slots).filter((s) => londonDate(new Date(s.start)) === date && !closed.has(s.venueId));
-    return [date, { date, fetchedAt, slots, staleVenues, staleProviders }];
+    const exhibitions = results.flatMap((r) => r.exhibitions).filter((e) => e.from <= date && date <= e.until);
+    return [date, { date, fetchedAt, slots, exhibitions, staleVenues, staleProviders }];
   }));
 }
 
