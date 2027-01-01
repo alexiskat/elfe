@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { FAMILY, ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseCouncil, parseDynamicList, parseDynamicPage, parseFruitmarket, parseNmsEvent, parseNmsExhibition, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
+import { FAMILY, ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseCouncil, parseDynamicList, parseDynamicPage, parseFruitmarket, parseNmsEvent, parseNmsExhibition, parseRsa, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
 import type { Museums } from '../src/providers/museums';
 import { onlyFor, PROVIDERS, providersFor } from '../src/providers';
 import { duration, stageSlots, type Show } from '../src/providers/stage';
@@ -181,7 +181,7 @@ describe('stageSlots', () => {
     expect(names(['film'])).toEqual(['Filmhouse', 'Dominion Cinema', 'Scotsman Picturehouse']);
     expect(names(['theatre'])).toEqual(['Capital Theatres', 'Traverse Theatre', 'Royal Lyceum Theatre', 'Church Hill Theatre', 'Bedlam Theatre']);
     expect(names([])).not.toContain('Filmhouse');
-    expect(names([])).toHaveLength(PROVIDERS.length - 15); // and not the golf simulator or the museums
+    expect(names([])).toHaveLength(PROVIDERS.length - 16); // and not the golf simulator or the museums
     expect(['filmhouse', 'kings-theatre', 'braid-hills-golf-course', 'oriam', 'craiglockhart-leisure-tennis-centre', 'tumbles-at-portobello'].map((s) => onlyFor(venueBySlug(s)!))).toEqual(['film', 'theatre', 'golf', undefined, undefined, undefined]);
   });
 });
@@ -282,13 +282,20 @@ describe('the other museums', () => {
       ['Bowls', { id: 'bowls-202701241130', start: '2027-01-24 11:30', mins: 60, badge: 'Sold out', price: '£65' }],
     ]);
   });
+  it('Royal Scottish Academy: exhibitions on this week, not its list of other organisations\' shows', () => {
+    const card = (path: string, title: string, subtitle: string, date: string) => `<a href="/${path}/"><h2 class="fp_title" data-fieldname="title">${title}</h2>${subtitle && `<span class="subtitle" data-fieldname="subtitle">${subtitle}</span>`}<span class="date">${date}</span></a>`;
+    const out = parseRsa(card('exhibitions/318-rae', 'Rae', 'Charting &amp; South', '21 November 2026 - 24 January 2027') + card('exhibitions/327-stone', 'Stone', '', '28 January - 14 March 2027')
+      + card('exhibitions/244-also', 'Also on view', 'in the RSA building', '5 December 2026 - 10 March 2027') + card('exhibitions/317-past', 'Past', '', '17 October - 15 November 2026') + card('events/124-class', 'Masterclass', '', '20 - 21 January 2027'), R);
+    expect(out.cards).toBe(4);
+    expect(out.exhibitions.map((e) => [e.title, e.from, e.until])).toEqual([['Rae: Charting & South', '2026-11-21', '2027-01-24'], ['Stone', '2027-01-28', '2027-03-14']]);
+  });
   it('Fruitmarket: anything over a day long is an exhibition', () => {
     const e = (name: string, startDate: string, endDate: string, description = '') => ({ '@type': 'Event', name, url: `https://www.fruitmarket.co.uk/event/${name.length}/`, startDate, endDate, description });
     const out = parseFruitmarket(json([e('Li: &lt;i&gt;i am&lt;/i&gt;', '2026-12-11T00:00:00+00:00', '2027-01-27T23:59:59+00:00'), e('Talk', '2027-01-28T19:00:00+00:00', '2027-01-28T20:00:00+00:00', '&lt;p&gt;Free, no booking required'), e('Past', '2027-01-02T19:00:00+00:00', '2027-01-02T20:00:00+00:00')]), R);
     expect(out.exhibitions).toMatchObject([{ title: 'Li: i am', from: '2026-12-11', until: '2027-01-27' }]);
     expect(out.events.map((x) => x.times)).toEqual([[{ id: '4-202701281900', start: '2027-01-28 19:00', mins: 60, dropIn: true, price: 'Free' }]]);
   });
-  it.each(['nls', 'council', 'dynamicEarth', 'dovecot', 'fruitmarket'])('%s fails, keeping its last good row, when its page changes', async (row) => {
+  it.each(['nls', 'council', 'dynamicEarth', 'dovecot', 'fruitmarket', 'rsa'])('%s fails, keeping its last good row, when its page changes', async (row) => {
     await expect(SITES[row](async () => '<h1>New site</h1>', R)).rejects.toThrow('did the page change');
   });
 });

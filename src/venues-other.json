@@ -358,5 +358,17 @@
   "lng": -3.189987,
   "url": "https://www.fruitmarket.co.uk/",
   "provider": "Fruitmarket"
+ },
+ {
+  "postId": 900032,
+  "code": "RSA",
+  "name": "Royal Scottish Academy",
+  "slug": "royal-scottish-academy",
+  "address": "The Mound",
+  "postcode": "EH2 2EL",
+  "lat": 55.951813,
+  "lng": -3.196411,
+  "url": "https://www.royalscottishacademy.org/",
+  "provider": "Royal Scottish Academy"
  }
 ]
