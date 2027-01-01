@@ -499,42 +499,57 @@ describe('AquaDash (Roller)', () => {
 });
 
 describe('EICA Ratho climbing (Roller)', () => {
-  const day = '2027-01-08', monday = '2027-01-11';
-  it('lists the Start Up courses and Rock Tots, not the tasters, as "Check with venue" with a Book link for that day', () => {
-    const slots = eicaSlots(parseEica(eica)!, day);
-    expect(slots.map((s) => s.title)).toEqual(['Climbing Start Up', 'Climbing Start Up', 'Bouldering Start Up', 'Bouldering Start Up', 'Climbing Rock Tots']);
+  const day = '2027-01-08', monday = '2027-01-11'; // a Friday
+  const instructor = (raw: unknown) => eicaSlots(parseEica(raw)!, day).filter((s) => s.id.startsWith('eica-instructor'));
+  it('lists courses as "Check with venue", with a Book link for that day', () => {
+    const slots = eicaSlots(parseEica(eica)!, day).filter((s) => /^eica-\d/.test(s.id));
+    expect(slots.map((s) => s.title)).toEqual(['Climbing Start Up', 'Climbing Start Up', 'Bouldering Start Up', 'Bouldering Start Up', 'Climbing RockTots']);
     expect(slots[0]).toMatchObject({ id: 'eica-911422-202701081000', tag: 'Adults only', spaces: null, ask: true, cal: true, cats: ['climbing'], start: '2027-01-08T10:00:00.000Z', end: '2027-01-08T12:00:00.000Z', book: `${EICA_BOOK}/911422?date=${day}` });
     expect(slots[4].cats).toContain('kids-family');
     expect(eicaSlots(parseEica(eica)!, '2027-01-09')).toEqual([]);
+  });
+  it('lists tasters, refreshers and coaching once per start time, naming only what is still free', () => {
+    expect(instructor(eica).map((s) => s.start.slice(11, 16))).toEqual(['10:00', '12:00', '14:00', '16:00']);
+    expect(instructor(eica)[0]).toMatchObject({ sub: 'Group taster, individual taster, personal coaching, refresher, family taster, bouldering taster', end: '', cats: ['climbing', 'kids-family'] });
+    const left = (id: string, capacityRemaining: number | null) => ({ id, sessions: [{ date: day, startTime: '10:00', endTime: '11:00', capacityRemaining }] });
+    expect(instructor([left('939533', 0), left('908520', 1), left('908514', null), left('908517', 1)])).toMatchObject([{ sub: 'Personal coaching, refresher', cats: ['climbing'] }]);
+    expect(instructor([left('939533', 0), left('908520', -1)])).toEqual([]);
+  });
+  it("books Clip 'n Climb on its own page", () => {
+    expect(eicaSlots([{ product: '908041', date: day, start: '10:00', end: '11:00' }], day)[0]).toMatchObject({ title: "Clip 'n Climb", book: `https://ecom.roller.app/eicaratho/activities/en/product/908041?date=${day}` });
   });
   it('skips junk sessions, and treats an answer without our products as a failure', () => {
     const one = (s: object) => parseEica([{ id: '911422', sessions: [{ date: day, startTime: '10:00', endTime: '12:00', ...s }] }]);
     expect(one({})).toHaveLength(1);
     expect([...one({ date: '2027-02-31' })!, ...one({ startTime: '25:00' })!, ...one({ endTime: '09:00' })!, ...one({ date: null })!]).toEqual([]);
-    for (const raw of [null, {}, [], [null], [{ id: '908041', sessions: [] }]]) expect(parseEica(raw)).toBeNull();
+    for (const raw of [null, {}, [], [null], [{ id: '905355', sessions: [] }]]) expect(parseEica(raw)).toBeNull();
   });
-  it('adds the social night on Mondays at 7pm, with no end time', () => {
+  it('adds the Monday social night, with no end time, and Quiet Climbing on Fridays', () => {
     expect(eicaSlots([], monday)).toMatchObject([{ title: 'Bouldering Social Night', start: '2027-01-11T19:00:00.000Z', end: '' }]);
+    expect(eicaSlots([], day)).toMatchObject([{ title: 'Quiet Climbing', start: '2027-01-08T10:00:00.000Z', end: '2027-01-08T12:00:00.000Z' }]);
     expect(eicaSlots([], '2027-01-12')).toEqual([]);
   });
   it('lists nothing on a day the walls are shut, though Roller still offers courses', () => {
     const on = (date: string) => eicaSlots([{ product: '911422', date, start: '10:00', end: '12:00' }], date);
-    expect(on('2027-01-01')).toEqual([]); // hours.ts
+    expect(on('2027-01-01')).toEqual([]); // hours.ts; a Friday, so no Quiet Climbing either
     expect(on('2027-01-03')).toHaveLength(1);
   });
-  it('asks for 9 days in one cron run, and keeps the last good copy if any day fails', async () => {
+  it('asks both booking pages for 9 days, retries 3 times a run, then keeps the last good copy', async () => {
     const { db, rows } = fakeDb();
-    let up = true;
-    const fetch = vi.fn(async (u: RequestInfo | URL) => (up || !String(u).endsWith('2027-01-10') ? Response.json(eica) : new Response('', { status: 503 })));
-    const deps: Deps = { fetch: fetch as unknown as typeof globalThis.fetch, cache: memCache(), now: () => new Date('2027-01-08T05:00:00Z'), venueIds: [], db };
-    expect(await refreshDaily(deps, ['eica'])).toEqual({ eica: 'ok' });
-    expect(fetch).toHaveBeenCalledTimes(9);
-    const good = rows.eica.body;
-    up = false;
+    let down = 0; // how many more answers fail
+    const fetch = vi.fn(async () => (down-- > 0 ? new Response('', { status: 503 }) : Response.json(eica)));
+    const deps: Deps = { fetch: fetch as unknown as typeof globalThis.fetch, cache: memCache(), now: () => new Date('2027-01-08T05:45:00Z'), venueIds: [], db };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await refreshDaily(deps, ['eica'])).toEqual({ eica: 'ok' });
+    expect(fetch).toHaveBeenCalledTimes(18);
+    down = 3;
+    expect(await refreshDaily(deps, ['eica'])).toEqual({ eica: 'ok' });
+    expect(fetch).toHaveBeenCalledTimes(18 + 21);
+    const good = rows.eica.body;
+    down = 4;
     expect(await refreshDaily(deps, ['eica'])).toEqual({ eica: 'failed' });
-    warn.mockRestore();
     expect(rows.eica.body).toBe(good);
+    warn.mockRestore();
   });
 });
 
@@ -652,7 +667,7 @@ describe('the cron, through the Worker', () => {
     await run({ DB: fakeDb().db, SLACK_WEBHOOK_URL: 'https://hooks.slack.test/x' });
     vi.unstubAllGlobals();
     expect(posts).toHaveLength(1);
-    expect(posts[0]).toContain('failed: hangar, alien, eica');
+    expect(posts[0]).toContain('failed: hangar, alien');
   });
 
   it('reports when each source was last stored at /_data/daily', async () => {
