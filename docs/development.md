@@ -50,6 +50,8 @@ npm run db:local   # create the local click-count database
 npm run dev        # wrangler dev, on http://localhost:8787
 ```
 
+`overrides.ws` in `package.json` replaces the vulnerable `ws` that wrangler pins exactly (GHSA-25qv-j4h4-x525, GHSA-w7p6-25gg-jppr). Remove it once `npm audit` stays clean without it.
+
 The daily cron fills other providers' data (Climbing Hangar sessions, Alien Rock events, EICA Ratho climbing, Craiglockhart extras, ski courses). Locally it never runs by itself: start `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+5+*+*+*` (Hangar, Alien Rock, Craiglockhart), `/__scheduled?cron=30+5+*+*+*` (ski courses) and `/__scheduled?cron=45+5+*+*+*` (EICA Ratho) once. Theatres and cinemas: `node scripts/stage.ts /tmp/stage.sql` (~6 min), then `npx wrangler d1 execute elfe --local --file /tmp/stage.sql`.
 
 ```sh
