@@ -1,6 +1,6 @@
-// National Museums Scotland's Edinburgh museums. Its site has a page per event and exhibition, so the daily GitHub job
-// (scripts/stage.ts) reads them, like the theatres, into one `daily` row; this turns the row into sessions, and into the
-// exhibitions open on a date. Facts only, as in stage.ts. Its museums at East Fortune and East Kilbride are too far out.
+// Museums and galleries. The daily GitHub job (scripts/stage.ts) reads their sites, like the theatres', into one `daily`
+// row each; this turns a row into sessions, and into the exhibitions open on a date. Facts only, as in stage.ts.
+// National Museums Scotland's East Fortune and East Kilbride museums are too far out.
 import type { Provider } from './provider';
 import { stageSlots, type Show } from './stage';
 
@@ -8,10 +8,16 @@ import { stageSlots, type Show } from './stage';
 export interface Exhibition { title: string; venue: string; from: string; until: string; details: string; book?: string; price?: string } // dates YYYY-MM-DD, London
 export interface Museums { events: Show[]; exhibitions: Exhibition[] }
 
-const NAME = 'National Museums Scotland';
+const museum = (name: string, row: string, venues: string[]): Provider<Museums> => ({
+  name, venues, activities: ['event', 'exhibition'], kids: true, method: 'daily', cost: 0, daily: { row },
+  sessions: async (dates, _deps, stored) => ({ slots: stageSlots(stored?.events ?? [], dates, name, 'event'), exhibitions: stored?.exhibitions ?? [], stale: false }),
+});
 
-export const MUSEUMS: Provider<Museums> = {
-  name: NAME, venues: ['national-museum-of-scotland', 'national-war-museum', 'national-museums-collection-centre'],
-  activities: ['event', 'exhibition'], kids: true, method: 'daily', cost: 0, daily: { row: 'nms' },
-  sessions: async (dates, _deps, row) => ({ slots: stageSlots(row?.events ?? [], dates, NAME, 'event'), exhibitions: row?.exhibitions ?? [], stale: false }),
-};
+export const MUSEUMS: Provider<Museums>[] = [
+  museum('National Museums Scotland', 'nms', ['national-museum-of-scotland', 'national-war-museum', 'national-museums-collection-centre']),
+  museum('National Library of Scotland', 'nls', ['national-library-of-scotland']),
+  museum('City of Edinburgh museums', 'council', ['city-art-centre', 'museum-of-edinburgh', 'lauriston-castle']), // its others list nothing dated: add one here and in stage.ts's COUNCIL when it does
+  museum('Dynamic Earth', 'dynamicEarth', ['dynamic-earth']),
+  museum('Dovecot Studios', 'dovecot', ['dovecot-studios']),
+  museum('Fruitmarket', 'fruitmarket', ['fruitmarket']),
+];

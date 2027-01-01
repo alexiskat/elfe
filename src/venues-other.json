@@ -274,5 +274,89 @@
   "lng": -3.237105,
   "url": "https://www.nms.ac.uk/national-museums-collection-centre",
   "provider": "National Museums Scotland"
+ },
+ {
+  "postId": 900025,
+  "code": "NLS",
+  "name": "National Library of Scotland",
+  "slug": "national-library-of-scotland",
+  "address": "George IV Bridge",
+  "postcode": "EH1 1EW",
+  "lat": 55.9485,
+  "lng": -3.1917,
+  "url": "https://www.nls.uk/",
+  "provider": "National Library of Scotland"
+ },
+ {
+  "postId": 900026,
+  "code": "CAC",
+  "name": "City Art Centre",
+  "slug": "city-art-centre",
+  "address": "2 Market Street",
+  "postcode": "EH1 1DE",
+  "lat": 55.951133,
+  "lng": -3.188751,
+  "url": "https://cultureedinburgh.com/our-venues",
+  "provider": "City of Edinburgh museums"
+ },
+ {
+  "postId": 900027,
+  "code": "MOE",
+  "name": "Museum of Edinburgh",
+  "slug": "museum-of-edinburgh",
+  "address": "142-146 Canongate",
+  "postcode": "EH8 8DD",
+  "lat": 55.95146,
+  "lng": -3.178945,
+  "url": "https://cultureedinburgh.com/our-venues",
+  "provider": "City of Edinburgh museums"
+ },
+ {
+  "postId": 900028,
+  "code": "LAU",
+  "name": "Lauriston Castle",
+  "slug": "lauriston-castle",
+  "address": "2a Cramond Road South",
+  "postcode": "EH4 5QD",
+  "lat": 55.968857,
+  "lng": -3.278776,
+  "url": "https://cultureedinburgh.com/our-venues",
+  "provider": "City of Edinburgh museums"
+ },
+ {
+  "postId": 900029,
+  "code": "DYN",
+  "name": "Dynamic Earth",
+  "slug": "dynamic-earth",
+  "address": "Holyrood Road",
+  "postcode": "EH8 8AS",
+  "lat": 55.950489,
+  "lng": -3.176257,
+  "url": "https://dynamicearth.org.uk/",
+  "provider": "Dynamic Earth"
+ },
+ {
+  "postId": 900030,
+  "code": "DOV",
+  "name": "Dovecot Studios",
+  "slug": "dovecot-studios",
+  "address": "10 Infirmary Street",
+  "postcode": "EH1 1LT",
+  "lat": 55.948084,
+  "lng": -3.185279,
+  "url": "https://dovecotstudios.com/",
+  "provider": "Dovecot Studios"
+ },
+ {
+  "postId": 900031,
+  "code": "FRU",
+  "name": "Fruitmarket",
+  "slug": "fruitmarket",
+  "address": "45 Market Street",
+  "postcode": "EH1 1DF",
+  "lat": 55.951228,
+  "lng": -3.189987,
+  "url": "https://www.fruitmarket.co.uk/",
+  "provider": "Fruitmarket"
  }
 ]

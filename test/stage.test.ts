@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseNmsEvent, parseNmsExhibition, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
+import { ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseCouncil, parseDynamicList, parseDynamicPage, parseFruitmarket, parseNmsEvent, parseNmsExhibition, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
 import type { Museums } from '../src/providers/museums';
 import { onlyFor, PROVIDERS, providersFor } from '../src/providers';
 import { duration, stageSlots, type Show } from '../src/providers/stage';
@@ -181,7 +181,7 @@ describe('stageSlots', () => {
     expect(names(['film'])).toEqual(['Filmhouse', 'Dominion Cinema', 'Scotsman Picturehouse']);
     expect(names(['theatre'])).toEqual(['Capital Theatres', 'Traverse Theatre', 'Royal Lyceum Theatre', 'Church Hill Theatre', 'Bedlam Theatre']);
     expect(names([])).not.toContain('Filmhouse');
-    expect(names([])).toHaveLength(PROVIDERS.length - 10); // and not the golf simulator or the museums
+    expect(names([])).toHaveLength(PROVIDERS.length - 15); // and not the golf simulator or the museums
     expect(['filmhouse', 'kings-theatre', 'braid-hills-golf-course', 'oriam', 'craiglockhart-leisure-tennis-centre', 'tumbles-at-portobello'].map((s) => onlyFor(venueBySlug(s)!))).toEqual(['film', 'theatre', 'golf', undefined, undefined, undefined]);
   });
 });
@@ -219,6 +219,73 @@ describe('National Museums Scotland', () => {
     expect(await site('events/gone', 'exhibitions/w')).toMatchObject({ events: [], exhibitions: [{ title: 'Warriors' }] });
     await expect(site('exhibitions/w')).rejects.toThrow('did the site change');
     await expect(site('events/gone')).rejects.toThrow('did the site change');
+  });
+});
+
+describe('the other museums', () => {
+  const R: [string, string] = ['2027-01-20', '2027-01-28'];
+  const json = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
+  const nlsCard = (slug: string, type: string, when: string, status = '') => `<div class="card card--blue "><a class="card__link" href="/whats-on/${slug}">${slug}</a><div class="card__status">${status}</div><div class="card__meta">${type}</div><div class="card__meta">${when}</div></div>`;
+  const nlsPage = (where: string) => `<a class="page-header__meta-link" href="x">Families</a><div class="page-header__meta-label">Location</div> <div class="page-header__meta-value">${where}</div><div class="page-header__meta-label">Price</div> <div class="page-header__meta-value">Free <a href="https://www.eventbrite.co.uk/e/1?a=1&amp;b=2">Book</a></div>`;
+  it('National Library: reads pages until the week is over, and leaves out online events and permanent displays', async () => {
+    const asked: string[] = [];
+    const pages: Record<string, string> = {
+      '': nlsCard('treasures/', 'Exhibition', 'Permanent') + nlsCard('rain/', 'Exhibition', '19 June 2026 to 30 April 2027') + nlsCard('bookbug/?d=20270121', 'Workshop', '21 January 2027, 10:30AM to 12:00PM'),
+      '?sid=&p=2': nlsCard('maps/', 'Tutorial', '22 January 2027, 10:00AM to 11:30AM') + nlsCard('talk/', 'Talk', '27 January 2027, 6:00PM to 7:45PM', 'Status: Fully booked') + nlsCard('later/', 'Talk', '3 February 2027, 6:00PM to 7:00PM'),
+    };
+    const out = await SITES.nls(async (u) => { const p = u.replace('https://www.nls.uk/whats-on/', ''); asked.push(p); return pages[p] ?? nlsPage(p === 'maps/' ? 'Online' : 'George IV Bridge, Edinburgh'); }, R) as Museums;
+    expect(asked).toEqual(['', 'rain/', 'bookbug/?d=20270121', '?sid=&p=2', 'maps/', 'talk/']);
+    expect(out.exhibitions).toMatchObject([{ title: 'rain/', from: '2026-06-19', until: '2027-04-30', price: 'Free' }]);
+    expect(out.events.map((e) => [e.kids, e.times[0]])).toEqual([
+      [true, { id: 'bookbug-202701211030', start: '2027-01-21 10:30', mins: 90, price: 'Free', book: 'https://www.eventbrite.co.uk/e/1?a=1&b=2' }],
+      [true, { id: 'talk-202701271800', start: '2027-01-27 18:00', mins: 105, price: 'Free', badge: 'Sold out' }],
+    ]);
+  });
+  it('council: takes its museums from the page data, tours as events and the rest as exhibitions', () => {
+    const item = (slug: string, type: string[], performances: [string, string, boolean?][], more = {}) => ({ slug, title: `${slug} {"x"}`, type, ...more, performances: performances.map(([a, b, soldOut]) => ({ firstInstanceDateTime: a, lastInstanceDateTime: b, soldOut })) });
+    const data = JSON.stringify([
+      item('bard', ['artAndExhibitions'], [['2026-11-07T10:00:00.000Z', '2027-04-11T09:00:00.000Z']], { free: true }),
+      item('tour', ['family'], [['2026-10-07T12:30:00.000Z', '2027-03-28T15:00:00.000Z'], ['2027-01-23T13:30:00.000Z', '2027-03-28T15:00:00.000Z', true]], { detailedPrice: { text: 'Tickets from £12, including fees' } }),
+      item('organ', ['classic'], [['2027-01-23T19:30:00.000Z', '2027-01-23T19:30:00.000Z']]),
+    ]);
+    const card = (slug: string, when: string, venue: string) => `<a href="/events/${slug}"><p class="font-medium text-base">${when}</p><h3 class="x">${slug}</h3><p class="text-body">${venue}</p></a>`;
+    const half = Math.floor(data.length / 2); // it comes in pieces
+    const html = `${card('bard', 'From <!-- -->1 Jan 27<!-- --> until 11 Apr 27', 'City Art Centre')}${card('tour', '23 Jan 27', 'Lauriston Castle and Gardens')}${card('organ', '30 Jan 27', 'Usher Hall')}${[data.slice(0, half), data.slice(half)].map((d) => `<script>self.__next_f.push([1,${JSON.stringify(d)}])</script>`).join('')}`;
+    const out = parseCouncil(html, R);
+    expect(out).toMatchObject({ cards: 3, last: '2027-01-30' });
+    expect(out.exhibitions).toEqual([{ title: 'bard {"x"}', venue: 'city-art-centre', from: '2026-11-07', until: '2027-04-11', details: 'https://cultureedinburgh.com/events/bard', price: 'Free' }]);
+    expect(out.events).toMatchObject([{ venue: 'lauriston-castle', times: [{ id: 'tour-202701231330', start: '2027-01-23 13:30', price: 'From £12', badge: 'Sold out' }] }]);
+  });
+  it('Dynamic Earth: dated cards, then one time, a span or several starts', () => {
+    const card = (slug: string, title: string, when: string) => `<a href="https://dynamicearth.org.uk/event/${slug}/" style="x"><span class="post_title_text">${title}</span><p class="post_sub_title first_sub_title">${when}</p></a>`;
+    expect(parseDynamicList(card('galleries', 'GALLERIES', 'On Now') + card('d', 'DINO’S: WHATEVER THE WEATHER', 'Sat 23rd January') + card('e', 'Later', 'Fri 5th February'), R)).toEqual([{ url: 'https://dynamicearth.org.uk/event/d/', title: 'Dino’s: Whatever the Weather' }]);
+    const times = (s: string) => parseDynamicPage(`<h1>x</h1><p>${s}</p><p>for children</p>${json({ '@type': 'Event', offers: { price: '6', url: 'https://b.test/?a=1&#038;b=2' } })}`, 'https://dynamicearth.org.uk/event/d/', 'D', R)?.times.map((t) => [t.start.slice(11), t.mins, t.price, t.book]);
+    const rest = ['£6', 'https://b.test/?a=1&b=2'];
+    expect(times('Friday, January 22nd, 2027 10am-11am')).toEqual([['10:00', 60, ...rest]]);
+    expect(times('Burns | Saturday 23rd January 2027 | 7pm – 9pm')).toEqual([['19:00', 120, ...rest]]);
+    expect(times('Saturday, January 23rd, 2027 10am, 11.30am, 1.30pm or 3pm')).toEqual([['10:00', undefined, ...rest], ['11:30', undefined, ...rest], ['13:30', undefined, ...rest], ['15:00', undefined, ...rest]]);
+    expect(times('Friday, January 22nd, 2027')).toBeUndefined();
+  });
+  it('Dovecot: what is there, on one date, with its time; not "selected Tuesdays", nor shows elsewhere', async () => {
+    const card = (slug: string, cat: string, when: string, cost: string, title = slug, cls = 'forthcoming-event') => `<div class="grid-item-wrap ${cls}"><div data-category="${cat}"><h3 class="grid-title"><a href="/whats-on/${slug}/">${title}</a></h3><div class="grid-label dates">${when}</div><div class="grid-price price">${cost}</div></div></div>`;
+    const list = card('cosprop', 'Exhibition', '18 July 2026 to 17 April 2027', 'Paid admission') + card('guildhall', 'Exhibition', '23 October 2026 to 21 March 2027', 'Guildhall Art Gallery, London') + card('tours', 'Tour', '4 August 2026 to 14 February 2027', '£7.50')
+      + card('hats', 'Talk', '23 January 2027', '£15 (includes entry)') + card('bowls', 'Workshop', '24 January 2027', '£65', 'SOLD OUT Bowls') + card('old', 'Talk', '23 January 2027', '£1', 'old', 'hidden past-event');
+    const page = '<p class="date">11:30 &ndash; 12:30, 23 January 2027</p><a href="https://shop.dovecotstudios.com/products/x?utm=1">Book</a>';
+    const out = await SITES.dovecot(async (u) => (u.endsWith('/whats-on') ? list : page), R) as Museums;
+    expect(out.exhibitions.map((e) => e.title)).toEqual(['cosprop']);
+    expect(out.events.map((e) => [e.title, e.times[0]])).toEqual([
+      ['hats', { id: 'hats-202701231130', start: '2027-01-23 11:30', mins: 60, book: 'https://shop.dovecotstudios.com/products/x', price: '£15' }],
+      ['Bowls', { id: 'bowls-202701241130', start: '2027-01-24 11:30', mins: 60, badge: 'Sold out', price: '£65' }],
+    ]);
+  });
+  it('Fruitmarket: anything over a day long is an exhibition', () => {
+    const e = (name: string, startDate: string, endDate: string, description = '') => ({ '@type': 'Event', name, url: `https://www.fruitmarket.co.uk/event/${name.length}/`, startDate, endDate, description });
+    const out = parseFruitmarket(json([e('Li: &lt;i&gt;i am&lt;/i&gt;', '2026-12-11T00:00:00+00:00', '2027-01-27T23:59:59+00:00'), e('Talk', '2027-01-28T19:00:00+00:00', '2027-01-28T20:00:00+00:00', '&lt;p&gt;Free, no booking required'), e('Past', '2027-01-02T19:00:00+00:00', '2027-01-02T20:00:00+00:00')]), R);
+    expect(out.exhibitions).toMatchObject([{ title: 'Li: i am', from: '2026-12-11', until: '2027-01-27' }]);
+    expect(out.events.map((x) => x.times)).toEqual([[{ id: '4-202701281900', start: '2027-01-28 19:00', mins: 60, dropIn: true, price: 'Free' }]]);
+  });
+  it.each(['nls', 'council', 'dynamicEarth', 'dovecot', 'fruitmarket'])('%s fails, keeping its last good row, when its page changes', async (row) => {
+    await expect(SITES[row](async () => '<h1>New site</h1>', R)).rejects.toThrow('did the page change');
   });
 });
 
