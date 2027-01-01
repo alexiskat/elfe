@@ -9,7 +9,7 @@ import { aboutPage, homePage, notFoundPage, resultsArea, sourcesPage, venuesInde
 import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
 import { openRow } from './render/open';
-import { CRON_SOURCES, dailyAges, otherLessons, providerDays, providerOf, refreshDaily } from './providers';
+import { CRON_SOURCES, dailyAges, otherLessons, providerDays, providersOf, refreshDaily } from './providers';
 import { alertBlocked, slack } from './slack';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
@@ -37,7 +37,7 @@ export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: (c
   };
 };
 
-/** Edinburgh Leisure's coaching classes plus other providers' courses (ski and snowboard, from the daily copy). */
+/** Edinburgh Leisure's coaching classes plus the other courses (ski, snowboard, pickleball, from the daily copies). */
 async function allLessons(deps: Deps): Promise<LessonsResult> {
   const [el, others] = await Promise.all([getLessons(deps), otherLessons(deps)]);
   if (!others.length) return el;
@@ -191,9 +191,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, deps: Deps):
     if (m) {
       const venue = venueById(+m[2]);
       // Edinburgh Leisure's ids are numbers; another id at its venue is a provider's (AquaDash, EICA Ratho climbing)
-      const owner = venue && (venue.provider || !/^\d+$/.test(m[3])) ? providerOf(venue) : undefined; // ask only that provider: Eden Rock costs nothing, Oriam up to its cost
-      if (!venue || !inHorizon(m[1], now) || (venue.provider && !owner)) return html(notFoundPage(), 404);
-      const slots = owner ? (await providerDays([m[1]], deps, [owner])).get(m[1])!.slots : (await buildDay(m[1], deps, venue.postId)).slots;
+      const owners = venue && (venue.provider || !/^\d+$/.test(m[3])) ? providersOf(venue) : []; // ask only its providers: Eden Rock costs nothing, Oriam up to its cost
+      if (!venue || !inHorizon(m[1], now) || (venue.provider && !owners.length)) return html(notFoundPage(), 404);
+      const slots = owners.length ? (await providerDays([m[1]], deps, owners)).get(m[1])!.slots : (await buildDay(m[1], deps, venue.postId)).slots;
       const slot = slots.find((s) => s.id === m![3] && s.venueId === venue.postId);
       if (!slot || slot.closed || (slot.ask && !slot.cal)) return html(notFoundPage(), 404); // no calendar button on these: nothing to look up
       if (m[4] === '/google') return Response.redirect(googleUrl(slot, venue), 302);

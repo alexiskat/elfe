@@ -50,7 +50,7 @@ describe('Slack alerts', () => {
   it('alerts for each provider by itself', async () => {
     await get('/?what=all');
     await get('/lessons');
-    for (const name of ['Edinburgh Leisure (timetable)', 'Edinburgh Leisure (lessons, Course Pro)', 'AquaDash and EICA Ratho climbing (Roller)', 'Midlothian Snowsports Centre (Legend)', 'Oriam (GladstoneGo)']) {
+    for (const name of ['Edinburgh Leisure (timetable)', 'Edinburgh Leisure (lessons, Course Pro)', 'AquaDash, EICA Ratho climbing and Craiglockhart extras (Roller)', 'Midlothian Snowsports Centre (Legend)', 'Oriam (GladstoneGo)']) {
       expect(posts.filter((p) => p.includes(name)), name).toHaveLength(1);
     }
     expect(posts).toHaveLength(5);

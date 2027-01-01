@@ -322,8 +322,8 @@ export function venuesIndexPage(): string {
     jsonLd: [],
     body: html`<h1 class="page-title">Venues</h1>
 <p class="lede">${venues.length} places to get wet, sweaty or lost in a bunker. Pick one to see its week.</p>
-${venueGroup('Pools, gyms and sports centres', venues.filter((x) => !x.golf && !x.provider))}
-${venueGroup('Climbing, skiing and other sports', venues.filter((x) => x.provider && !onlyFor(x)))}
+${venueGroup('Pools, gyms and sports centres', venues.filter((x) => !x.golf && (!x.provider || x.provider === 'Edinburgh Leisure')))}
+${venueGroup('Climbing, skiing and other sports', venues.filter((x) => x.provider && x.provider !== 'Edinburgh Leisure' && !onlyFor(x)))}
 ${venueGroup('Theatres and cinemas', venues.filter((x) => x.provider && onlyFor(x)))}
 ${venueGroup('Golf courses', venues.filter((x) => x.golf))}`,
   });
@@ -391,6 +391,7 @@ ${source('Ski and snowboard courses at Hillend', "Midlothian Council's booking s
 ${source("The Climbing Hangar's sessions", "The Climbing Hangar's own website. They don't publish spaces, so these say “Check with venue”.", 'Up to a day old.')}
 ${source('Alien Rock and Alien Bloc events', 'Their online booking page, for events like the bouldering league. Spaces may have changed since, so these say “Check with venue”.', 'Up to a day old.')}
 ${source('EICA Ratho climbing sessions', "Edinburgh Leisure's online booking pages for EICA Ratho: Start Up courses, Cragsters, RockTots, Clip 'n Climb, tasters, refreshers and personal coaching. Spaces may have changed since, so these say “Check with venue”. The Monday social night and Friday Quiet Climbing are typed in by hand from their website.", 'Up to a day old.')}
+${source('Craiglockhart golf simulator and pickleball courses', "Edinburgh Leisure's online booking pages for Craiglockhart Leisure & Tennis Centre. Simulator hours already booked that morning are left out. Spaces may have changed since, so check when you book.", 'Up to a day old.')}
 ${source('Theatre performances', "The websites or ticket pages of Capital Theatres (the Festival, King's and Studio), Traverse Theatre, Royal Lyceum Theatre, Church Hill Theatre and Bedlam Theatre: times, and prices, running times and age guides where they give them. “Sold out” and “Few left” are as their page said that morning; where it didn't say, it's “Check with venue”.", 'Up to a day old. Returns do come up, so check their page.')}
 ${source('Films at the Filmhouse, Dominion Cinema and Scotsman Picturehouse', "Each cinema's own website: showings, age ratings, running times and which are sold out. End times include adverts and trailers.", 'Up to a day old. Cinemas often publish only a few days ahead.')}
 </ul>
@@ -406,6 +407,7 @@ ${source('The list of Edinburgh Leisure venues', "Edinburgh Leisure's website: n
 <ul class="sources">
 ${source('Opening hours of the climbing walls', 'Copied from each venue\'s own website: EICA Ratho, The Climbing Hangar, Alien Rock, Alien Bloc and Eden Rock, plus open practice at the Hillend ski slope.', 'The date we last checked is shown next to them. Holiday hours change at short notice: where a venue doesn\'t publish its Christmas hours, we assume it\'s closed on Christmas Day, Boxing Day and New Year\'s Day.')}
 ${source('Team sports: walking football, touch rugby and pick-up football', 'Copied from each organiser\'s own page: Heart of Midlothian FC, the Scottish Touch Association\'s Edinburgh page (Galaxy Scotland) and Footy Addicts. They don\'t publish spaces, so these say “Check with venue”.', `Last checked ${teamsChecked()}. Clubs change times between seasons, so check their page before you go.`)}
+${source('Soft play', "Edinburgh Leisure's pages for Clambers, Tumbles and Scrambles: opening hours, and ASN Soft Play, a weekly session for children with additional support needs.", 'Last checked 1 January 2027.')}
 ${source('Bus routes near each venue', 'Kept by hand, and checked every month against bustimes.org, which uses public bus data.', 'Up to a month old.')}
 ${source('Lesson term dates', "Typed in each term from Edinburgh Leisure's term dates.", 'Updated once a term.')}
 </ul>

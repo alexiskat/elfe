@@ -1,11 +1,11 @@
 // Opening hours for venues that publish no timetable: turn up while they're open (climbing walls, the ski slope's
-// open practice). Hand-kept from each venue's own page; `checked` is shown next to them, because holiday hours
+// open practice, soft play). Hand-kept from each venue's own page; `checked` is shown next to them, because holiday hours
 // change without warning. Update `week`/`except` and `checked` together.
-import type { What } from '../activities';
+import type { Chip } from '../activities';
 
 export interface Hours {
   slug: string;        // the venue (src/venues-other.json)
-  what: What;          // the activity chip it shows under
+  what: Chip;          // the chip it shows under; 'kids' (soft play) also under All
   label?: string;      // what's open, when it isn't the whole venue: "Open practice"
   checked: string;     // YYYY-MM-DD, when these were last compared with `source`
   source: string;      // the venue's page these come from
@@ -55,6 +55,20 @@ export const HOURS: Hours[] = [
     },
   },
 ];
+
+// Soft play: no booking, so only hours. Festive hours from the same PDF, for the days still to come when added.
+// shortcut: Clambers opened at 09:00 on festive Wednesdays; they're over, so only the usual 10:00 is kept.
+const softPlay = (slug: string, label: string, page: string, week: string[], except: Record<string, string>): Hours =>
+  ({ slug, what: 'kids', label: `${label} soft play`, checked: '2027-01-01', source: `https://www.edinburghleisure.co.uk/${page}/`, week, except });
+HOURS.push(
+  // Tuesdays it shuts early to set up for ASN Soft Play (softplay.ts)
+  softPlay('royal-commonwealth-pool', 'Clambers', 'clambers-soft-play', ['09:00-17:00', '09:00-17:00', '09:00-15:30', '10:00-17:00', '09:00-17:00', '09:00-17:00', '09:00-17:00'],
+    { '2027-01-01': '09:00-15:30', '2027-01-02': '09:00-15:30' }),
+  softPlay('tumbles-at-portobello', 'Tumbles', 'tumbles-soft-play', ['09:15-17:00', '09:15-17:00', '09:15-17:00', '09:15-14:15,15:30-17:00', '09:15-17:00', '09:15-17:00', '09:15-17:00'],
+    { '2027-01-01': '', '2027-01-02': '' }),
+  softPlay('edinburgh-international-climbing-arena', 'Scrambles', 'venues/edinburgh-international-climbing-arena', weekdays('09:30-16:30', '09:00-16:30'),
+    { '2027-01-01': '', '2027-01-02': '' }),
+);
 
 /** Minutes after midnight, as [open, close) pairs. */
 export type Ranges = [number, number][];

@@ -21,7 +21,7 @@ export interface JobRow { row: string }
 export interface Provider<D = unknown> {
   name: string;          // as the Data sources page names it
   venues: string[];      // slugs: its own in venues-other.json (each has exactly one provider), or an Edinburgh Leisure venue it adds sessions to
-  activities: What[];    // the Activities its sessions are under
+  activities: What[];    // the Activities its sessions are under; none: only under All and Kids
   method: Method;
   cost: number;          // worst-case subrequests a page load spends on it (cache reads and writes, fetches); its daily row comes in the registry's one shared read
   dayCost?: number;      // the same, for each day shown, when it's fetched a day at a time

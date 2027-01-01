@@ -89,5 +89,5 @@ it('coaching: an empty class list (a break between terms) is not a problem', () 
 });
 
 it("the live check's sport list matches SPORTS", () => {
-  expect(KNOWN_SPORTS).toEqual(SPORTS.map((s) => s.group).filter((g) => g !== 'Snowsports')); // Snowsports is Midlothian's, not Course Pro's
+  expect(KNOWN_SPORTS).toEqual(SPORTS.map((s) => s.group).filter((g) => !['Snowsports', 'Pickleball'].includes(g))); // not from Course Pro
 });

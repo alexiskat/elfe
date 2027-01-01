@@ -15,7 +15,7 @@
   --color-card: #111A2E; --color-muted: #16213A; --color-muted-foreground: #94A3B8;
   --color-border: #243150; --color-control: #5B6E91; --color-ring: #93C5FD; /* control: ≥3:1 edges */
   --color-swim: #22D3EE; --color-fitness: #F472B6; --color-gym: #A78BFA; --color-golf: #A3E635; --color-team: #2DD4BF; --color-climb: #E879F9; --color-snow: #E2E8F0; --color-theatre: #DCE35B; --color-film: #818CF8; --color-restrict: #60A5FA; /* row types; clear of the spaces colours */
-  --sport-swimming: #22D3EE; --sport-diving: #38BDF8; --sport-football: #2DD4BF; --sport-tennis: #A3E635; --sport-netball: #DCE35B; --sport-basketball: #FB923C; --sport-badminton: #60A5FA; --sport-judo: #818CF8; --sport-athletics: #A78BFA; --sport-dance: #C084FC; --sport-trampoline: #E879F9; --sport-gymnastics: #F472B6; --sport-multi-activity: #94A3B8; /* lessons: one per sport, clear of the spaces colours; always shown with icon + name */
+  --sport-swimming: #22D3EE; --sport-diving: #38BDF8; --sport-football: #2DD4BF; --sport-tennis: #A3E635; --sport-netball: #DCE35B; --sport-basketball: #FB923C; --sport-badminton: #60A5FA; --sport-judo: #818CF8; --sport-athletics: #A78BFA; --sport-dance: #C084FC; --sport-trampoline: #E879F9; --sport-gymnastics: #F472B6; --sport-pickleball: #D4B483; --sport-multi-activity: #94A3B8; /* lessons: one per sport, clear of the spaces colours; always shown with icon + name */
   --font-heading: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* logo and times only */
@@ -31,7 +31,7 @@
   --color-card: #FFFFFF; --color-muted: #F1F5FD; --color-muted-foreground: #475569;
   --color-border: #D5E1F7; --color-control: #7B8CAD; --color-ring: #2563EB;
   --color-swim: #0E7490; --color-fitness: #BE185D; --color-gym: #6D28D9; --color-golf: #4D7C0F; --color-team: #0F766E; --color-climb: #A21CAF; --color-snow: #334155; --color-theatre: #6B6F0E; --color-film: #4338CA; --color-restrict: #1D4ED8; /* ≥4.5:1 on white */
-  --sport-swimming: #0E7490; --sport-diving: #0369A1; --sport-football: #0F766E; --sport-tennis: #4D7C0F; --sport-netball: #6B6F0E; --sport-basketball: #C2410C; --sport-badminton: #1D4ED8; --sport-judo: #4338CA; --sport-athletics: #6D28D9; --sport-dance: #7E22CE; --sport-trampoline: #A21CAF; --sport-gymnastics: #BE185D; --sport-multi-activity: #475569; /* ≥4.5:1 on white */
+  --sport-swimming: #0E7490; --sport-diving: #0369A1; --sport-football: #0F766E; --sport-tennis: #4D7C0F; --sport-netball: #6B6F0E; --sport-basketball: #C2410C; --sport-badminton: #1D4ED8; --sport-judo: #4338CA; --sport-athletics: #6D28D9; --sport-dance: #7E22CE; --sport-trampoline: #A21CAF; --sport-gymnastics: #BE185D; --sport-pickleball: #6F5B2E; --sport-multi-activity: #475569; /* ≥4.5:1 on white */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -248,6 +248,7 @@ a { color: var(--color-primary); }
 .card[data-kind="football"], .kind[data-sport="football"], .chip--check:has(input[name="sport"][value="football"]) { --kind: var(--sport-football); }
 .card[data-kind="tennis"], .kind[data-sport="tennis"], .chip--check:has(input[name="sport"][value="tennis"]) { --kind: var(--sport-tennis); }
 .card[data-kind="netball"], .kind[data-sport="netball"], .chip--check:has(input[name="sport"][value="netball"]) { --kind: var(--sport-netball); }
+.card[data-kind="pickleball"], .kind[data-sport="pickleball"], .chip--check:has(input[name="sport"][value="pickleball"]) { --kind: var(--sport-pickleball); }
 .card[data-kind="basketball"], .kind[data-sport="basketball"], .chip--check:has(input[name="sport"][value="basketball"]) { --kind: var(--sport-basketball); }
 .card[data-kind="badminton"], .kind[data-sport="badminton"], .chip--check:has(input[name="sport"][value="badminton"]) { --kind: var(--sport-badminton); }
 .card[data-kind="judo"], .kind[data-sport="judo"], .chip--check:has(input[name="sport"][value="judo"]) { --kind: var(--sport-judo); }

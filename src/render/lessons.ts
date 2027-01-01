@@ -25,7 +25,7 @@ const SPORT_ICON: Record<string, string> = {
   swimming: icons.personSwimming, gymnastics: icons.personArmsSpread, tennis: icons.tennisBall, diving: icons.wavesArrowDown,
   athletics: icons.personRunning, football: icons.football, trampoline: icons.chevronsUp, basketball: icons.basketball,
   'multi-activity': icons.shapes, badminton: icons.feather, dance: icons.music, judo: icons.handFist, netball: icons.volleyball,
-  snowsports: icons.snowflake,
+  pickleball: icons.paddle, snowsports: icons.snowflake,
 };
 export const sportIcon = (slug: string): Raw => raw(SPORT_ICON[slug] ?? icons.medal);
 

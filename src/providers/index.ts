@@ -3,11 +3,12 @@
 // - live spaces, cached 10 minutes and refreshed when someone looks (live.ts): the ski slope's timetable (snow.ts),
 //   Oriam's classes (oriam.ts), AquaDash at the Royal Commonwealth Pool (aquadash.ts)
 // - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
-//   Alien Rock's events (bookwhen.ts), climbing sessions at EICA Ratho (eica.ts)
+//   Alien Rock's events (bookwhen.ts), climbing sessions at EICA Ratho (eica.ts), Craiglockhart's golf simulator
+//   and pickleball courses (craiglockhart.ts)
 // - a page per show, more than the Worker may fetch: a daily GitHub job writes the row (stage.ts): theatres and cinemas
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
 // - opening hours only, hand-kept: hours.ts
-// - weekly team sessions published only as a web page, hand-kept: teams.ts
+// - weekly sessions published only as a web page, hand-kept: teams.ts, softplay.ts
 import { CHIP_CATS, NOT_IN_ALL, type What } from '../activities';
 import type { Lesson } from '../coaching';
 import type { Deps } from '../data';
@@ -16,18 +17,21 @@ import type { Slot, Venue } from '../types';
 import { venueBySlug } from '../venues';
 import { AQUADASH } from './aquadash';
 import { ALIEN } from './bookwhen';
+import { CRAIGLOCKHART, pickleballLessons } from './craiglockhart';
 import { EDEN } from './eden';
 import { EICA } from './eica';
 import { HANGAR } from './hangar';
 import { HOURS, hoursOn } from './hours';
 import { ORIAM } from './oriam';
 import type { DailyRefresh, Provider } from './provider';
+import type { RollerSession } from './roller';
 import { SNOW, SNOW_COURSES, upcomingCourses } from './snow';
+import { SOFT_PLAY } from './softplay';
 import { STAGE } from './stage';
 import { TEAM_SPORTS } from './teams';
 
 /** Every registered provider, in the order their out-of-date venues are listed. */
-export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EICA, EDEN, TEAM_SPORTS, ...STAGE];
+export const PROVIDERS: Provider[] = [SNOW, ORIAM, AQUADASH, HANGAR, ALIEN, EICA, CRAIGLOCKHART, EDEN, TEAM_SPORTS, SOFT_PLAY, ...STAGE];
 
 const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it may be out of date
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read
@@ -94,7 +98,7 @@ const inAll = (w: What) => !NOT_IN_ALL.has(CHIP_CATS[w]);
 
 /** The providers a view needs: those serving one of its Activities (none picked: any that "All" includes) at one of its venues (any, if none). */
 export const providersFor = (what: What[], venues: Venue[]): Provider[] =>
-  PROVIDERS.filter((p) => p.activities.some((a) => (what.length ? what.includes(a) : inAll(a))) && (!venues.length || venues.some((v) => p.venues.includes(v.slug))));
+  PROVIDERS.filter((p) => (what.length ? p.activities.some((a) => what.includes(a)) : !p.activities.length || p.activities.some(inAll)) && (!venues.length || venues.some((v) => p.venues.includes(v.slug))));
 
 /** Worst-case subrequests a page load spends on these providers: their own, plus one shared read if any is daily. */
 export const providersCost = (ps: Provider[]) => ps.reduce((n, p) => n + p.cost, 0) + (ps.some((p) => p.daily) ? DAILY_READ : 0);
@@ -102,11 +106,11 @@ export const providersCost = (ps: Provider[]) => ps.reduce((n, p) => n + p.cost,
 /** What they spend on top for each day shown. */
 export const providersDayCost = (ps: Provider[]) => ps.reduce((n, p) => n + (p.dayCost ?? 0), 0);
 
-/** The registered provider of a venue: its own, or the one adding sessions to an Edinburgh Leisure venue. */
-export const providerOf = (v: Venue) => PROVIDERS.find((p) => p.venues.includes(v.slug));
+/** The registered providers of a venue: its own, or those adding sessions to an Edinburgh Leisure venue. */
+export const providersOf = (v: Venue) => PROVIDERS.filter((p) => p.venues.includes(v.slug));
 
 /** The one Activity a venue is for, when "All" leaves it out: golf courses, theatres, cinemas. */
-export const onlyFor = (v: Venue): What | undefined => (v.golf ? 'golf' : providerOf(v)?.activities.every((a) => !inAll(a)) ? providerOf(v)!.activities[0] : undefined);
+export const onlyFor = (v: Venue): What | undefined => (v.golf ? 'golf' : v.provider && providersOf(v).every((p) => p.activities.every((a) => !inAll(a))) ? providersOf(v)[0]?.activities[0] : undefined);
 
 /**
  * These providers' sessions for each date, and the venues whose data may be out of date: a provider's own say,
@@ -135,8 +139,12 @@ export async function providerDays(dates: string[], deps: Deps, providers: Provi
   }));
 }
 
-/** Ski and snowboard courses for /lessons, from the daily copy. */
+/** Ski, snowboard and pickleball courses for /lessons, from the daily copies. */
 export async function otherLessons(deps: Deps): Promise<Lesson[]> {
-  const { snowCourses } = await readDaily(deps.db, [SNOW_COURSES.row]);
-  return upcomingCourses((snowCourses?.body as Lesson[] | undefined) ?? [], londonDate(deps.now()));
+  const { snowCourses, craiglockhart } = await readDaily(deps.db, [SNOW_COURSES.row, 'craiglockhart']);
+  const today = londonDate(deps.now());
+  return [
+    ...upcomingCourses((snowCourses?.body as Lesson[] | undefined) ?? [], today),
+    ...pickleballLessons((craiglockhart?.body as RollerSession[] | undefined) ?? [], today),
+  ];
 }

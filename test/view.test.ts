@@ -121,8 +121,8 @@ describe('free-plan budget (50 upstream calls per request)', () => {
   const golfIds = [3255, 3256, 3258, 3268, 3269, 3273];
   it('the 17 timetable venues as one cached day; golf courses only when golf is picked', () => {
     expect(fetchPlan(view('/'))).toMatchObject({ main: true, ids: [], providers: [{ name: 'AquaDash' }] });
-    expect(fetchPlan(view('/', 'what=all')).providers).toHaveLength(8); // every other provider
-    expect(fetchPlan(view('/', 'what=golf'))).toEqual({ main: false, golf: true, ids: [], providers: [] });
+    expect(fetchPlan(view('/', 'what=all')).providers).toHaveLength(9); // every other provider in All
+    expect(fetchPlan(view('/', 'what=golf'))).toMatchObject({ main: false, golf: true, ids: [], providers: [{ name: 'Craiglockhart golf simulator' }] });
     expect([...GOLF_IDS].sort()).toEqual(golfIds);
     expect(fetchPlan(view('/')).golf).toBe(false);
     expect(fetchPlan(view('/', 'what=swim,golf'))).toMatchObject({ main: true, golf: true });
