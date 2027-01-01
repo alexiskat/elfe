@@ -66,12 +66,12 @@ export function llmsTxt(): string {
 
 ### URLs
 
-Path views (indexed): \`/today\`, \`/tomorrow\`, \`/weekend\`, and \`/{today|tomorrow|weekend}/{swim|fitness|gym|golf|theatre|film|kids}\`, e.g. ${SITE}/weekend/kids. \`/\` is swimming today.
+Path views (indexed): \`/today\`, \`/tomorrow\`, \`/weekend\`, and \`/{today|tomorrow|weekend}/{swim|fitness|gym|golf|theatre|film|event|exhibition|kids}\`, e.g. ${SITE}/weekend/kids. \`/\` is swimming today.
 
 Any mix of filters works as query parameters on \`/\` (comma-separated lists):
 
 - \`days=\`: weekday keys \`mon,tue,wed,thu,fri,sat,sun\` within the next 7 days (default today)
-- \`what=\`: \`swim,fitness,gym,golf,theatre,film\`, or \`all\` (default swim; golf, theatre and film are only shown when asked for)
+- \`what=\`: \`swim,fitness,gym,golf,theatre,film,event,exhibition\`, or \`all\` (default swim; golf, theatre, film, events and exhibitions are only shown when asked for)
 - \`who=kids\`: only kids' and family sessions
 - \`from=\`, \`to=\`: hour of day, 0-23 (\`to\` is exclusive)
 - \`venue=\`: venue slugs from the list below

@@ -95,6 +95,11 @@ describe('nearest (Near me)', () => {
   it('skips the pools when only theatre is ticked', () => {
     expect(nearest(rows, ['theatre'])).toBe(rows[3]);
   });
+  it('finds a museum for either of its activities', () => {
+    const museum = { d: 2, only: 'event,exhibition' };
+    expect(nearest([{ d: 1 }, museum], ['exhibition'])).toBe(museum);
+    expect(nearest([museum, { d: 3 }], ['swim'])).toEqual({ d: 3 });
+  });
   it('falls back to the closest when nothing else fits', () => {
     expect(nearest([{ d: 2, only: 'golf' }], ['swim'])).toEqual({ d: 2, only: 'golf' });
   });

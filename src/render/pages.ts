@@ -10,9 +10,9 @@ import type { DayData, Venue } from '../types';
 import { websiteJsonLd } from '../seo';
 import { layout, SITE } from './layout';
 import { daySection, EVENING, freshness, NOON, quickFilter, staleBanner } from './list';
-import { openRow } from './open';
+import { exhibitionRow, onThatDay, openRow } from './open';
 import { TEAMS } from '../providers/teams';
-import { onlyFor } from '../providers';
+import { activitiesAt, onlyFor } from '../providers';
 
 const PRESETS = { morning: [null, NOON], afternoon: [NOON, EVENING], evening: [EVENING, null] } as const; // also the rows' time-of-day dividers
 const pad = (h: number) => String(h).padStart(2, '0') + ':00';
@@ -133,7 +133,7 @@ ${filterBar({ spaces: v.spaces, noun: 'sessions', dropdowns: [timeDropdown(v), h
   <div class="dropdown__panel">
     <button type="button" class="chip" data-near-me hidden>${raw(icons.locate)}Near me</button>
     ${venueFind()}
-    <div class="venue-options">${byArea(venues, (x) => x.slug).map(([area, xs]) => html`<p class="venue-area">${area}</p>${xs.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${onlyFor(x) ? html` data-only="${onlyFor(x)!}"` : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}`)}</div>
+    <div class="venue-options">${byArea(venues, (x) => x.slug).map(([area, xs]) => html`<p class="venue-area">${area}</p>${xs.map((x) => html`<label><input type="checkbox" name="venue" value="${x.slug}" data-lat="${x.lat}" data-lng="${x.lng}"${onlyFor(x) ? html` data-only="${activitiesAt(x).join()}"` : ''}${on(v.venues.some((y) => y.postId === x.postId))}><span>${x.name}</span></label>`)}`)}</div>
   </div>
 </details>`] })}
 </form>`;
@@ -166,7 +166,7 @@ function emptyState(v: View, now: Date): Raw {
 export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw {
   const { view: v, now } = p;
   const q = viewQuery(v, now);
-  const shown = p.days.map((d) => ({ date: d.date, slots: selectSlots(d.slots, { now }).filter((s) => matchSlot(s, v)), open: openRow(d.date, v, now) }));
+  const shown = p.days.map((d) => ({ date: d.date, slots: selectSlots(d.slots, { now }).filter((s) => matchSlot(s, v)), open: onThatDay(openRow(d.date, v, now), exhibitionRow(d.exhibitions, v)) }));
   const pending = v.days.slice(p.days.length);
   const total = shown.reduce((n, d) => n + d.slots.length, 0);
   const many = v.days.length > 1;
@@ -176,7 +176,7 @@ export function resultsArea(p: { view: View; days: DayData[]; now: Date }): Raw 
   return html`<div id="results-area">
 <div class="results-head">
   <h1 class="page-title">${heading(v, now)}</h1>
-  <div class="summary-row"><p class="summary"><span>${dates}</span> · <span data-count>${pending.length ? '…' : total}</span> ${total === 1 && !pending.length ? 'session' : 'sessions'} · ${tags(v)}</p>${q ? html`<a class="link-details" href="/" data-clear>Clear filters</a>` : ''}</div>
+  <div class="summary-row"><p class="summary"><span>${dates}</span> · ${v.what.join() === 'exhibition' ? '' /* never sessions */ : html`<span data-count>${pending.length ? '…' : total}</span> ${total === 1 && !pending.length ? 'session' : 'sessions'} · `}${tags(v)}</p>${q ? html`<a class="link-details" href="/" data-clear>Clear filters</a>` : ''}</div>
   ${v.what.includes('swim') || v.kids ? html`<a class="lessons-link" href="/lessons">Looking for swimming lessons? →</a>` : ''}
 </div>
 ${down ? '' : staleBanner(p.days)}
@@ -191,10 +191,10 @@ ${down ? downState(v) : !total && !pending.length && !shown.some((d) => d.open) 
 </div>`;
 }
 
-/** schema.org place for a venue page: golf courses, theatres and cinemas as what they are, the rest as SportsActivityLocation. */
+/** schema.org place for a venue page: golf courses, theatres, cinemas and museums as what they are, the rest as SportsActivityLocation. */
 export const venueJsonLd = (x: Venue): object => ({
   '@context': 'https://schema.org',
-  '@type': ({ golf: 'GolfCourse', theatre: 'PerformingArtsTheater', film: 'MovieTheater' } as Partial<Record<What, string>>)[onlyFor(x) ?? 'swim'] ?? 'SportsActivityLocation',
+  '@type': ({ golf: 'GolfCourse', theatre: 'PerformingArtsTheater', film: 'MovieTheater', event: 'Museum' } as Partial<Record<What, string>>)[onlyFor(x) ?? 'swim'] ?? 'SportsActivityLocation',
   name: x.name,
   url: `${SITE}/venues/${x.slug}`,
   sameAs: x.url,
@@ -211,7 +211,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1)
 const COUNTED: Record<What, [string, string]> = {
   swim: ['swim', 'swims'], gym: ['gym session', 'gym sessions'], fitness: ['fitness class', 'fitness classes'], team: ['team session', 'team sessions'],
   climb: ['climbing session', 'climbing sessions'], snow: ['snowsports session', 'snowsports sessions'], golf: ['tee time', 'tee times'],
-  theatre: ['performance', 'performances'], film: ['film showing', 'film showings'],
+  theatre: ['performance', 'performances'], film: ['film showing', 'film showings'], event: ['event', 'events'], exhibition: ['exhibition', 'exhibitions'],
 };
 
 /** "Mon–Fri 10:00–22:00, Sat–Sun 10:00–19:00": a usual week (index 0 = Sunday), equal neighbouring days joined. */
@@ -316,7 +316,7 @@ const venueGroup = (title: string, list: Venue[]): Raw => html`<section class="v
 
 export function venuesIndexPage(): string {
   return layout({
-    title: 'Edinburgh venues: pools, gyms, sports centres, climbing walls, the ski slope, golf courses, theatres and cinemas | elfe',
+    title: 'Edinburgh venues: pools, gyms, sports centres, climbing walls, the ski slope, golf courses, theatres, cinemas and museums | elfe',
     description: `All ${venues.length} venues with addresses, and what's on at each this week.`,
     path: '/venues',
     jsonLd: [],
@@ -324,7 +324,7 @@ export function venuesIndexPage(): string {
 <p class="lede">${venues.length} places to get wet, sweaty or lost in a bunker. Pick one to see its week.</p>
 ${venueGroup('Pools, gyms and sports centres', venues.filter((x) => !x.golf && (!x.provider || x.provider === 'Edinburgh Leisure')))}
 ${venueGroup('Climbing, skiing and other sports', venues.filter((x) => x.provider && x.provider !== 'Edinburgh Leisure' && !onlyFor(x)))}
-${venueGroup('Theatres and cinemas', venues.filter((x) => x.provider && onlyFor(x)))}
+${venueGroup('Theatres, cinemas and museums', venues.filter((x) => x.provider && onlyFor(x)))}
 ${venueGroup('Golf courses', venues.filter((x) => x.golf))}`,
   });
 }
@@ -350,7 +350,7 @@ export function aboutPage(): string {
 <li>Page views come from Cloudflare Web Analytics and Simple Analytics, which use no cookies and don't track individuals.</li>
 </ul>
 <h2>Who runs it</h2>
-<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, Oriam, The Climbing Hangar, Alien Rock, Eden Rock or the clubs, theatres and cinemas it lists.</p>
+<p>Someone who likes their pools and wanted the times quicker. elfe is independent and not connected to Edinburgh Leisure, Midlothian Council, Oriam, The Climbing Hangar, Alien Rock, Eden Rock or the clubs, theatres, cinemas and museums it lists.</p>
 <p><a class="chip" href="/">See what's on today →</a></p>
 </article>`,
   });
@@ -394,6 +394,7 @@ ${source('EICA Ratho climbing sessions', "Edinburgh Leisure's online booking pag
 ${source('Craiglockhart golf simulator and pickleball courses', "Edinburgh Leisure's online booking pages for Craiglockhart Leisure & Tennis Centre. Simulator hours already booked that morning are left out. Spaces may have changed since, so check when you book.", 'Up to a day old.')}
 ${source('Theatre performances', "The websites or ticket pages of Capital Theatres (the Festival, King's and Studio), Traverse Theatre, Royal Lyceum Theatre, Church Hill Theatre and Bedlam Theatre: times, and prices, running times and age guides where they give them. “Sold out” and “Few left” are as their page said that morning; where it didn't say, it's “Check with venue”.", 'Up to a day old. Returns do come up, so check their page.')}
 ${source('Films at the Filmhouse, Dominion Cinema and Scotsman Picturehouse', "Each cinema's own website: showings, age ratings, running times and which are sold out. End times include adverts and trailers.", 'Up to a day old. Cinemas often publish only a few days ahead.')}
+${source('Museum events and exhibitions', "National Museums Scotland's own website: the National Museum of Scotland, the National War Museum and the Collection Centre. Events that list no dates, or are for members only, are left out.", 'Up to a day old.')}
 </ul>
 <p>If one of these hasn't updated for two days, its sessions say they may be out of date.</p>
 

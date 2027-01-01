@@ -26,6 +26,10 @@ _Avoid_: Slot, class, event, screening
 When a venue is open for visitors to turn up without booking a session; never shown as a session.
 _Avoid_: Open session, drop-in times
 
+**Exhibition**:
+Something at a museum that stays open for weeks and people walk in to; listed as on now, never as a session.
+_Avoid_: Show, event
+
 **Course**:
 A series of sessions booked as one, usually for a term, shown with lessons rather than in the timetable.
 _Avoid_: Programme, term booking

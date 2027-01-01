@@ -3,7 +3,7 @@
 import { CHIP_CATS, isChip, NOT_IN_ALL, WHATS, type What } from './activities';
 import { elCost, type ElPlan } from './data';
 import { londonMinutes, weekDays, windowDates } from './time';
-import { providersCost, providersDayCost, providersFor, onlyFor } from './providers';
+import { providersCost, providersDayCost, providersFor, activitiesAt } from './providers';
 import type { Provider } from './providers/provider';
 import { venueBySlug, venues } from './venues';
 import type { Slot, Venue, WindowName } from './types';
@@ -11,7 +11,7 @@ import type { Slot, Venue, WindowName } from './types';
 export { WHATS, type What };
 export interface View {
   days: string[];      // YYYY-MM-DD, in date order, within the next 7 days
-  what: What[];        // empty = every activity except those left out of All (golf, theatre, film)
+  what: What[];        // empty = every activity except those left out of All (golf, theatre, film, events, exhibitions)
   kids: boolean;       // only sessions for kids (AND with what)
   from: number | null; // hour, inclusive
   to: number | null;   // hour, exclusive
@@ -32,12 +32,11 @@ export function parseView(pathname: string, q: URLSearchParams, now: Date): View
   const week = weekDays(now);
   let chip: string | undefined;
   if (parts[0] === 'venues') {
-    // /venues/{slug}[/{chip}]: that venue, the whole week (golf courses, theatres and cinemas: their one Activity)
+    // /venues/{slug}[/{chip}]: that venue, the whole week (golf courses, theatres, cinemas, museums: their own Activities)
     const venue = venueBySlug(parts[1] ?? '');
     if (!venue || parts.length > 3) return null;
     v.days = week.map((d) => d.date);
-    const only = onlyFor(venue);
-    v.what = only ? [only] : [];
+    v.what = activitiesAt(venue);
     v.venues = [venue];
     chip = parts[2];
   } else if (parts.length) {
@@ -121,7 +120,7 @@ export function fetchPlan(v: View): FetchPlan {
   const golf = v.what.includes('golf');
   const el = !v.what.length || v.what.some((w) => EL.includes(w));
   const wanted = (x: Venue) => !x.provider && (x.golf ? golf : el);
-  const providers = providersFor(v.what, v.venues);
+  const providers = providersFor(v.what, v.venues, v.kids);
   if (v.venues.length && v.venues.length <= FEW) return { main: false, ids: v.venues.filter(wanted).map((x) => x.postId), providers };
   const picked = v.venues.length ? v.venues : venues;
   return { main: el && picked.some((x) => !x.golf && !x.provider), golf: golf && picked.some((x) => x.golf), ids: [], providers };

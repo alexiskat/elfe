@@ -185,6 +185,7 @@ export async function buildDays(dates: string[], deps: Deps, plan: ElPlan & { pr
       fetchedAt: (el.length ? el : parts).map((p) => p.fetchedAt).filter(Boolean).sort()[0] ?? '',
       slots: parts.flatMap((p) => p.slots).sort(byStart),
       staleVenues: parts.flatMap((p) => p.staleVenues),
+      exhibitions: o?.exhibitions,
       staleProviders: o?.staleProviders,
     };
   }));

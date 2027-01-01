@@ -1,4 +1,4 @@
-# Daily: this week's theatre performances and film showings into the live D1 database (src/providers/stage.ts).
+# Daily: this week's theatre performances, film showings and museum events into the live D1 database (src/providers/stage.ts).
 # A site that fails keeps its last good row: the others are still stored, then the run fails (notify.yml posts it).
 name: stage
 on:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - name: Read the theatres' and cinemas' sites
+      - name: Read the theatres', cinemas' and museums' sites
         run: node scripts/stage.ts stage.sql
       - name: Store what was read
         if: ${{ !cancelled() && hashFiles('stage.sql') != '' }}

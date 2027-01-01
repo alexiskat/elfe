@@ -12,7 +12,8 @@ export interface Showing {
   id: string;     // their booking id
   start: string;  // "YYYY-MM-DD HH:MM", London
   mins?: number;  // start to finish (a cinema's includes the adverts); none = they don't say
-  book: string;
+  book?: string;  // none: nothing to book online, see the details page
+  dropIn?: true;
   price?: string; // "£15", "£15–£40"
   room?: string;
   badge?: 'Sold out' | 'Few left';
@@ -42,10 +43,10 @@ export function stageSlots(shows: Show[], dates: string[], provider: string, wha
         start, end: t.mins ? new Date(Date.parse(start) + t.mins * 60_000).toISOString() : '',
         spaces: t.badge === 'Sold out' ? 0 : null, capacity: null,
         cats: s.kids ? [CHIP_CATS[what], CHIP_CATS.kids] : [CHIP_CATS[what]],
-        book: t.book, details: s.details, provider,
+        ...(t.book ? { book: t.book } : {}), details: s.details, provider,
         sub: [t.price ?? s.genre, s.length && duration(s.length)].filter(Boolean).join(' · ') || undefined,
         ...(s.age ? { age: s.age } : {}),
-        ...(t.badge ? { badge: t.badge } : { ask: true as const }), cal: true,
+        ...(t.badge ? { badge: t.badge } : t.dropIn ? {} : { ask: true as const }), cal: true,
       };
     });
   });

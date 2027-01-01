@@ -238,5 +238,41 @@
   "lng": -3.1183,
   "url": "https://www.edinburghleisure.co.uk/venues/tumbles-at-portobello/",
   "provider": "Edinburgh Leisure"
+ },
+ {
+  "postId": 900022,
+  "code": "NMS",
+  "name": "National Museum of Scotland",
+  "slug": "national-museum-of-scotland",
+  "address": "Chambers Street",
+  "postcode": "EH1 1JF",
+  "lat": 55.94717,
+  "lng": -3.189735,
+  "url": "https://www.nms.ac.uk/national-museum-of-scotland",
+  "provider": "National Museums Scotland"
+ },
+ {
+  "postId": 900023,
+  "code": "NWM",
+  "name": "National War Museum",
+  "slug": "national-war-museum",
+  "address": "Edinburgh Castle, Castlehill",
+  "postcode": "EH1 2NG",
+  "lat": 55.948961,
+  "lng": -3.201479,
+  "url": "https://www.nms.ac.uk/national-war-museum",
+  "provider": "National Museums Scotland"
+ },
+ {
+  "postId": 900024,
+  "code": "NCC",
+  "name": "National Museums Collection Centre",
+  "slug": "national-museums-collection-centre",
+  "address": "242 West Granton Road",
+  "postcode": "EH5 1JA",
+  "lat": 55.977944,
+  "lng": -3.237105,
+  "url": "https://www.nms.ac.uk/national-museums-collection-centre",
+  "provider": "National Museums Scotland"
  }
 ]

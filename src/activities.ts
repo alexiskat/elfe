@@ -16,6 +16,8 @@ export const ACTIVITIES = [
   // nor these: a night out, not something to go and do, and film times would swamp the rest
   { id: 'theatre', category: 'theatre', label: 'Theatre', noun: 'Theatre', icon: icons.drama, notInAll: true },
   { id: 'film', category: 'film', label: 'Film', noun: 'Films', icon: icons.clapperboard, notInAll: true },
+  { id: 'event', category: 'events', label: 'Events', noun: 'Events', icon: icons.ticket, notInAll: true },
+  { id: 'exhibition', category: 'exhibitions', label: 'Exhibitions', noun: 'Exhibitions', icon: icons.landmark, notInAll: true },
 ] as const;
 
 export type What = (typeof ACTIVITIES)[number]['id'];

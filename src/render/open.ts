@@ -2,6 +2,7 @@
 // one line each above a day's sessions. Hours are never cards (GLOSSARY.md: Opening hours).
 import { html, raw, type Raw } from '../html';
 import { icons } from '../icons';
+import type { Exhibition } from '../providers/museums';
 import { HOURS, hoursOn, openDuring, type Ranges } from '../providers/hours';
 import { formatDay, londonDate, londonMinutes } from '../time';
 import { venueBySlug } from '../venues';
@@ -44,3 +45,25 @@ export function openRow(date: string, v: View, now: Date): Raw | '' {
 <p class="open__note">Hours checked ${formatDay(checked).replace(/^\w+ /, '')}. Check the venue's site for holiday times.</p>
 </section>`;
 }
+
+/** "On now": the exhibitions open that day, when Exhibitions is ticked. */
+export function exhibitionRow(all: Exhibition[] | undefined, v: View): Raw | '' {
+  const list = v.what.includes('exhibition') && !v.kids ? (all ?? []).filter((e) => !v.venues.length || v.venues.some((x) => x.slug === e.venue)) : [];
+  if (!list.length) return '';
+  return html`<section class="open" aria-label="Exhibitions on now">
+<h3 class="open__title">On now</h3>
+<ul class="open__list">${[...list].sort((a, b) => a.until.localeCompare(b.until)).map((e) => {
+    const venue = venueBySlug(e.venue);
+    return venue ? html`<li class="open__item">
+  <span class="open__venue">${e.title} <span class="open__what"><a href="/venues/${venue.slug}">${venue.name}</a>${e.price ? ` · ${e.price}` : ''}</span></span>
+  <span class="open__hours">until ${formatDay(e.until).replace(/^\w+ /, '')} ${e.until.slice(0, 4)}</span>
+  ${e.book ? html`<a class="open__site" href="${e.book}" target="_blank" rel="noopener" aria-label="Book: ${e.title}">Book${raw(icons.external)}</a>` : ''}
+  <a class="open__site" href="${e.details}" target="_blank" rel="noopener" aria-label="Details: ${e.title}">Details${raw(icons.external)}</a>
+</li>` : '';
+  })}</ul>
+<p class="open__note">Open during the museum's hours: check its site, as holidays differ.</p>
+</section>`;
+}
+
+/** Both boxes, or '' so an empty day still counts as empty. */
+export const onThatDay = (...rows: (Raw | '')[]): Raw | '' => { const some = rows.filter(Boolean); return some.length ? html`${some}` : ''; };

@@ -1,9 +1,10 @@
-// Daily: this week's theatre performances and film showings, one D1 `daily` row per provider (src/providers/stage.ts).
+// Daily: this week's theatre performances, film showings and museum events, one D1 `daily` row per provider (src/providers/stage.ts).
 // Run: node scripts/stage.ts stage.sql   (CI: .github/workflows/stage.yml, which then loads the file into D1)
 // Requests are 3 s apart per site (~7 min in all). A site that fails gets no row, so its last good copy stays.
 // Reads only pages their robots.txt allows: never the cinemas' /graphql or /checkout, nor Spektrix,
 // which disallows everything.
 // Facts only: no descriptions, images or names of cast and staff.
+import type { Exhibition, Museums } from '../src/providers/museums';
 import type { Show, Showing } from '../src/providers/stage';
 
 const UA = { 'user-agent': 'elfe.cc stage and screen listings (timetable viewer)' };
@@ -205,6 +206,45 @@ export function isoWeek(date: string): string {
 }
 const daysFrom = (from: string, to: string) => Array.from({ length: Math.max(0, (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1) }, (_, i) => new Date(Date.parse(from) + i * 86_400_000).toISOString().slice(0, 10));
 
+// ---- National Museums Scotland: each event page lists its dates as schema.org data; the page header has the museum, the
+// hours and the price. (Its listing page needs its search service's key: not used.)
+const NMS = 'https://www.nms.ac.uk';
+const MUSEUM: Record<string, string> = { 'National Museum of Scotland': 'national-museum-of-scotland', 'National War Museum': 'national-war-museum', 'National Museums Collection Centre': 'national-museums-collection-centre' };
+const nmsHead = (html: string, part: string) => text(html.match(new RegExp(`c-page-header__${part}[\\s"][^>]*>([\\s\\S]*?)</(?:p|h1)>`))?.[1] ?? '');
+function nmsPage(html: string, url: string) {
+  const title = nmsHead(html, 'title'), cost = nmsHead(html, 'pricing');
+  if (!title) throw new Error(`${url}: no title, did the page change?`);
+  const gbp = prices(cost.replace(/\(.*\)/, '')); // not the members' price in brackets
+  const price = /^free\b/i.test(cost) ? 'Free' : gbp && (/from £/i.test(cost) ? `From ${gbp}` : gbp);
+  const book = [...html.matchAll(/href="(https:\/\/my\.nms\.ac\.uk\/events\/[^"]+)"/g)].map((m) => text(m[1]))[0];
+  return { title, venue: MUSEUM[nmsHead(html, 'location')], when: nmsHead(html, 'datetime'), cost, details: url, ...(price ? { price } : {}), ...(book ? { book } : {}) };
+}
+/** An event page → its sessions in range; null if none, if it's at a museum too far out, or for members only. */
+export function parseNmsEvent(html: string, url: string, range: Range): Show | null {
+  const { title, venue, when, cost, details, price, book } = nmsPage(html, url);
+  const events = [...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)].flatMap((m) => { try { return nodes(JSON.parse(m[1].replace(/[\u0000-\u001f]/g, ' '))); /* their descriptions have raw line breaks */ } catch { return []; } }).filter((n) => n['@type'] === 'Event');
+  const about = text(text(String(events[0]?.description ?? ''))); // read for who it's for, never stored
+  if (!venue || /^member\b|members?['’]? only/i.test(title) || /\bper member\b/i.test(cost)) return null;
+  const hours = [...when.matchAll(/(\d\d:\d\d)\s*[-–]\s*(\d\d:\d\d)/g)].map((m) => [m[1], m[2]]);
+  const at = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
+  const times = events.flatMap((n): Showing[] => {
+    const start = Date.parse(n.startDate);
+    if (Number.isNaN(start)) return [];
+    const local = london.format(start), end = hours.find(([a]) => a === local.slice(11))?.[1], mins = end ? at(end) - at(local.slice(11)) : 0;
+    if (!inRange(local, range)) return [];
+    return [{ id: `${url.split('/').pop()}-${local.replace(/\D/g, '')}`, start: local, ...(mins > 0 ? { mins } : {}), ...(book ? { book } : {}), ...(/drop[- ]in/i.test(cost) ? { dropIn: true as const } : {}), ...(price ? { price } : {}) }];
+  });
+  return times.length ? { title, venue, details, ...(/\b(children|famil(y|ies)|little ones?|grown-ups|toddlers|babies)\b/i.test(about) ? { kids: true as const } : {}), times } : null;
+}
+/** An exhibition page → null when it's not on in range, or its dates can't be read. */
+export function parseNmsExhibition(html: string, url: string, range: Range): Exhibition | null {
+  const { title, venue, when, details, price, book } = nmsPage(html, url);
+  const ds = [...when.matchAll(/(\d{1,2})\s+([a-z]{3})[a-z]*(?:\s+(\d{4}))?/gi)], year = ds.at(-1)?.[3];
+  if (!venue || ds.length !== 2 || !year) return null;
+  const [from, until] = ds.map((m) => `${m[3] ?? year}-${String(MONTHS.indexOf(m[2].toLowerCase()) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`);
+  return from <= range[1] && until >= range[0] ? { title, venue, from, until, details, ...(price ? { price } : {}), ...(book ? { book } : {}) } : null;
+}
+
 type Get = (url: string) => Promise<string | null>; // null: 404, the page is gone
 const must = async (get: Get, url: string) => { const s = await get(url); if (s === null) throw new Error(`${url}: not found, did it move?`); return s; };
 
@@ -216,7 +256,7 @@ const films = (origin: string, venue: string) => async (get: Get, range: Range):
   return out;
 };
 
-export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[]>> = {
+export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[] | Museums>> = {
   filmhouse: films('https://www.filmhouse.org.uk', 'filmhouse'),
   dominion: films('https://www.dominioncinema.co.uk', 'dominion-cinema'),
   scotsman: films('https://www.scotsmanpicturehouse.co.uk', 'scotsman-picturehouse'),
@@ -262,10 +302,19 @@ export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[]>> 
     }
     return out;
   },
+  nms: async (get, range) => {
+    const urls = [...(await must(get, `${NMS}/sitemap.xml`)).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    const events = urls.filter((u) => u.startsWith(`${NMS}/events/`)), shows = urls.filter((u) => u.startsWith(`${NMS}/exhibitions/`));
+    const out: Museums = { events: [], exhibitions: [] }; // no events some weeks, but there's always an exhibition
+    for (const u of events) { const page = await get(u), e = page && parseNmsEvent(page, u, range); if (e) out.events.push(e); }
+    for (const u of shows) { const page = await get(u), e = page && parseNmsExhibition(page, u, range); if (e) out.exhibitions.push(e); }
+    if (!events.length || !out.exhibitions.length) throw new Error(`National Museums: ${events.length} event pages and ${out.exhibitions.length} exhibitions on, did the site change?`);
+    return out;
+  },
 };
 
 /** The statement that stores a provider's row, as the Worker's own cron does (src/providers/index.ts). */
-export function rowSql(row: string, shows: Show[], at: Date): string {
+export function rowSql(row: string, shows: Show[] | Museums, at: Date): string {
   const q = (s: string) => `'${s.replace(/'/g, "''")}'`; // SQLite's only escape inside a string
   const sql = `INSERT INTO daily (name, fetched_at, body) VALUES (${q(row)}, ${q(at.toISOString())}, ${q(JSON.stringify(shows))}) ON CONFLICT (name) DO UPDATE SET fetched_at = excluded.fetched_at, body = excluded.body;`;
   if (new TextEncoder().encode(sql).length > 100_000) throw new Error(`${row}: over D1's 100 KB per statement`);
@@ -293,7 +342,8 @@ if ((import.meta as { main?: boolean }).main) {
   const sql = await Promise.all(Object.entries(SITES).map(async ([row, read]) => {
     try {
       const shows = await read(get, range);
-      console.log(`ok   ${row}: ${shows.length} shows, ${shows.reduce((n, s) => n + s.times.length, 0)} times, ${range.join(' to ')}`);
+      const list = Array.isArray(shows) ? shows : shows.events;
+      console.log(`ok   ${row}: ${list.length} shows, ${list.reduce((n, s) => n + s.times.length, 0)} times, ${Array.isArray(shows) ? '' : `${shows.exhibitions.length} exhibitions, `}${range.join(' to ')}`);
       return rowSql(row, shows, now);
     } catch (e) {
       console.log(`FAIL ${row}: ${(e as Error).message}`);

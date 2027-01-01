@@ -285,7 +285,7 @@ if (form) {
     syncSaved();
     const said = $('[data-announce]'); // outside #results-area, so screen readers hear each filter change
     const n = $('#results-area [data-count]')?.textContent;
-    if (said) said.textContent = `${$('#results-area h1').textContent}. ${n && n !== '…' ? `${n} ${form.dataset.noun ?? 'sessions'}.` : 'Loading.'}`;
+    if (said) said.textContent = `${$('#results-area h1').textContent}. ${n === '…' ? 'Loading.' : n ? `${n} ${form.dataset.noun ?? 'sessions'}.` : ''}`;
     fillPending(t);
   }
 
