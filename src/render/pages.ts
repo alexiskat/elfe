@@ -126,7 +126,6 @@ ${weekDays(now).map((d, i) => html`<label class="chip chip--check"><input type="
 <fieldset class="pills"><legend class="visually-hidden">Activity</legend>
 ${WHATS.map((w) => html`<label class="chip chip--check"><input type="checkbox" name="what" value="${w}"${on(v.what.includes(w))}><span>${CHIP_ICON[w]}${CHIP_LABEL[w]}</span></label>`)}
 <label class="chip chip--check"><input type="checkbox" name="who" value="kids"${on(v.kids)}><span>${CHIP_ICON.kids}Kids</span></label>
-<a class="chip" href="${href({ ...v, what: [], kids: false }, now)}" data-all${current(!v.what.length && !v.kids)}>All</a>
 </fieldset>
 ${filterBar({ spaces: v.spaces, noun: 'sessions', dropdowns: [timeDropdown(v), html`<details class="dropdown">
   <summary class="chip">${raw(icons.pin)}<span data-venue-label>${venueLabel(v)}</span>${raw(icons.chevron)}</summary>

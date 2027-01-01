@@ -244,8 +244,6 @@ if (form) {
     if (!days.some((i) => i.checked)) (days.find((i) => i.hasAttribute('data-today')) ?? days[0]).checked = true;
     $('[data-weekend-link]', form)?.toggleAttribute('aria-current', days.every((i) => i.checked === i.hasAttribute('data-weekend')));
     $('[data-every-day]', form)?.toggleAttribute('aria-current', days.every((i) => i.checked));
-    const all = !boxes('what').some((i) => i.checked) && !boxes('who').some((i) => i.checked);
-    $('[data-all]', form)?.toggleAttribute('aria-current', all);
     const sports = boxes('sport');
     if (!sports.length) return;
     if (!sports.some((i) => i.checked)) (changed?.name === 'sport' ? changed : sports[0]).checked = true;
@@ -309,11 +307,6 @@ if (form) {
     } else if (t.closest('[data-every-day]')) {
       e.preventDefault();
       for (const i of boxes('days')) i.checked = true;
-      schedule();
-    } else if (t.closest('[data-all]')) {
-      e.preventDefault();
-      hit('filter', 'all');
-      for (const i of [...boxes('what'), ...boxes('who')]) i.checked = false;
       schedule();
     } else if (t.closest('[data-preset]')) {
       const preset = t.closest('[data-preset]').dataset.preset;
