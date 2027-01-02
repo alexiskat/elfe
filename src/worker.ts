@@ -15,7 +15,7 @@ import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { MAIN_VENUES, venueById, venueBySlug } from './venues';
 import { fetchPlan, matchSlot, parseView, serverDayCount, WHATS, type View } from './view';
-import type { Env } from './types';
+import type { DailyRun, Env } from './types';
 
 /** What one request (or cron run) works with. Its background work is tracked, so the alerts can go last. */
 export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: (country?: unknown) => Promise<void> } => {
@@ -99,7 +99,7 @@ export default {
   // Locally: wrangler dev --test-scheduled, then /__scheduled?cron=0+5+*+*+* and ?cron=30+5+*+*+*.
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const deps = makeDeps(env, ctx);
-    ctx.waitUntil(refreshDaily(deps, CRON_SOURCES[event.cron]).then(async (r) => {
+    ctx.waitUntil(runDaily(event.cron, env, deps).then(async (r) => {
       console.log('elfe: daily refresh', event.cron, JSON.stringify(r));
       const failed = Object.keys(r).filter((k) => r[k] === 'failed');
       if (failed.length) await slack(env.SLACK_WEBHOOK_URL, `:warning: elfe daily refresh failed: ${failed.join(', ')} (cron \`${event.cron}\`). The site keeps the last good copy; it shows "may be out of date" after 48 h.`);
@@ -124,6 +124,23 @@ export default {
     return out;
   },
 };
+
+/** The daily refresh, near London through elfe-daily (src/daily.ts); from wherever this cron runs if that can't be reached (or isn't running, locally). */
+async function runDaily(cron: string, env: Env, deps: Deps): Promise<DailyRun['result']> {
+  try {
+    const res = await env.DAILY?.fetch(`https://elfe-daily/?cron=${encodeURIComponent(cron)}`);
+    if (res?.ok) {
+      const { result, blocked } = await res.json<DailyRun>();
+      for (const host of blocked) deps.blocked?.add(host);
+      console.log('elfe: daily refresh ran at', res.headers.get('cf-placement'));
+      return result;
+    }
+    if (res) console.warn(`elfe: elfe-daily answered ${res.status}; refreshing from here`);
+  } catch (e) {
+    console.warn('elfe: elfe-daily failed; refreshing from here', e);
+  }
+  return refreshDaily(deps, CRON_SOURCES[cron]);
+}
 
 async function route(req: Request, env: Env, ctx: ExecutionContext, deps: Deps): Promise<Response> {
     const url = new URL(req.url);

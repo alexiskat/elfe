@@ -719,6 +719,48 @@ describe('the cron, through the Worker', () => {
     expect(posts[0]).toContain('failed: hangar, alien');
   });
 
+  it('runs near London through elfe-daily, and from here when that fails', async () => {
+    const { default: worker } = await import('../src/worker');
+    vi.stubGlobal('caches', { default: memCache() });
+    const posts: string[] = [], asked: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL, init?: RequestInit) => {
+      if (String(u).startsWith('https://hooks.slack.test/')) posts.push(JSON.parse(String(init!.body)).text); else asked.push(String(u));
+      return new Response('down', { status: 503 });
+    }));
+    const run = async (DAILY: { fetch(u: string): Promise<Response> }) => {
+      const waits: Promise<unknown>[] = [];
+      const ctx = { waitUntil: (p: Promise<unknown>) => waits.push(p), passThroughOnException() {} } as unknown as ExecutionContext;
+      await worker.scheduled!({ cron: '45 5 * * *' } as ScheduledController, { DB: fakeDb().db, DAILY, SLACK_WEBHOOK_URL: 'https://hooks.slack.test/x' } as never, ctx);
+      await Promise.all(waits);
+    };
+    const { default: daily } = await import('../src/daily');
+    const urls: string[] = [];
+    await run({ fetch: async (u) => { urls.push(u); return Response.json({ result: { eica: 'ok' }, blocked: [] }); } });
+    expect(urls).toEqual(['https://elfe-daily/?cron=45%205%20*%20*%20*']);
+    expect([asked, posts]).toEqual([[], []]); // nothing fetched from here, nothing failed
+
+    await run({ fetch: (u) => daily.fetch(new Request(u), { DB: fakeDb().db } as never) }); // the real one, with Roller down
+    expect(posts.splice(0)).toEqual([expect.stringContaining('failed: eica (')]); // its cron's row only
+    expect(asked.splice(0).every((u) => u.startsWith('https://api.roller.app/'))).toBe(true);
+
+    for (const broken of [async () => new Response('no', { status: 503 }), async () => { throw new Error('gone'); }]) {
+      await run({ fetch: broken });
+      expect(asked.splice(0).length).toBeGreaterThan(0);
+      expect(posts.splice(0)).toHaveLength(1);
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it('gives elfe-daily the same database as elfe, and no public address', () => {
+    const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
+    const [site, daily] = ['wrangler.jsonc', 'wrangler.daily.jsonc'].map((f) => fs.readFileSync(f, 'utf8'));
+    const pick = (s: string, re: RegExp) => s.match(re)![1];
+    for (const re of [/"database_id": "([^"]+)"/, /"compatibility_date": "([^"]+)"/]) expect(pick(daily, re)).toBe(pick(site, re));
+    expect(pick(site, /"service": "([^"]+)"/)).toBe(pick(daily, /"name": "([^"]+)"/));
+    expect(daily).toMatch(/"workers_dev": false,\s+"preview_urls": false/);
+    expect(daily).not.toContain('"routes"');
+  });
+
   it('reports when each source was last stored at /_data/daily', async () => {
     const { default: worker } = await import('../src/worker');
     vi.stubGlobal('caches', { default: memCache() });
