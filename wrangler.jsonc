@@ -5,6 +5,8 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "public", "binding": "ASSETS" },
   "observability": { "enabled": true },
+  // Build every page near London, wherever the visitor is: some providers only answer the UK or Europe. Crons ignore this (src/daily.ts).
+  "placement": { "region": "aws:eu-west-2" },
   // Daily refresh of other providers' slow-changing data (src/providers): 05:00 UTC, 05:00 or 06:00 in Edinburgh.
   "triggers": { "crons": ["0 5 * * *", "30 5 * * *", "45 5 * * *"] },
   // elfe.cc is the site; www.elfe.cc redirects to it (src/worker.ts). No *.workers.dev copy.
