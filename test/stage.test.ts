@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { FAMILY, ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseCouncil, parseDynamicList, parseDynamicPage, parseFruitmarket, parseNmsEvent, parseNmsExhibition, parseRsa, parseTraverse, parseTraverseList, prices, rowSql, SITES, text } from '../scripts/stage';
+import { FAMILY, ageOf, clock, datedFrom, dateRange, isoWeek, minutes, parseBedlamWeek, parseCapital, parseChurchHill, parseFilm, parseLyceum, parseLyceumList, parseCouncil, parseDynamicList, parseDynamicPage, parseFruitmarket, parseNmsEvent, parseNmsExhibition, parseRsa, parseTraverse, parseTraverseList, prices, siteJob, SITES, text } from '../src/providers/sites';
 import type { Museums } from '../src/providers/museums';
 import { onlyFor, PROVIDERS, providersFor } from '../src/providers';
 import { duration, stageSlots, type Show } from '../src/providers/stage';
@@ -158,10 +158,40 @@ describe('reading a whole site', () => {
   });
 });
 
-it('rowSql escapes quotes, so a title can\'t end the statement', () => {
-  const sql = rowSql('filmhouse', [{ title: "It's'); DROP TABLE daily;--", venue: 'filmhouse', details: '', times: [] }], new Date('2026-12-28T05:00:00Z'));
-  expect(sql).toContain("It''s''); DROP TABLE daily;--");
-  expect(sql.replace(/''/g, '').match(/'/g)).toHaveLength(6); // three strings, none cut short
+describe('a site\'s daily read', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const read = async (answer: (url: string) => Response, parts?: number, part = 0) => {
+    vi.useFakeTimers({ now: new Date('2026-12-28T04:23:00Z') });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}), asked: [string, number][] = [], blocked = new Set<string>();
+    const fetch = (async (u: RequestInfo | URL) => { asked.push([String(u), Date.now()]); return answer(String(u)); }) as typeof globalThis.fetch;
+    const job = siteJob<Show[]>('filmhouse', parts).refresh({ fetch, cache: {} as Cache, now: () => new Date(), venueIds: [], blocked }, part);
+    await vi.runAllTimersAsync();
+    const shows = await job, why = warn.mock.calls.flat().join('\n');
+    warn.mockRestore();
+    return { shows, asked, why, blocked };
+  };
+  const site = (films: number, page: (u: string) => Response = () => new Response(FILM)) => (u: string) =>
+    (u.endsWith('.xml') ? new Response(Array.from({ length: films }, (_, i) => `<loc>${F}/movie/${i}/</loc>`).join('')) : page(u));
+
+  it('asks 3 s apart, skips a page that is gone, and retries a server error once', async () => {
+    let down = true;
+    const r = await read(site(3, (u) => (u.endsWith('/0/') ? new Response('', { status: 404 }) : u.endsWith('/1/') && down ? ((down = false), new Response('', { status: 503 })) : new Response(FILM))));
+    expect(r.shows).toHaveLength(2);
+    expect(r.asked.map(([u]) => u.slice(F.length))).toEqual(['/sitemap.xml', '/movie/0/', '/movie/1/', '/movie/1/', '/movie/2/']);
+    expect(r.asked.every(([, t], i, a) => !i || t - a[i - 1][1] >= 3000)).toBe(true);
+  });
+  it('stops at a 403, and says which site', async () => {
+    const r = await read(site(3, () => new Response('', { status: 403 })));
+    expect([r.shows, r.asked.length, [...r.blocked]]).toEqual([null, 2, ['www.filmhouse.org.uk']]);
+  });
+  it('never asks for more pages than one call may, and reads a big cinema in parts that cover it once', async () => {
+    const all = await read(site(60));
+    expect([all.shows, all.asked.length]).toEqual([null, 48]);
+    expect(all.why).toContain('over 48 pages');
+    const films: string[] = [];
+    for (const p of [0, 1, 2]) films.push(...(await read(site(60), 3, p)).asked.slice(1).map(([u]) => u));
+    expect([films.length, new Set(films).size]).toEqual([60, 60]);
+  });
 });
 
 const film = parseFilm(FILM, `${F}/movie/whisky-galore/`, 'filmhouse', RANGE)!;

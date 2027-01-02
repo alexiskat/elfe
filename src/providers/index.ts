@@ -5,8 +5,7 @@
 // - slow or heavy data, fetched by the daily cron into D1: ski courses (snow.ts), the Climbing Hangar's week (hangar.ts),
 //   Alien Rock's events (bookwhen.ts), climbing sessions at EICA Ratho (eica.ts), Craiglockhart's golf simulator
 //   and pickleball courses (craiglockhart.ts)
-// - a page per show, more than the Worker may fetch: a daily GitHub job writes the row (stage.ts, museums.ts): theatres,
-//   cinemas and museums
+//   and, a page per show, theatres, cinemas and museums (sites.ts; stage.ts, museums.ts)
 // - a weekly snapshot in the repo, for pages too heavy for the Worker: Eden Rock's classes (eden.ts)
 // - opening hours only, hand-kept: hours.ts
 // - weekly sessions published only as a web page, hand-kept: teams.ts, softplay.ts
@@ -39,9 +38,8 @@ const STALE_MS = 48 * 3600_000; // daily data not refreshed for two days: say it
 const DAILY_READ = 1;           // every daily row a page needs comes in one database read
 
 /** What the daily cron refreshes: registered providers' rows, and ski courses for /lessons. */
-const JOBS: DailyRefresh<unknown>[] = [...PROVIDERS.flatMap((p) => (p.daily && 'refresh' in p.daily ? [p.daily] : [])), SNOW_COURSES];
-/** Every stored row: the cron's, then the GitHub job's. */
-const ROWS = [...JOBS.map((j) => j.row), ...PROVIDERS.flatMap((p) => (p.daily && !('refresh' in p.daily) ? [p.daily.row] : []))];
+const JOBS: DailyRefresh<unknown>[] = [...PROVIDERS.flatMap((p) => p.daily ?? []), SNOW_COURSES];
+const ROWS = JOBS.map((j) => j.row);
 
 interface Daily { fetchedAt: string; body: unknown }
 
@@ -65,29 +63,42 @@ const writeDaily = (db: D1Database, name: string, body: unknown, at: Date) =>
   db.prepare('INSERT INTO daily (name, fetched_at, body) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET fetched_at = ?2, body = ?3')
     .bind(name, at.toISOString(), JSON.stringify(body)).run();
 
-/** Which rows each cron (wrangler.jsonc) refreshes: two runs, so each stays inside the free plan's CPU and subrequest limits. */
+/** Which rows each cron (wrangler.jsonc) refreshes. */
 export const CRON_SOURCES: Record<string, string[]> = {};
 for (const j of JOBS) (CRON_SOURCES[j.cron] ??= []).push(j.row);
 
-/** Worst-case subrequests of one cron run: every job in it. */
-export const cronCost = (cron: string) => JOBS.filter((j) => j.cron === cron).reduce((n, j) => n + j.cost, 0);
+/** Reads a row's fresh data, or one part of it; null on any failure. */
+export type ReadRow = (row: string, part: number) => Promise<unknown>;
+/** From wherever this runs. elfe-daily does it near London, a call each, so every row has its own free-plan limits. */
+export const readRow = (deps: Deps): ReadRow => async (row, part) => JOBS.find((j) => j.row === row)?.refresh(deps, part) ?? null;
 
 /**
  * The daily cron: refetch the slow providers and store what parsed. A failure keeps the last good copy, and
  * one provider failing doesn't stop the others.
  */
-export async function refreshDaily(deps: Deps, only: string[] = JOBS.map((j) => j.row)): Promise<Record<string, 'ok' | 'failed'>> {
-  if (!deps.db) return {};
+export async function refreshDaily(deps: Deps, only: string[] = JOBS.map((j) => j.row), read = readRow(deps)): Promise<Record<string, 'ok' | 'failed'>> {
+  const db = deps.db;
+  if (!db) return {};
   const now = deps.now();
-  const out: Record<string, 'ok' | 'failed'> = {};
-  for (const j of JOBS.filter((x) => only.includes(x.row))) {
-    const body = await j.refresh(deps);
-    if (body !== null) await writeDaily(deps.db, j.row, body, now);
-    out[j.row] = body === null ? 'failed' : 'ok';
-  }
-  for (const [k, v] of Object.entries(out)) if (v === 'failed') console.warn(`elfe: daily refresh of ${k} failed; keeping the last good copy`);
-  return out;
+  return Object.fromEntries(await Promise.all(JOBS.filter((x) => only.includes(x.row)).map(async ({ row, parts }) => {
+    try {
+      let body = await read(row, 0);
+      for (let p = 1; p < (parts ?? 1) && body !== null; p++) { // the same site: one after the other
+        const more = await read(row, p);
+        body = more === null ? null : [...(body as unknown[]), ...(more as unknown[])];
+      }
+      if (body === null || (parts && !(body as unknown[]).length)) throw new Error('nothing read');
+      await writeDaily(db, row, body, now);
+      return [row, 'ok'] as const;
+    } catch (e) {
+      console.warn(`elfe: daily refresh of ${row} failed; keeping the last good copy`, e);
+      return [row, 'failed'] as const;
+    }
+  })));
 }
+
+/** Worst-case subrequests of reading each row, which elfe-daily does in a call of its own. */
+export const dailyCosts = (): Record<string, number> => Object.fromEntries(JOBS.map((j) => [j.row, j.cost]));
 
 /** When each daily row was last stored (ISO, or null if never), for the smoke check. One small read. */
 export async function dailyAges(db: D1Database): Promise<Record<string, string | null>> {

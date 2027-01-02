@@ -1,5 +1,5 @@
-// Theatres and cinemas. Each site needs a page per show, more than the Worker's 50 subrequests, so a daily GitHub job
-// (scripts/stage.ts, stage.yml) reads them and writes one `daily` row per provider; this turns a row into sessions.
+// Theatres and cinemas. Each site needs a page per show, so the daily cron reads each in a call of its own (sites.ts)
+// and stores one `daily` row per provider; this turns a row into sessions.
 // Facts only (title, times, age rating, length, price, booking link): never their descriptions, images or cast.
 import type { What } from '../activities';
 import { CHIP_CATS } from '../activities';
@@ -7,6 +7,7 @@ import { londonLocalToUtcIso, realLocal } from '../normalise';
 import type { Slot } from '../types';
 import { venueBySlug } from '../venues';
 import type { Provider } from './provider';
+import { siteJob } from './sites';
 
 export interface Showing {
   id: string;     // their booking id
@@ -52,15 +53,15 @@ export function stageSlots(shows: Show[], dates: string[], provider: string, wha
   });
 }
 
-const site = (name: string, row: string, what: What, venues: string[]): Provider<Show[]> => ({
-  name, venues, activities: [what], method: 'daily', cost: 0, daily: { row },
+const site = (name: string, row: string, what: What, venues: string[], parts?: number): Provider<Show[]> => ({
+  name, venues, activities: [what], method: 'daily', cost: 0, daily: siteJob(row, parts),
   sessions: async (dates, _deps, shows) => ({ slots: stageSlots(shows ?? [], dates, name, what), stale: false }),
 });
 
 export const STAGE = [
   site('Capital Theatres', 'capital', 'theatre', ['festival-theatre', 'kings-theatre', 'studio-theatre']),
   site('Traverse Theatre', 'traverse', 'theatre', ['traverse-theatre']),
-  site('Filmhouse', 'filmhouse', 'film', ['filmhouse']),
+  site('Filmhouse', 'filmhouse', 'film', ['filmhouse'], 3),
   site('Dominion Cinema', 'dominion', 'film', ['dominion-cinema']),
   site('Royal Lyceum Theatre', 'lyceum', 'theatre', ['royal-lyceum-theatre']),
   site('Church Hill Theatre', 'churchHill', 'theatre', ['church-hill-theatre']),

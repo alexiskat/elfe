@@ -1,11 +1,12 @@
-// Daily: this week's theatre performances, film showings and museum events, one D1 `daily` row per provider (src/providers/stage.ts).
-// Run: node scripts/stage.ts stage.sql   (CI: .github/workflows/stage.yml, which then loads the file into D1)
-// Requests are 3 s apart per site (~7 min in all). A site that fails gets no row, so its last good copy stays.
+// Daily: this week's theatre performances, film showings and museum events, read from each site's own pages into one
+// `daily` row per provider (stage.ts and museums.ts turn a row into sessions).
 // Reads only pages their robots.txt allows: never the cinemas' /graphql or /checkout, nor Spektrix,
 // which disallows everything.
 // Facts only: no descriptions, images or names of cast and staff.
-import type { Exhibition, Museums } from '../src/providers/museums';
-import type { Show, Showing } from '../src/providers/stage';
+import { ask, failed } from '../upstream';
+import type { Exhibition, Museums } from './museums';
+import type { DailyRefresh } from './provider';
+import type { Show, Showing } from './stage';
 
 const UA = { 'user-agent': 'elfe.cc stage and screen listings (timetable viewer)' };
 const DAYS = 9; // the site shows 7; two more in case the next run fails
@@ -155,12 +156,12 @@ export function parseLyceum(html: string, url: string, range: Range): Show {
 
 // ---- Church Hill Theatre (Culture Edinburgh): the venue's page holds its whole programme, times in UTC, in its page data.
 export function parseChurchHill(html: string, range: Range): Show[] {
-  const data = html.replaceAll('\\"', '"');
+  const plain = (from: number, to: number) => html.slice(from, to).replaceAll('\\"', '"'); // only what's read: the page is 3 MB
   const cards = new Map([...html.matchAll(/<a[^>]*href="\/events\/([a-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/g)].filter((m) => m[2].includes('Church Hill Theatre')).map((m) => [m[1], m[2]]));
   const found = [...cards].flatMap(([slug, card]) => {
-    const end = data.search(new RegExp(`"slug":"${slug}","type":\\[`)), from = data.lastIndexOf('"performances":[', end);
-    const own = end < 0 || from < 0 ? '' : data.slice(from, end);
-    return !own || /"slug":"[^"]+","type":\[/.test(own) ? [] : [{ slug, card, own, type: data.slice(end).match(/"type":\["([a-z -]+)"/)?.[1] }];
+    const end = html.indexOf(String.raw`\"slug\":\"${slug}\",\"type\":[`), from = html.lastIndexOf(String.raw`\"performances\":[`, end);
+    const own = end < 0 || from < 0 ? '' : plain(from, end);
+    return !own || /"slug":"[^"]+","type":\[/.test(own) ? [] : [{ slug, card, own, type: plain(end, end + 300).match(/"type":\["([a-z -]+)"/)?.[1] }];
   });
   if (!found.length) throw new Error('Church Hill Theatre: no events found, did the page change?');
   return found.flatMap(({ slug, card, own, type }): Show[] => {
@@ -299,8 +300,13 @@ function objectAt(s: string, i: number): any {
 export function parseCouncil(html: string, range: Range): Museums & { last: string | undefined; cards: number } {
   const data = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map((m) => JSON.parse(m[1]) as string).join('');
   const items = new Map<string, any>();
-  for (const m of data.matchAll(/"performances":\[/g)) { const o = objectAt(data, m.index); if (o?.slug && !items.has(o.slug)) items.set(o.slug, o); }
   const cards = [...html.matchAll(/href="\/events\/([^"]+)"(?:(?!href=)[\s\S])*?<p class="font-medium text-base">([\s\S]*?)<\/p><h3[^>]*>[\s\S]*?<\/h3><p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => ({ slug: m[1], date: longDate(text(m[2])), venue: COUNCIL[text(m[3])] }));
+  const wanted = new Set(cards.filter((c) => c.venue).map((c) => c.slug)); // a 3 MB page of mostly concerts: stop once ours are found
+  for (const m of data.matchAll(/"performances":\[/g)) {
+    if (!wanted.size) break;
+    const o = objectAt(data, m.index);
+    if (wanted.delete(o?.slug)) items.set(o.slug, o);
+  }
   const out: Museums = { events: [], exhibitions: [] };
   for (const { slug: id, venue } of cards) {
     const o = items.get(id);
@@ -388,15 +394,16 @@ export function parseRsa(html: string, range: Range): { cards: number; exhibitio
 type Get = (url: string) => Promise<string | null>; // null: 404, the page is gone
 const must = async (get: Get, url: string) => { const s = await get(url); if (s === null) throw new Error(`${url}: not found, did it move?`); return s; };
 
-const films = (origin: string, venue: string) => async (get: Get, range: Range): Promise<Show[]> => {
+/** `part` of `parts`: every parts-th film, when a cinema has more pages than one call may read. */
+const films = (origin: string, venue: string) => async (get: Get, range: Range, part = 0, parts = 1): Promise<Show[]> => {
   const urls = [...(await must(get, `${origin}/sitemap.xml`)).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).filter((u) => u.startsWith(`${origin}/movie/`));
   const out: Show[] = [];
-  for (const u of urls) { const page = await get(u); const s = page && parseFilm(page, u, venue, range); if (s) out.push(s); }
-  if (!out.length) throw new Error(`${origin}: no showings on ${urls.length} film pages, did they change?`); // a cinema always has some
+  for (const u of urls.filter((_, i) => i % parts === part)) { const page = await get(u); const s = page && parseFilm(page, u, venue, range); if (s) out.push(s); }
+  if (!out.length && parts === 1) throw new Error(`${origin}: no showings on ${urls.length} film pages, did they change?`); // a cinema always has some
   return out;
 };
 
-export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[] | Museums>> = {
+export const SITES: Record<string, (get: Get, range: Range, part?: number, parts?: number) => Promise<Show[] | Museums>> = {
   filmhouse: films('https://www.filmhouse.org.uk', 'filmhouse'),
   dominion: films('https://www.dominioncinema.co.uk', 'dominion-cinema'),
   scotsman: films('https://www.scotsmanpicturehouse.co.uk', 'scotsman-picturehouse'),
@@ -513,43 +520,29 @@ export const SITES: Record<string, (get: Get, range: Range) => Promise<Show[] | 
   },
 };
 
-/** The statement that stores a provider's row, as the Worker's own cron does (src/providers/index.ts). */
-export function rowSql(row: string, shows: Show[] | Museums, at: Date): string {
-  const q = (s: string) => `'${s.replace(/'/g, "''")}'`; // SQLite's only escape inside a string
-  const sql = `INSERT INTO daily (name, fetched_at, body) VALUES (${q(row)}, ${q(at.toISOString())}, ${q(JSON.stringify(shows))}) ON CONFLICT (name) DO UPDATE SET fetched_at = excluded.fetched_at, body = excluded.body;`;
-  if (new TextEncoder().encode(sql).length > 100_000) throw new Error(`${row}: over D1's 100 KB per statement`);
-  return sql;
-}
+const PAGES = 48; // per call: the free plan allows 50 requests, redirects included
 
-if ((import.meta as { main?: boolean }).main) {
-  // shortcut: getBuiltinModule, not `import 'node:fs'`, because tsc type-checks this file with Workers types only
-  const proc = (globalThis as unknown as { process: { argv: string[]; exitCode?: number; getBuiltinModule(m: string): { writeFileSync(p: string, d: string): void } } }).process;
-  const file = proc.argv[2];
-  if (!file) throw new Error('usage: node scripts/stage.ts <out.sql>');
-  const once = async (url: string) => {
-    await new Promise((r) => setTimeout(r, 3_000));
-    return fetch(url, { headers: UA, signal: AbortSignal.timeout(30_000) }).catch((e: Error) => e);
-  };
-  const get: Get = async (url) => {
-    let res = await once(url);
-    if (res instanceof Error || res.status >= 500) res = await once(url); // one more try; never after a 403, which means stop
-    if (res instanceof Error) throw new Error(`${url}: ${res.message}`);
-    if (res.status === 404 || res.status === 410) return null;
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-    return res.text();
-  };
-  const now = new Date(), range = dateRange(now);
-  const sql = await Promise.all(Object.entries(SITES).map(async ([row, read]) => {
+/** One site's daily row, read near London (src/daily.ts), a call per site or part. 3 s between requests. */
+export const siteJob = <D extends Show[] | Museums>(row: string, parts?: number): DailyRefresh<D> => ({
+  row, parts, cron: '23 4 * * *', cost: PAGES + 1,
+  async refresh(deps, part = 0) {
+    let pages = 0;
+    const get: Get = async (url) => {
+      let why = '';
+      const once = async () => {
+        if (++pages > PAGES) throw new Error(`over ${PAGES} pages`);
+        await new Promise((r) => setTimeout(r, 3_000));
+        return ask(deps, url, { init: { headers: UA }, timeoutMs: 30_000, onFail: (w) => { why = w; } });
+      };
+      const res = (await once()) ?? (/^(timed out|network error|HTTP 5)/.test(why) ? await once() : null); // one more try; never after a 403, which means stop
+      if (res) return res.text;
+      if (/^HTTP (404|410)$/.test(why)) return null;
+      throw new Error(`${url}: ${why || 'blocked'}`);
+    };
     try {
-      const shows = await read(get, range);
-      const list = Array.isArray(shows) ? shows : shows.events;
-      console.log(`ok   ${row}: ${list.length} shows, ${list.reduce((n, s) => n + s.times.length, 0)} times, ${Array.isArray(shows) ? '' : `${shows.exhibitions.length} exhibitions, `}${range.join(' to ')}`);
-      return rowSql(row, shows, now);
+      return (await SITES[row](get, dateRange(deps.now()), part, parts)) as D;
     } catch (e) {
-      console.log(`FAIL ${row}: ${(e as Error).message}`);
-      proc.exitCode = 1; // the others are still written
-      return '';
+      return failed((e as Error).message, row);
     }
-  }));
-  if (sql.some(Boolean)) proc.getBuiltinModule('node:fs').writeFileSync(file, sql.filter(Boolean).join('\n') + '\n');
-}
+  },
+});

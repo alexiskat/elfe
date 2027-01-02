@@ -1,5 +1,5 @@
 {
-  // The daily refresh, run near London (src/daily.ts). Deployed before elfe, which calls it (ci.yml).
+  // Reads other providers' sites for the daily refresh, near London (src/daily.ts). Deployed before elfe, which calls it (ci.yml).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "elfe-daily",
   "main": "src/daily.ts",
@@ -8,8 +8,5 @@
   "placement": { "region": "aws:eu-west-2" }, // London
   // No public address: only elfe's service binding reaches it.
   "workers_dev": false,
-  "preview_urls": false,
-  "d1_databases": [
-    { "binding": "DB", "database_name": "elfe", "database_id": "16184bd3-a162-4b40-89a3-d5175a4f3972", "migrations_dir": "migrations" }
-  ]
+  "preview_urls": false
 }

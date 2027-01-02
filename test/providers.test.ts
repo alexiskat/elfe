@@ -5,7 +5,7 @@ import { edenSlots } from '../src/providers/eden';
 import { hangarSlots, parseHangar } from '../src/providers/hangar';
 import { cleanTitle, forKids, parseEden, type EdenClass } from '../scripts/eden';
 import { HOURS, hoursOn, openDuring, parseRanges } from '../src/providers/hours';
-import { CRON_SOURCES, cronCost, otherLessons, PROVIDERS, providerDays, providersCost, refreshDaily } from '../src/providers';
+import { CRON_SOURCES, dailyCosts, otherLessons, PROVIDERS, providerDays, providersCost, refreshDaily } from '../src/providers';
 import { sourcesPage } from '../src/render/pages';
 import { normaliseCourses, normaliseSnow, snowSlots, upcomingCourses } from '../src/providers/snow';
 import { classIds, normaliseOriam, ORIAM_BOOK, oriamSlots } from '../src/providers/oriam';
@@ -622,8 +622,10 @@ describe('snowSlots', () => {
   });
 });
 
+const CRONED = ['alien', 'craiglockhart', 'eica', 'hangar', 'snowCourses']; // the theatres', cinemas' and museums' are in stage.test.ts
 it('runs every daily source from exactly one of the crons wrangler.jsonc schedules', () => {
-  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual(['alien', 'craiglockhart', 'eica', 'hangar', 'snowCourses']);
+  expect(Object.values(CRON_SOURCES).flat().sort()).toEqual([...CRONED, ...CRON_SOURCES['23 4 * * *']].sort());
+  expect(CRON_SOURCES['23 4 * * *']).toHaveLength(15); // theatres, cinemas and museums
   // getBuiltinModule, not `import 'node:fs'`: tests are type-checked with Workers types only (as in scripts/eden.ts)
   const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
   const crons = fs.readFileSync('wrangler.jsonc', 'utf8').match(/"crons":\s*\[([^\]]*)\]/)![1];
@@ -644,12 +646,12 @@ describe('daily refresh and reads', () => {
       return coursesUp ? new Response(JSON.stringify(courses)) : new Response('', { status: 500 });
     }) as unknown as typeof globalThis.fetch;
     const deps: Deps = { fetch, cache: memCache(), now: () => now, venueIds: [], db };
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok', eica: 'ok', craiglockhart: 'ok' });
+    expect(await refreshDaily(deps, CRONED)).toEqual({ hangar: 'ok', snowCourses: 'ok', alien: 'ok', eica: 'ok', craiglockhart: 'ok' });
     expect(JSON.parse(rows.alien.body)).toEqual([]); // the agenda's events are all after the next 8 days
     expect(JSON.parse(rows.hangar.body)).toHaveLength(4);
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     coursesUp = false;
-    expect(await refreshDaily(deps)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok', eica: 'ok', craiglockhart: 'ok' });
+    expect(await refreshDaily(deps, CRONED)).toEqual({ hangar: 'ok', snowCourses: 'failed', alien: 'ok', eica: 'ok', craiglockhart: 'ok' });
     expect(JSON.parse(rows.snowCourses.body)).toHaveLength(3);
     expect((await otherLessons(deps)).filter((l) => l.sport === 'snowsports').map((l) => l.id)).toEqual([-19206, -18779, -18938]);
   });
@@ -719,7 +721,7 @@ describe('the cron, through the Worker', () => {
     expect(posts[0]).toContain('failed: hangar, alien');
   });
 
-  it('runs near London through elfe-daily, and from here when that fails', async () => {
+  it('reads near London through elfe-daily, and says so when that fails', async () => {
     const { default: worker } = await import('../src/worker');
     vi.stubGlobal('caches', { default: memCache() });
     const posts: string[] = [], asked: string[] = [];
@@ -735,28 +737,39 @@ describe('the cron, through the Worker', () => {
     };
     const { default: daily } = await import('../src/daily');
     const urls: string[] = [];
-    await run({ fetch: async (u) => { urls.push(u); return Response.json({ result: { eica: 'ok' }, blocked: [] }); } });
-    expect(urls).toEqual(['https://elfe-daily/?cron=45%205%20*%20*%20*']);
+    await run({ fetch: async (u) => { urls.push(u); return Response.json({ body: [], blocked: [] }); } });
+    expect(urls).toEqual(['https://elfe-daily/?row=eica&part=0']);
     expect([asked, posts]).toEqual([[], []]); // nothing fetched from here, nothing failed
 
-    await run({ fetch: (u) => daily.fetch(new Request(u), { DB: fakeDb().db } as never) }); // the real one, with Roller down
-    expect(posts.splice(0)).toEqual([expect.stringContaining('failed: eica (')]); // its cron's row only
+    await run({ fetch: (u) => daily.fetch(new Request(u)) }); // the real one, with Roller down
+    expect(posts.splice(0)).toEqual([expect.stringContaining('failed: eica (')]);
     expect(asked.splice(0).every((u) => u.startsWith('https://api.roller.app/'))).toBe(true);
 
-    for (const broken of [async () => new Response('no', { status: 503 }), async () => { throw new Error('gone'); }]) {
+    for (const broken of [async () => new Response('no', { status: 503 }), async () => { throw new Error('gone'); }, async () => Response.json({ body: null, blocked: ['api.roller.app'] })]) {
       await run({ fetch: broken });
-      expect(asked.splice(0).length).toBeGreaterThan(0);
-      expect(posts.splice(0)).toHaveLength(1);
+      expect(asked).toEqual([]);
+      expect(posts.splice(0)[0]).toContain('failed: eica (');
     }
     vi.unstubAllGlobals();
   });
 
-  it('gives elfe-daily the same database as elfe, and no public address', () => {
+  it('joins a row read in parts, and keeps the last copy if one is missing or all are empty', async () => {
+    const { db, rows } = fakeDb();
+    const deps: Deps = { fetch: vi.fn() as never, cache: memCache(), now: () => new Date('2027-01-02T04:23:00Z'), venueIds: [], db };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await refreshDaily(deps, ['filmhouse', 'rsa'], async (row, p) => (row === 'rsa' ? { events: [], exhibitions: [] } : [`film ${p}`]))).toEqual({ filmhouse: 'ok', rsa: 'ok' });
+    expect(JSON.parse(rows.filmhouse.body)).toEqual(['film 0', 'film 1', 'film 2']);
+    for (const read of [async (_: string, p: number) => (p === 1 ? null : ['x']), async () => []]) expect(await refreshDaily(deps, ['filmhouse'], read)).toEqual({ filmhouse: 'failed' });
+    expect(JSON.parse(rows.filmhouse.body)).toHaveLength(3);
+    warn.mockRestore();
+  });
+
+  it('places elfe-daily with elfe, and gives it no public address', () => {
     const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
     const [site, daily] = ['wrangler.jsonc', 'wrangler.daily.jsonc'].map((f) => fs.readFileSync(f, 'utf8'));
     const pick = (s: string, re: RegExp) => s.match(re)![1];
     expect(pick(site, /"region": "([^"]+)"/)).toBe('aws:eu-west-2'); // both near London
-    for (const re of [/"region": "([^"]+)"/, /"database_id": "([^"]+)"/, /"compatibility_date": "([^"]+)"/]) expect(pick(daily, re)).toBe(pick(site, re));
+    for (const re of [/"region": "([^"]+)"/, /"compatibility_date": "([^"]+)"/]) expect(pick(daily, re)).toBe(pick(site, re));
     expect(pick(site, /"service": "([^"]+)"/)).toBe(pick(daily, /"name": "([^"]+)"/));
     expect(daily).toMatch(/"workers_dev": false,\s+"preview_urls": false/);
     expect(daily).not.toContain('"routes"');
@@ -827,12 +840,16 @@ describe('provider registry', () => {
   });
 
   it('keeps each daily refresh within its declared cost, and each cron run within the free plan', async () => {
-    for (const cron of Object.keys(CRON_SOURCES)) expect(cronCost(cron), cron).toBeLessThanOrEqual(50);
+    for (const [row, cost] of Object.entries(dailyCosts())) expect(cost, row).toBeLessThanOrEqual(50);
+    // elfe's side, if one cron ran every row: a call each (Filmhouse three), a write each, and Slack. At most 32 Workers per run
+    const calls = Object.keys(dailyCosts()).length + 2;
+    expect(calls).toBeLessThan(32);
+    expect(calls + Object.keys(dailyCosts()).length + 1).toBeLessThanOrEqual(50);
     const writes = { n: 0 };
     const { db } = fakeDb();
     const counted = { prepare: (sql: string) => { const s = db.prepare(sql); return { bind: (...a: unknown[]) => { const b = s.bind(...a); return { all: b.all, run: async () => { writes.n++; return b.run(); } }; } }; } } as unknown as D1Database;
     for (const p of PROVIDERS) {
-      if (!p.daily || !('refresh' in p.daily)) continue; // a GitHub job writes the theatres' and cinemas' rows
+      if (!p.daily || !CRONED.includes(p.daily.row)) continue; // the theatres', cinemas' and museums' cap their own pages (stage.test.ts)
       let n = 0;
       writes.n = 0;
       const fetch = vi.fn(async (u: RequestInfo | URL) => { n++; const url = String(u); return new Response(url.includes('roller.app') ? JSON.stringify([...eica, ...craiglockhart]) : url.includes('theclimbinghangar') ? HANGAR : url.includes('/e/') ? EVENT : AGENDA); }) as unknown as typeof globalThis.fetch;
