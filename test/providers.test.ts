@@ -755,7 +755,8 @@ describe('the cron, through the Worker', () => {
     const fs = (globalThis as unknown as { process: { getBuiltinModule(m: string): { readFileSync(p: string, e: string): string } } }).process.getBuiltinModule('node:fs');
     const [site, daily] = ['wrangler.jsonc', 'wrangler.daily.jsonc'].map((f) => fs.readFileSync(f, 'utf8'));
     const pick = (s: string, re: RegExp) => s.match(re)![1];
-    for (const re of [/"database_id": "([^"]+)"/, /"compatibility_date": "([^"]+)"/]) expect(pick(daily, re)).toBe(pick(site, re));
+    expect(pick(site, /"region": "([^"]+)"/)).toBe('aws:eu-west-2'); // both near London
+    for (const re of [/"region": "([^"]+)"/, /"database_id": "([^"]+)"/, /"compatibility_date": "([^"]+)"/]) expect(pick(daily, re)).toBe(pick(site, re));
     expect(pick(site, /"service": "([^"]+)"/)).toBe(pick(daily, /"name": "([^"]+)"/));
     expect(daily).toMatch(/"workers_dev": false,\s+"preview_urls": false/);
     expect(daily).not.toContain('"routes"');
