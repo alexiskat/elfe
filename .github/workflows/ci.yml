@@ -58,6 +58,8 @@ jobs:
       - run: npm ci
       - name: Apply database migrations
         run: npx wrangler d1 migrations apply elfe --remote
+      - name: Deploy the daily refresh Worker # first: elfe calls it
+        run: npx wrangler deploy -c wrangler.daily.jsonc
       - name: Deploy to elfe.cc
         run: npx wrangler deploy
       # Custom-domain rollout is near-instant, but give the edge a moment before judging it.

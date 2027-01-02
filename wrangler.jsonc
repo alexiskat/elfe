@@ -16,6 +16,8 @@
   "dev": { "upstream_protocol": "https" },
   "workers_dev": false,
   "preview_urls": false,
+  // Runs the daily refresh near London (wrangler.daily.jsonc).
+  "services": [{ "binding": "DAILY", "service": "elfe-daily" }],
   // Click counts. database_id comes from creating the "elfe" D1 database once; local dev uses a local copy.
   "d1_databases": [
     { "binding": "DB", "database_name": "elfe", "database_id": "16184bd3-a162-4b40-89a3-d5175a4f3972", "migrations_dir": "migrations" }

@@ -30,5 +30,9 @@ export interface Env {
   ASSETS: Fetcher;
   DB?: D1Database;          // click counts and other providers' daily data (migrations/); absent in tests
   CF_BEACON_TOKEN?: string; // Cloudflare Web Analytics site token, set at deploy
+  DAILY?: Fetcher;          // the Worker elfe-daily, near London (src/daily.ts); absent in tests
   SLACK_WEBHOOK_URL?: string; // secret: cron failures and 403s post to #elfe (src/slack.ts)
 }
+
+/** What elfe-daily answers: each row's outcome, and the sites that answered 403. */
+export interface DailyRun { result: Record<string, 'ok' | 'failed'>; blocked: string[] }
