@@ -40,7 +40,7 @@ export function dailyProblems(ages: unknown, now: Date): string[] {
   if (!rows.length) return ['no daily rows listed'];
   return rows.flatMap((k) => {
     const at = (ages as Record<string, unknown>)[k];
-    if (typeof at !== 'string') return [`${k}: never refreshed (run the cron or stage.yml: docs/ci.md)`];
+    if (typeof at !== 'string') return [`${k}: never refreshed (run its cron: docs/ci.md)`];
     const hours = (now.getTime() - Date.parse(at)) / 3_600_000;
     return hours > 48 || Number.isNaN(hours) ? [`${k}: last refreshed ${at}, over 48 h ago`] : [];
   });

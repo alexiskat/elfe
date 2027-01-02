@@ -34,5 +34,5 @@ export interface Env {
   SLACK_WEBHOOK_URL?: string; // secret: cron failures and 403s post to #elfe (src/slack.ts)
 }
 
-/** What elfe-daily answers: each row's outcome, and the sites that answered 403. */
-export interface DailyRun { result: Record<string, 'ok' | 'failed'>; blocked: string[] }
+/** What elfe-daily answers: the row's fresh data (null: failed), and the sites that answered 403. */
+export interface DailyRead { body: unknown; blocked: string[] }

@@ -9,13 +9,13 @@ import { aboutPage, homePage, notFoundPage, resultsArea, sourcesPage, venuesInde
 import { lessonRun, londonClock, parseLessonView } from './lessons';
 import { lessonsPage, lessonsResults, type LessonsResult } from './render/lessons';
 import { exhibitionRow, onThatDay, openRow } from './render/open';
-import { CRON_SOURCES, dailyAges, otherLessons, providerDays, providersOf, refreshDaily } from './providers';
+import { CRON_SOURCES, dailyAges, otherLessons, providerDays, providersOf, refreshDaily, type ReadRow } from './providers';
 import { alertBlocked, slack } from './slack';
 import { llmsTxt, robotsTxt, sitemapXml } from './seo';
 import { londonDate } from './time';
 import { MAIN_VENUES, venueById, venueBySlug } from './venues';
 import { fetchPlan, matchSlot, parseView, serverDayCount, WHATS, type View } from './view';
-import type { DailyRun, Env } from './types';
+import type { DailyRead, Env } from './types';
 
 /** What one request (or cron run) works with. Its background work is tracked, so the alerts can go last. */
 export const makeDeps = (env?: Env, ctx?: ExecutionContext): Deps & { alerts: (country?: unknown) => Promise<void> } => {
@@ -95,11 +95,10 @@ async function withBeacon(res: Response, token: string | undefined, pathname: st
 }
 
 export default {
-  // Daily, 05:00 and 05:30 UTC (wrangler.jsonc): other providers' slow-changing data into D1, split by CRON_SOURCES.
-  // Locally: wrangler dev --test-scheduled, then /__scheduled?cron=0+5+*+*+* and ?cron=30+5+*+*+*.
+  // Daily (wrangler.jsonc): other providers' slow-changing data into D1, split by CRON_SOURCES. Locally: docs/development.md.
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const deps = makeDeps(env, ctx);
-    ctx.waitUntil(runDaily(event.cron, env, deps).then(async (r) => {
+    ctx.waitUntil(refreshDaily(deps, CRON_SOURCES[event.cron], env.DAILY && readInLondon(env.DAILY, deps)).then(async (r) => {
       console.log('elfe: daily refresh', event.cron, JSON.stringify(r));
       const failed = Object.keys(r).filter((k) => r[k] === 'failed');
       if (failed.length) await slack(env.SLACK_WEBHOOK_URL, `:warning: elfe daily refresh failed: ${failed.join(', ')} (cron \`${event.cron}\`). The site keeps the last good copy; it shows "may be out of date" after 48 h.`);
@@ -125,22 +124,15 @@ export default {
   },
 };
 
-/** The daily refresh, near London through elfe-daily (src/daily.ts); from wherever this cron runs if that can't be reached (or isn't running, locally). */
-async function runDaily(cron: string, env: Env, deps: Deps): Promise<DailyRun['result']> {
-  try {
-    const res = await env.DAILY?.fetch(`https://elfe-daily/?cron=${encodeURIComponent(cron)}`);
-    if (res?.ok) {
-      const { result, blocked } = await res.json<DailyRun>();
-      for (const host of blocked) deps.blocked?.add(host);
-      console.log('elfe: daily refresh ran at', res.headers.get('cf-placement'));
-      return result;
-    }
-    if (res) console.warn(`elfe: elfe-daily answered ${res.status}; refreshing from here`);
-  } catch (e) {
-    console.warn('elfe: elfe-daily failed; refreshing from here', e);
-  }
-  return refreshDaily(deps, CRON_SOURCES[cron]);
-}
+/** Reads a daily row near London, through elfe-daily (src/daily.ts). */
+const readInLondon = (daily: Fetcher, deps: Deps): ReadRow => async (row, part) => {
+  const res = await daily.fetch(`https://elfe-daily/?row=${row}&part=${part}`);
+  if (!res.ok) throw new Error(`elfe-daily answered ${res.status}`);
+  console.log(`elfe: ${row} read at`, res.headers.get('cf-placement'));
+  const { body, blocked } = await res.json<DailyRead>();
+  for (const host of blocked) deps.blocked?.add(host);
+  return body;
+};
 
 async function route(req: Request, env: Env, ctx: ExecutionContext, deps: Deps): Promise<Response> {
     const url = new URL(req.url);
