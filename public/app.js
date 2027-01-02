@@ -331,8 +331,20 @@ if (form) {
 
   // Find a venue: narrows the list in place. Ticked venues stay ticked while hidden; the button still counts them.
   const find = $('[data-venue-find]', form);
+  const picked = document.createElement('p'); // heads the ticked venues, moved to the top each time the list opens
+  picked.className = 'venue-area';
+  picked.textContent = 'Selected';
+  let order = []; // the list without them moved
   if (find) {
     const input = $('input', find), list = $('.venue-options', find.parentElement), panel = find.closest('details');
+    order = [...list.children];
+    const selectedFirst = () => { // only on opening: ticking a venue mustn't move it from under the finger
+      picked.remove();
+      list.append(...order);
+      const top = $$('label', list).filter((l) => $('input', l).checked);
+      for (const l of $$('label', list)) l.classList.toggle('is-picked', top.includes(l));
+      if (top.length) list.prepend(picked, ...top);
+    };
     const narrow = () => {
       const labels = $$('label', list), q = input.value.trim();
       const { shown, close } = findNames(labels.map((l) => $('span', l).textContent), q);
@@ -340,7 +352,7 @@ if (form) {
       // an area's heading goes when nothing under it shows; Near me sorts by distance, so then they all do
       let head = null;
       for (const el of list.children) {
-        if (el.matches('.venue-area')) { head = el; head.hidden = true; } else if (head && !el.hidden && !('sorted' in list.dataset)) head.hidden = false;
+        if (el.matches('.venue-area')) { head = el; head.hidden = true; } else if (head && !el.hidden && (head === picked || !('sorted' in list.dataset))) head.hidden = false;
       }
       const n = shown.filter(Boolean).length;
       $('.venue-find__status', find).textContent = !q ? '' : !n ? `No venue like “${q}”` : close ? `Closest to “${q}”` : `${n} ${n === 1 ? 'venue' : 'venues'}`;
@@ -354,7 +366,11 @@ if (form) {
       const left = $$('label:not([hidden]) input', list);
       if (input.value.trim() && left.length === 1 && !left[0].checked) left[0].click();
     });
-    panel.addEventListener('toggle', () => { if (!panel.open && input.value) { input.value = ''; narrow(); } });
+    panel.addEventListener('toggle', () => {
+      if (panel.open) selectedFirst();
+      else input.value = '';
+      narrow();
+    });
   }
 
   // Near me: order venues by distance, show km, and pick the closest. The location is never stored or sent.
@@ -374,6 +390,7 @@ if (form) {
           const me = { lat: coords.latitude, lng: coords.longitude };
           // a lessons centre without a position goes last, with no distance
           const rows = boxes('venue').map((i) => ({ i, label: i.closest('label'), only: i.dataset.only, d: i.dataset.lat ? km(me, { lat: +i.dataset.lat, lng: +i.dataset.lng }) : Infinity }));
+          picked.remove();
           for (const h of $$('.venue-area', form)) h.hidden = true; // sorted by distance now, not by area
           near.parentElement.querySelector('.venue-options').dataset.sorted = '';
           const typed = $('[data-venue-find] input', form); // show every venue again: the closest may be one the search hid
@@ -383,9 +400,11 @@ if (form) {
             let tag = $('.km', label);
             if (!tag) { tag = document.createElement('span'); tag.className = 'km'; label.append(tag); }
             tag.textContent = d < Infinity ? `${d.toFixed(1)} km` : '';
+            label.classList.remove('is-picked');
             label.parentElement.append(label);
             i.checked = false;
           });
+          order = rows.map((r) => r.label);
           nearest(rows, boxes('what').filter((b) => b.checked).map((b) => b.value)).i.checked = true;
           schedule();
         },

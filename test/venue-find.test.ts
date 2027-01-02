@@ -99,3 +99,49 @@ describe('Near me after a search', () => {
     expect(headings()).toEqual([]);
   });
 });
+
+describe('Selected venues', () => {
+  const names = ['Ainslie Park Leisure Centre', 'Glenogle Swim Centre'];
+  const reopen = async () => {
+    const panel = input().closest('details');
+    for (const open of [false, true]) { panel.open = open; panel.dispatchEvent(new Event('toggle')); }
+  };
+  const tick = (slug: string) => box(slug).click();
+
+  it('are at the top under their own heading once the list is opened again, and go back when unticked', async () => {
+    const before = shown(), areas = headings();
+    expect(areas).not.toContain('Selected');
+    tick('glenogle-swim-centre');
+    tick('ainslie-park-leisure-centre');
+    expect(shown()).toEqual(before); // nothing moves while ticking
+    await reopen();
+    expect(headings()).toEqual(['Selected', ...areas]);
+    expect(shown().slice(0, 2).sort()).toEqual(names);
+    expect(shown()).toHaveLength(total); // moved, not copied
+    expect(ticked().sort()).toEqual(['ainslie-park-leisure-centre', 'glenogle-swim-centre']);
+    tick('glenogle-swim-centre');
+    tick('ainslie-park-leisure-centre');
+    await reopen();
+    expect([headings(), shown()]).toEqual([areas, before]);
+  });
+  it('can be searched: the heading stays only over a match', async () => {
+    tick('glenogle-swim-centre');
+    await reopen();
+    type('glenogle');
+    expect(headings()).toEqual(['Selected']);
+    type('ainslie');
+    expect(headings()).not.toContain('Selected');
+  });
+  it('come before the rest by distance after Near me', async () => {
+    tick('glenogle-swim-centre');
+    await reopen();
+    $('[data-near-me]').click();
+    expect(headings()).toEqual([]);
+    const byDistance = shown();
+    tick('ainslie-park-leisure-centre'); // Near me had ticked it
+    tick('glenogle-swim-centre');
+    await reopen();
+    expect(headings()).toEqual(['Selected']);
+    expect(shown()).toEqual(['Glenogle Swim Centre', ...byDistance.filter((n) => n !== 'Glenogle Swim Centre')]);
+  });
+});
